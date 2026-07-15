@@ -1,9 +1,9 @@
-"""Lemmings driver for tools/hook_bisect.py — localize a native-graph divergence.
+"""Lemmings driver for tools/hook_bisect.py — localize a VMless-graph divergence.
 
 hook_bisect is game-agnostic; this supplies the game knowledge: how to boot a
-runtime with a chosen subset of the native corpus installed, how to advance one
-tick-v1 boundary, and how to digest guest state.  When the assembled native
-graph diverges from the pure interpreter, hook_bisect binary-searches the
+runtime with a chosen subset of the VMless lifted corpus installed, how to advance one
+tick-v1 boundary, and how to digest guest state.  When the assembled VMless lifted
+graph diverges from the interpreted oracle, hook_bisect binary-searches the
 installed set through this driver to name the smallest responsible subset.
 
 Why the UNLINKED corpus: a linked caller runs its callee's lifted code directly
@@ -84,8 +84,8 @@ class Driver:
         return scratch
 
     def _scan_keys(self):
-        # Exclude boundary-shadowing entries: the native shell never installs
-        # them (running them natively would skip a tick boundary — see
+        # Exclude boundary-shadowing entries: the VMless shell never installs
+        # them (running them as lifted hooks would skip a tick boundary — see
         # tick_clock.boundary_shadowed_entries), so the bisector must bisect the
         # SAME set the shell assembles.  A genuinely-new shadowing function is
         # not in this computed set, so it still appears and gets localized.

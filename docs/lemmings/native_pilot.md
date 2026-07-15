@@ -528,3 +528,69 @@ Open follow-ups: (1) expand census to close the 67 emulate_call / not-an-entry
 targets actually reached in play; (2) reconcile play.py's inline clock onto
 tick_clock (exact-park) after a demo re-record; (3) de-carrier/refactor pass for
 the FAST hybrid tier; (4) Stage-6 raster palette rendering (deferred).
+
+## DOS_RE 2.0 RATIFIED — this pilot is the architecture reset (2026-07-17)
+
+The owner ratified DOS_RE 2.0 (`dos_re/docs/dos_re_2.0.md` on the `dos-re-2.0`
+branch — THE canonical architecture; read it before this ledger).  This pilot
+is no longer "improving the hook workflow": Lemmings is training and
+validating the recovery machine.  Anything above this line that reads as
+proof-before-integration conservatism is superseded — per-function
+ORACLE_PASSING is hybrid-tier metadata, never a gate on graph assembly.
+
+CANONICAL VOCABULARY (bare "native" is banned; earlier entries in this ledger
+predate it):
+
+    interpreted oracle → VMless lifted runtime → CPUless lifted runtime
+    → DOS-layout-less native runtime → semantic clean source port
+
+  * What the 2026-07-16 milestone shipped is, correctly named, the **full
+    VMless lifted graph**: lifted functions execute without instruction
+    interpretation, but they still run on the CPU-shaped carrier (cpu.s,
+    flags, emulated stack, seg:off) over the historical DOS memory image.
+  * "First remove the interpreter.  Then remove the CPU model.  Then remove
+    the DOS memory model.  What remains is the game itself."
+
+MILESTONE STATUS (2.0 scale, M1–M6 per dos_re_2.0.md §6):
+
+  * M1 (oracle execution): DONE.
+  * M2 (full VMless graph): reached for the declared 163-function corpus —
+    zero interp_one fallbacks, structurally linked, oracle-clean end-to-end
+    (boot 80 / menu 150 / gameplay 60+60 tick boundaries, byte-exact).
+    Residual interpreter surface, enumerated: 3 boundary-shadowing functions
+    (7CBC/46B9/4566, by design of the clock), 67 emulate_call sites to
+    un-censused / non-near-ret targets, INT dispatch, text-boot phase.
+    M2 closure = census expansion + INT/effect binding, all mechanical.
+  * M3 (CPUless graph): NEXT MAJOR STAGE — machine IR + liveness/stack-effect/
+    call-signature analyses + CPUless emitter.  Deterministic passes over the
+    canonical IR; never manual refactoring of generated Python.
+  * M4 (DOS-layout dissolution): after M3 — memory-access collection,
+    base/stride + field clustering, generated object model + the
+    native↔historical-state verification bridge (bridge depends on native,
+    never vice versa; not shipped).
+
+PLATFORM ADAPTERS (dos_re_2.0.md §4): the recovered graph must bind recognized
+machine effects to reusable generic adapters in dos_re (video / input / audio /
+files / clock), never to a monolithic DOS machine.  For Lemmings the effect
+inventory to recognize: INT 21h file I/O, INT 16h/33h + port 60h input, mode
+10h/0Dh planar video + palette + CRTC start (page flip), OPL writes (adapter
+synth: opl3_fast as-is), PIT/IRQ0 + 3DAh waits (scheduler).  Mine the
+play_native shells of pre2_port / skyroads_port / overkill_port for
+adapter-shaped code to generalize INTO dos_re.
+
+AUTOMATION PRINCIPLE (non-negotiable, dos_re_2.0.md §3): the scripts perform
+the transformations; AI only unblocks (generic capability gap → fix dos_re
+with tests; game-specific → smallest explicit recovery fact, versioned in
+structured inputs).  Generated output is disposable; regeneration is the
+normal loop.  The current pipeline, one command each:
+
+    codemap → liftemit → liftlink (structural default) →
+    install_vmless_graph (scripts/play_native.py) →
+    play_native --verify (end-to-end tick oracle) →
+    hook_bisect (auto-localize any divergence)
+
+Terminology renames landed with this entry: install_native_set →
+install_vmless_graph; play_native messages now say "full VMless lifted graph";
+liftlink links structurally by DEFAULT (--proven-edges is the 1.x opt-in).
+This file keeps its historical name (native_pilot.md) — the TARGET is native;
+the current artifact is the VMless stage of it.

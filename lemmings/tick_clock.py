@@ -44,17 +44,18 @@ SENTINEL_KEYS: tuple[tuple[int, int], ...] = (
 
 def boundary_shadowed_entries(lift_dir):
     """Entries whose lifted body would SHADOW a boundary — must not be installed
-    natively.
+    as lifted replacements (any VMless/CPUless candidate).
 
     A tick boundary is observed by a sentinel replacement hook at a fixed
     address.  If that address is an INTERIOR instruction of some lifted
-    function, then running that function as a native hook executes straight
+    function, then running that function as a lifted hook executes straight
     through the boundary in Python without ever re-entering the interpreter's
-    per-step hook check — so the boundary is silently skipped, and a native run
-    parks one whole function-execution away from where the interpreter parks
+    per-step hook check — so the boundary is silently skipped, and a lifted-graph run
+    parks one whole function-execution away from where the oracle parks
     (an off-by-one-boundary divergence, e.g. boot function 1010:7CBC contains
     the menu-scroller boundary 1010:7CE6).  Excluding such functions keeps the
-    boundary interpreter-observed and the clock identical native vs pure.
+    boundary interpreter-observed and the clock identical between the
+    interpreted oracle and any lifted candidate.
 
     A sentinel address that is a function's own ENTRY is fine (the sentinel hook
     takes precedence at that address), so only INTERIOR occurrences shadow.
@@ -85,11 +86,11 @@ def ensure_boundary_sentinels(rt) -> None:
     lifted hook that may live at the same address) and then raises
     ``_BoundaryReached``.  Interpreting one instruction — rather than
     delegating to a whole lifted routine — is what keeps the park SYMMETRIC
-    between the pure oracle (no hook at the address) and the native graph (a
+    between the interpreted oracle (no hook at the address) and the VMless graph (a
     hook there): both advance by the same single instruction and park at the
     same cs:ip, so a state digest compares like-for-like.  The one bypassed
     instruction is identical on both sides, so it costs no correctness — only
-    that the sentinel address itself is never the native hook's entry moment
+    that the sentinel address itself is never the lifted hook's entry moment
     (immaterial: these are boundary markers, not game logic)."""
     if getattr(rt, "_lem_sentinels_installed", False):
         return
