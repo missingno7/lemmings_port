@@ -1,0 +1,103 @@
+"""Lemmings frame decoders — the game-specific rasterizers for its video modes.
+
+The framework's default decoder covers VGA mode 13h and a *fixed 320-wide*
+320x200 EGA/VGA planar path.  VGA Lemmings uses two different planar layouts:
+
+* **Front-end (menu / level briefing): BIOS mode 10h, 640x350, 16 colours.**
+  It relies on the mode-10h BIOS-default attribute-controller palette — the
+  4-bit planar pixel maps through the attribute registers to a DAC slot, and
+  for mode 10h indices 8..15 map to DAC 0x38..0x3F (not 8..15).  The game loads
+  its colours into exactly those slots, so a faithful render must apply the
+  mapping (see ``ATTR_MODE10H``).
+
+* **Gameplay: BIOS mode 0Dh, 320x200, 16 colours, but a 44-byte (352px)
+  logical line width.**  The game composites the scrolling level into a buffer
+  32px wider than the screen (320 visible + a 32px horizontal-scroll margin)
+  and hardware-scrolls it via the CRTC start address.  It never programs the
+  CRTC Offset register over ports (the width is established through the BIOS at
+  mode-set, which the emulator does not model), so the stride is game knowledge
+  here.  Rendering at the framework's default 40-byte stride drifts every row
+  and shreds the picture; at 44 bytes the level, panel and status bar are exact.
+  Gameplay uses the DAC palette directly (identity attribute map).
+
+(The per-plane pixel data itself is only correct once the EGA Set/Reset +
+Bit Mask + write-mode-1 latch copies are modelled — see dos_re/memory.py.)
+"""
+from __future__ import annotations
+
+# --- front-end: mode 10h, 640x350 -------------------------------------------
+MENU_WIDTH, MENU_HEIGHT = 640, 350
+MENU_ROW_BYTES = MENU_WIDTH // 8  # 80
+ATTR_MODE10H = (0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x14, 0x07,
+                0x38, 0x39, 0x3A, 0x3B, 0x3C, 0x3D, 0x3E, 0x3F)
+
+# --- gameplay: mode 0Dh, 320x200 visible, 44-byte (352px) logical line -------
+GAME_WIDTH, GAME_HEIGHT = 320, 200
+GAME_VISIBLE_BYTES = GAME_WIDTH // 8   # 40 bytes shown per row
+GAME_ROW_STRIDE = 44                   # observed logical line width (352px)
+# Mode-0Dh BIOS-default attribute-controller palette: indices 0..7 are identity
+# (the skill panel), 8..15 map to DAC slots 0x10..0x17 (the level terrain — rock
+# in 8..11, grass in 14..15).  The game loads its terrain colours into 0x10..0x17
+# and never touches the attribute registers, so this default is what selects them.
+ATTR_MODE0DH = (0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07,
+                0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17)
+
+
+def _planes(mem):
+    from dos_re.memory import EGA_APERTURE, EGA_PLANE_STRIDE
+    import numpy as np
+    return [np.frombuffer(mem.data, np.uint8, count=0x10000,
+                          offset=EGA_APERTURE + p * EGA_PLANE_STRIDE) for p in range(4)]
+
+
+def _palette(dos):
+    import numpy as np
+    dac = list(getattr(dos, "vga_palette", ()) or ())
+    while len(dac) < 256:
+        i = len(dac); dac.append((i, i, i))
+    return np.asarray(dac[:256], dtype=np.uint8)
+
+
+def _decode(mem, planes, palette16, width, height, visible_bytes, stride, start):
+    import numpy as np
+    offs = (start + np.arange(height)[:, None] * stride
+            + np.arange(visible_bytes)[None, :]) & 0xFFFF          # (H, visible_bytes)
+    idx = np.zeros((height, visible_bytes, 8), dtype=np.uint8)
+    for p in range(4):
+        bits = np.unpackbits(planes[p][offs].reshape(height, visible_bytes, 1), axis=2)
+        idx |= bits << p
+    return palette16[idx.reshape(height, width)]
+
+
+def decode_menu_frame(rt):
+    """Mode 10h (640x350) front-end screen, VGA palette via the attribute map."""
+    import numpy as np
+    mem = rt.cpu.mem
+    dac = _palette(rt.dos)
+    eff = np.asarray([dac[ATTR_MODE10H[i]] for i in range(16)], dtype=np.uint8)
+    return _decode(mem, _planes(mem), eff, MENU_WIDTH, MENU_HEIGHT,
+                   MENU_ROW_BYTES, MENU_ROW_BYTES, mem.ega_display_start & 0xFFFF)
+
+
+def decode_gameplay_frame(rt):
+    """Mode 0Dh (320x200) gameplay: 44-byte logical line, mode-0Dh attribute map."""
+    import numpy as np
+    mem = rt.cpu.mem
+    dac = _palette(rt.dos)
+    eff = np.asarray([dac[ATTR_MODE0DH[i]] for i in range(16)], dtype=np.uint8)
+    return _decode(mem, _planes(mem), eff, GAME_WIDTH, GAME_HEIGHT,
+                   GAME_VISIBLE_BYTES, GAME_ROW_STRIDE, mem.ega_display_start & 0xFFFF)
+
+
+def decode_frame(rt):
+    """Dispatch to the right rasterizer for the current video mode."""
+    mode = rt.dos.video_mode & 0x7F
+    if mode == 0x10:
+        return decode_menu_frame(rt)
+    if mode == 0x0D:
+        return decode_gameplay_frame(rt)
+    # Fall back to the framework default for anything else — that includes the
+    # boot "Machine Type Selection" screen (BIOS text mode 3), which the
+    # framework renders via dos_re.textmode, and plain mode 13h.
+    from dos_re.player import decode_frame_default
+    return decode_frame_default(rt)
