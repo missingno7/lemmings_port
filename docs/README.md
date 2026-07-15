@@ -1,5 +1,20 @@
 # template_dos_port documentation
 
+> **DOS_RE 2.0 AUTHORITY WARNING (2026-07-17).**  This repo is the Lemmings
+> pilot of DOS_RE 2.0 — the sandbox where the recovery machine is built and
+> tested.  Most docs in this directory were inherited from earlier 1.x ports
+> (the conservative one-routine-at-a-time hook workflow) and are STALE where
+> they conflict with 2.0.  The authority order is:
+> 1. [`dos_re/docs/dos_re_2.0.md`](../dos_re/docs/dos_re_2.0.md) — the
+>    canonical architecture, vocabulary, Ten Principles, hard execution walls;
+> 2. [`docs/lemmings/native_pilot.md`](lemmings/native_pilot.md) — this
+>    pilot's live campaign ledger;
+> 3. everything else here — background/mechanics reference only.  In
+>    particular, ignore any language that gates linking or graph assembly on
+>    per-function proof, or that frames the job as manually recovering one
+>    routine at a time.  *Do not port the game.  Build the machine that ports
+>    the game.*
+
 **Audience: the AI porting agent.** Everything under `docs/` (and `prompts/`)
 is the agent's operating manual; a human only needs the repo
 [README](../README.md) and the `docs/<game>/run_status.md` the agent writes.

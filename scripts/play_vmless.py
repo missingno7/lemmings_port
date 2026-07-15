@@ -1,9 +1,16 @@
-"""play_native.py — run Lemmings on the FULL VMLESS LIFTED GRAPH (no
+"""play_vmless.py — run Lemmings on the FULL VMLESS LIFTED GRAPH (no
 instruction interpretation on the lifted hot path), driven by the shared
-tick-v1 clock.  DOS_RE 2.0 stage 1 of 4 (dos_re/docs/dos_re_2.0.md): the VM
+tick-v1 clock.  DOS_RE 2.0 stage 1 (dos_re/docs/dos_re_2.0.md): the VM
 detachment.  The CPU carrier and the historical DOS memory model are still
-present — CPUless and DOS-layout-less are the next detachments, and this
-runner will graduate with them.
+present.
+
+THE RUNNER NAMING CONTRACT (dos_re_2.0.md §1a — hard execution walls):
+this runner is named for the wall its artifacts satisfy.  play_cpuless.py
+will be the output of the automated CPUless transformation and
+play_native.py the output of the automated DOS-layout dissolution — those
+files must not exist until their walls are enforced.  The VMless wall
+(zero interp_one call sites in the corpus) is checked mechanically by
+liftemit --require-vmless-wall.
 
 The whole reachable corpus (``lemmings/lifted/``, structurally linked by
 ``liftlink``) is installed as replacement hooks via ``install_vmless_graph``;
@@ -26,10 +33,10 @@ dos_re/docs/dos_re_2.0.md §2):
     precondition for assembly.
 
 Usage:
-    python scripts/play_native.py                    # live viewer, VMless lifted graph
-    python scripts/play_native.py --headless --frames 300
-    python scripts/play_native.py --verify --frames 120   # oracle-checked boot
-    python scripts/play_native.py --headless --save-snapshot ...
+    python scripts/play_vmless.py                    # live viewer, VMless lifted graph
+    python scripts/play_vmless.py --headless --frames 300
+    python scripts/play_vmless.py --verify --frames 120   # oracle-checked boot
+    python scripts/play_vmless.py --headless --save-snapshot ...
 """
 from __future__ import annotations
 

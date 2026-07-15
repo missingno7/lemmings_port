@@ -594,3 +594,31 @@ install_vmless_graph; play_native messages now say "full VMless lifted graph";
 liftlink links structurally by DEFAULT (--proven-edges is the 1.x opt-in).
 This file keeps its historical name (native_pilot.md) — the TARGET is native;
 the current artifact is the VMless stage of it.
+
+## Ten Principles + hard execution walls + IR-centric strategy (2026-07-17)
+
+Owner sharpened 2.0 (all landed in dos_re/docs/dos_re_2.0.md on dos-re-2.0):
+
+  * §0 Ten Principles — "Do not port the game.  Build the machine that ports
+    the game.  Every blocker must improve the toolchain, not create another
+    manual patch."
+  * §1a Hard execution walls + runner naming contract.  Consequence applied
+    HERE: **scripts/play_native.py renamed scripts/play_vmless.py** — it is
+    the output of the automated VMless pipeline and must be named for the
+    wall its artifacts satisfy.  play_cpuless.py and play_native.py are
+    RESERVED and must not exist until their walls (no CPU-carrier access; no
+    DOS-layout access) are enforced by tooling.
+  * The VMless wall is now mechanically enforced: liftemit reports interp_one
+    call sites every run and `--require-vmless-wall` fails the build on any
+    regression.  Current corpus: "VMless wall: HOLDS (0 call sites)".
+  * §1b The staged pipeline is a STRATEGY, not the final architecture: build
+    around one shared recovery IR + analyses + selected emitters (stage
+    artifacts are projections; intermediate stages are verification
+    checkpoints, combinable when safe).  Ultimate goal: original binary +
+    recovery facts → automated recovery tool → TRUE NATIVE (no interpreter,
+    no CPU carrier, no DOS layout) with the oracle kept reachable via the
+    generated bridge.  Design consequence for M3: the CPUless transformation
+    consumes the recovery IR — never parses the emitted VMless Python.
+  * docs/README.md here now carries the AUTHORITY WARNING: template-inherited
+    docs in this repo are stale where they conflict with 2.0; authority order
+    is dos_re_2.0.md → this ledger → everything else.
