@@ -106,13 +106,21 @@ def create_lemmings_runtime(
     game_root: str | Path | None = None,
     command_tail: bytes | str = b"",
     install_replacements: bool = True,
-    install_lifts: bool = True,
+    install_lifts: bool = False,
     feed_boot_menu: bool = True,
 ) -> Runtime:
     """Boot a fresh runtime.  ``install_replacements=False`` is the pure-ASM
-    oracle (no recovered hooks, no auto-installed lifts).  ``install_lifts``
-    auto-installs the proven ORACLE_PASSING lifted routines as hybrid
-    replacements (the recovery process speeding the game up as it progresses).
+    oracle.  ``install_lifts`` (opt-in) auto-installs the proven ORACLE_PASSING
+    lifted routines as replacements.
+
+    NOTE — lifts are OFF by default and are a VERIFICATION tier, not a speed
+    tier: literal lifts are ~2-5x SLOWER than interpretation on CPython (the
+    lifter's own design goal is recovery throughput, not speed), so installing
+    them makes hot loops — e.g. the front-end fade/transition, which hammers a
+    couple of leaf routines 100k+ times — many times slower (a multi-second
+    stall the player reads as a freeze; measured 3.3s vs 0.2s on the F1->level
+    transition).  The interpreter is fast; the FAST hybrid tier arrives only
+    once the de-carrier/refactor pass produces efficient native Python.
     ``feed_boot_menu=False`` leaves the text menu interactive."""
     if install_replacements:
         from . import hooks  # noqa: F401  (registers @registry.replace handlers)

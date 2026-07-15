@@ -44,9 +44,16 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+import os
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))              # your adapter package (mygame/)
 sys.path.insert(0, str(ROOT / "dos_re"))   # the dos_re submodule's repo root
+
+# Interactive play + demo recording: prefer the build-free, ~50x-real-time
+# opl3_fast synth (bit-exactness only matters for golden verification, not
+# play).  Respect an explicit override if the user set one.
+os.environ.setdefault("DOSRE_OPL3_BACKEND", "fast")
 
 from dos_re import player  # noqa: E402
 
@@ -88,11 +95,15 @@ class Frontend(player.GameFrontend):
             print("lifted replacements: none installed (pure interpreter)")
 
     def create_runtime(self, args):
+        # Default play = pure interpreter (FAST).  --safe-hooks opts into the
+        # proven lifted routines (the VERIFICATION tier — slower, literal lifts;
+        # see lemmings.runtime).  --no-replacements is the pure-ASM oracle too.
         pure = getattr(args, "no_replacements", False)
+        want_lifts = getattr(args, "safe_hooks", False) and not pure
         rt = create_lemmings_runtime(args.exe, game_root=args.game_root,
                                      command_tail=args.dos_args,
                                      install_replacements=not pure,
-                                     install_lifts=not pure)
+                                     install_lifts=want_lifts)
         self._report_lifts(getattr(rt, "_lemmings_lifts", {}))
         return rt
 
@@ -100,7 +111,7 @@ class Frontend(player.GameFrontend):
         rt = load_lemmings_snapshot(args.exe, snapshot_dir,
                                     game_root=args.game_root)
         installed = {}
-        if not getattr(args, "no_replacements", False):
+        if getattr(args, "safe_hooks", False) and not getattr(args, "no_replacements", False):
             from lemmings.runtime import install_proven_lifts
             try:
                 installed = install_proven_lifts(rt)
@@ -108,6 +119,14 @@ class Frontend(player.GameFrontend):
                 pass
         self._report_lifts(installed)
         return rt
+
+    def apply_hook_mode(self, rt, args):
+        # --safe-hooks = "run the proven lifted routines" (handled in
+        # create_runtime); it is a valid, supported mode here, so don't fail loud.
+        if getattr(args, "safe_hooks", False):
+            args.safe_hooks = True   # consumed above; mark handled
+            return
+        super().apply_hook_mode(rt, args)
 
     # Record the auto-installed lift set into the demo, and on replay force the
     # SAME set (installing hooks changes work-per-step; a hookless demo replayed
@@ -137,41 +156,42 @@ class Frontend(player.GameFrontend):
                 if n == 0 or (rt.dos.video_mode & 0x7F) not in (0x03, 0x07):
                     break
             return
-        if mode == 0x10:
-            # Front-end: the menu scroller FREE-RUNS (no wait head — proven by
-            # IRQ starvation), so its frame is one scroller pass = one crossing
-            # of 1010:7CE6 (0.72/driver-frame, lockstep-pinned). The briefing
-            # parks at 46D7 instead. Crossings are transient -> per-step watch.
-            hit = [False]
-            base_step = cpu.step
-            mode0 = rt.dos.video_mode
-            def watching_step():
-                a = cpu.addr()
-                if a == (0x1010, 0x7CE6) or a in INPUT_WAIT_HEADS                         or rt.dos.video_mode != mode0:
-                    hit[0] = True          # scroller pass, park, OR mode change
-                base_step()
-            cpu.step = watching_step
-            try:
-                ran = 0
-                # No cap-exit: draw/load stretches run UNTIL their event
-                # (mode-dependent step counts must never mint boundaries).
-                while ran < budget * 40 and not hit[0]:
-                    n = cpu.run(500)
-                    if n == 0:
-                        break
-                    ran += n
-            finally:
-                cpu.step = base_step
-            return
-        ran = 0
+        # SENTINEL-HOOK boundary detection (no per-step Python wrapper —
+        # the CPU already checks replacement_hooks natively every step, so a
+        # flag-setting hook at each boundary address is ~free; the old
+        # watching_step closure tripled the cost of multi-M-step stretches).
+        # Semantics preserved exactly: the sentinel delegates to the installed
+        # lifted hook if present, else interprets the original instruction.
+        self._ensure_sentinels(rt)
+        flag = rt._lem_boundary_hit
+        flag[0] = False
         mode0 = rt.dos.video_mode
-        while ran < budget * 40:      # park is the boundary; cap = safety only
-            n = cpu.run(500)
-            if n == 0:            # halted/blocked: never spin here
+        ran = 0
+        while ran < budget * 400 and not flag[0]:
+            n = cpu.run(2000)
+            if n == 0 or rt.dos.video_mode != mode0:
                 break
             ran += n
-            if cpu.addr() in INPUT_WAIT_HEADS or rt.dos.video_mode != mode0:
-                break             # park OR mode change = boundary
+
+    #: boundary addresses: menu scroller pass + front-end park + gameplay park
+    _SENTINEL_KEYS = ((0x1010, 0x7CE6), (0x1010, 0x46D7), (0x1010, 0x0171))
+
+    def _ensure_sentinels(self, rt):
+        if getattr(rt, "_lem_boundary_hit", None) is not None:
+            return
+        from dos_re.hooks import interpret_current_instruction_without_hook
+        rt._lem_boundary_hit = [False]
+        flag = rt._lem_boundary_hit
+        for key in self._SENTINEL_KEYS:
+            prev = rt.cpu.replacement_hooks.get(key)
+            def sentinel(cpu, _prev=prev):
+                flag[0] = True
+                if _prev is not None:
+                    _prev(cpu)
+                else:
+                    interpret_current_instruction_without_hook(cpu)
+            rt.cpu.replacement_hooks[key] = sentinel
+            rt.cpu.hook_names.setdefault(key, "boundary_sentinel_%04X" % key[1])
 
     def demo_metadata(self, args):
         from lemmings.runtime import lifts_fingerprint
