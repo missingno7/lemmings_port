@@ -68,12 +68,15 @@ class Frontend(player.GameFrontend):
     default_game_root = str(ROOT / "assets")
     default_dos_args = ""
 
-    # GAME-SPECIFIC: pacing (the simple deterministic model's knobs) ----------
-    # Lemmings idles on its INT 08h timer ISR, so at least one tick per frame is
-    # required or the main loop never advances (the title just sits in a wait).
+    # GAME-SPECIFIC: pacing.  Lemmings programs PIT channel 0 to reload 16384 =>
+    # IRQ0 72.8 Hz (measured), and its main loop consumes ~3 timer ticks per
+    # frame (measured) => ~24 Hz logic.  IRQ0 Hz = timer_irqs_per_frame *
+    # present_hz, so 3 * 24 = 72 Hz reproduces the real music/logic tempo; the
+    # old 2 * 60 = 120 Hz ran everything ~1.65x too fast (sped-up music, audio
+    # latency).  Same relationship skyroads_port documents for its 6:1 prescaler.
     default_steps_per_frame = 50_000
-    default_timer_irqs_per_frame = 2
-    default_present_hz = 60
+    default_timer_irqs_per_frame = 3
+    default_present_hz = 24
     # 640x350 is a tall pixel aspect on a 4:3 CRT; keep the window modest.
     default_scale = 2
     # The game detects Adlib and plays OPL sound in gameplay; the observer-only
