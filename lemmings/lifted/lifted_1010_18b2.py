@@ -45,7 +45,9 @@ def lifted_1010_18b2(cpu):
             # 1010:18B2  b020         mov r8,imm8
             cpu.set_reg8(0, 0x20)
             # 1010:18B4  e620         out imm8,al
-            interp_one(cpu, 0x1010, 0x18B4)  # (interpreter fallback)
+            _val = cpu.get_reg8(0)
+            if cpu.port_writer:
+                cpu.port_writer(cpu, (0x20) & 0xFFFF, _val, 8)
             # 1010:18B6  c3           ret
             s.ip = cpu.pop()
             return

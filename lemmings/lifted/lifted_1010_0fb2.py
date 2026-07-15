@@ -43,7 +43,7 @@ def lifted_1010_0fb2(cpu):
         if bb == 0:
             BLOCKS_SEEN.add(0)
             # 1010:0FB2  fa           cli
-            interp_one(cpu, 0x1010, 0x0FB2)  # (interpreter fallback)
+            cpu.set_flag(IF, False)
             # 1010:0FB3  b88d00       mov r16,imm16
             s.ax = 0x008D
             # 1010:0FB6  cd10         int
@@ -54,9 +54,11 @@ def lifted_1010_0fb2(cpu):
             # 1010:0FBC  b81316       mov r16,imm16
             s.ax = 0x1613
             # 1010:0FBF  ef           out dx,ax
-            interp_one(cpu, 0x1010, 0x0FBF)  # (interpreter fallback)
+            _val = s.ax
+            if cpu.port_writer:
+                cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 16)
             # 1010:0FC0  fb           sti
-            interp_one(cpu, 0x1010, 0x0FC0)  # (interpreter fallback)
+            cpu.set_flag(IF, True)
             # 1010:0FC1  c7062e007061 mov rm16,imm16
             _o = 0x002E
             mem.ww(s.ds, _o, 0x6170)

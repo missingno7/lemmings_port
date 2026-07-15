@@ -91,7 +91,13 @@ def lifted_1010_378a(cpu):
             # 1010:37AD  b91c00       mov r16,imm16
             s.cx = 0x001C
             # 1010:37B0  f7e1         grp3 rm16
-            interp_one(cpu, 0x1010, 0x37B0)  # (interpreter fallback)
+            _v = s.cx
+            _result = (s.ax & 0xFFFF) * (_v & 0xFFFF)
+            s.ax = _result & 0xFFFF
+            s.dx = (_result >> 16) & 0xFFFF
+            _carry = s.dx != 0
+            cpu.set_flag(CF, _carry)
+            cpu.set_flag(OF, _carry)
             # 1010:37B2  03f0         add
             _a = s.si
             _b = s.ax

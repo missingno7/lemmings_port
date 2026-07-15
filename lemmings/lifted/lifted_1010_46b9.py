@@ -10,8 +10,10 @@ from __future__ import annotations
 
 from dos_re.cpu import AF, CF, DF, IF, OF, PF, SF, ZF
 from dos_re.hooks import self_disable_if_patched
+from dos_re.hooks import call_installed_hook_like_near_call
 from dos_re.lift.runtime import (LiftRuntimeError, emulate_call, emulate_far_call,
                                  emulate_int, interp_one)
+LINKS = {"1010:53F6": None}  # linked callees; bound by dos_re.lift.install.resolve_links
 
 ENTRY = (0x1010, 0x46B9)
 SIGNATURE = bytes.fromhex('8b16da1f80c206eca80874fb')
@@ -55,7 +57,8 @@ def lifted_1010_46b9(cpu):
         elif bb == 1:
             BLOCKS_SEEN.add(1)
             # 1010:46C0  ec           in al,dx
-            interp_one(cpu, 0x1010, 0x46C0)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 1010:46C1  a808         test al,imm8
             cpu.set_logic_flags(cpu.get_reg8(0) & 0x8, 8)
             # 1010:46C3  74fb         jz
@@ -63,7 +66,8 @@ def lifted_1010_46b9(cpu):
         elif bb == 2:
             BLOCKS_SEEN.add(2)
             # 1010:46C5  ec           in al,dx
-            interp_one(cpu, 0x1010, 0x46C5)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 1010:46C6  a808         test al,imm8
             cpu.set_logic_flags(cpu.get_reg8(0) & 0x8, 8)
             # 1010:46C8  75fb         jnz
@@ -71,7 +75,7 @@ def lifted_1010_46b9(cpu):
         elif bb == 3:
             BLOCKS_SEEN.add(3)
             # 1010:46CA  fa           cli
-            interp_one(cpu, 0x1010, 0x46CA)  # (interpreter fallback)
+            cpu.set_flag(IF, False)
             # 1010:46CB  52           push r16
             cpu.push(s.dx)
             # 1010:46CC  b000         mov r8,imm8
@@ -79,18 +83,19 @@ def lifted_1010_46b9(cpu):
             # 1010:46CE  90           xchg ax,r16
             pass  # nop
             # 1010:46CF  e8240d       call
-            emulate_call(cpu, 0x1010, 0x53F6, 0x46D2)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x53F6), LINKS["1010:53F6"], 0x46D2)
             # 1010:46D2  5a           pop r16
             s.dx = cpu.pop()
             # 1010:46D3  fa           cli
-            interp_one(cpu, 0x1010, 0x46D3)  # (interpreter fallback)
+            cpu.set_flag(IF, False)
             # 1010:46D4  b93c00       mov r16,imm16
             s.cx = 0x003C
             bb = 4
         elif bb == 4:
             BLOCKS_SEEN.add(4)
             # 1010:46D7  ec           in al,dx
-            interp_one(cpu, 0x1010, 0x46D7)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 1010:46D8  a801         test al,imm8
             cpu.set_logic_flags(cpu.get_reg8(0) & 0x1, 8)
             # 1010:46DA  75fb         jnz
@@ -98,7 +103,8 @@ def lifted_1010_46b9(cpu):
         elif bb == 5:
             BLOCKS_SEEN.add(5)
             # 1010:46DC  ec           in al,dx
-            interp_one(cpu, 0x1010, 0x46DC)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 1010:46DD  a801         test al,imm8
             cpu.set_logic_flags(cpu.get_reg8(0) & 0x1, 8)
             # 1010:46DF  74fb         jz
@@ -115,9 +121,9 @@ def lifted_1010_46b9(cpu):
             # 1010:46E5  90           xchg ax,r16
             pass  # nop
             # 1010:46E6  e80d0d       call
-            emulate_call(cpu, 0x1010, 0x53F6, 0x46E9)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x53F6), LINKS["1010:53F6"], 0x46E9)
             # 1010:46E9  fb           sti
-            interp_one(cpu, 0x1010, 0x46E9)  # (interpreter fallback)
+            cpu.set_flag(IF, True)
             # 1010:46EA  c3           ret
             s.ip = cpu.pop()
             return

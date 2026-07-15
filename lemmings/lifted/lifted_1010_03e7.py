@@ -10,8 +10,10 @@ from __future__ import annotations
 
 from dos_re.cpu import AF, CF, DF, IF, OF, PF, SF, ZF
 from dos_re.hooks import self_disable_if_patched
+from dos_re.hooks import call_installed_hook_like_near_call
 from dos_re.lift.runtime import (LiftRuntimeError, emulate_call, emulate_far_call,
                                  emulate_int, interp_one)
+LINKS = {"1010:0FB2": None, "1010:15AD": None, "1010:1644": None, "1010:30A6": None, "1010:36B6": None, "1010:3944": None, "1010:39CE": None, "1010:3AC8": None, "1010:410F": None, "1010:482F": None, "1010:52F4": None, "1010:5377": None, "1010:7900": None, "1010:7BB8": None, "1010:81CC": None}  # linked callees; bound by dos_re.lift.install.resolve_links
 
 ENTRY = (0x1010, 0x03E7)
 SIGNATURE = bytes.fromhex('c70600001802c70602004300c6061a00')
@@ -138,13 +140,13 @@ def lifted_1010_03e7(cpu):
             # 1010:0460  f3aa         stos/lods/scas
             cpu.string_op(0xAA, 0xF3, None)
             # 1010:0462  e84d0b       call
-            emulate_call(cpu, 0x1010, 0x0FB2, 0x0465)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x0FB2), LINKS["1010:0FB2"], 0x0465)
             # 1010:0465  e88c4e       call
-            emulate_call(cpu, 0x1010, 0x52F4, 0x0468)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x52F4), LINKS["1010:52F4"], 0x0468)
             # 1010:0468  e84211       call
-            emulate_call(cpu, 0x1010, 0x15AD, 0x046B)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x15AD), LINKS["1010:15AD"], 0x046B)
             # 1010:046B  e84832       call
-            emulate_call(cpu, 0x1010, 0x36B6, 0x046E)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x36B6), LINKS["1010:36B6"], 0x046E)
             # 1010:046E  803e731fff   grp1 rm8,imm8
             _o = 0x1F73
             _a = mem.rb(s.ds, _o)
@@ -167,27 +169,27 @@ def lifted_1010_03e7(cpu):
         elif bb == 2:
             BLOCKS_SEEN.add(2)
             # 1010:0480  e88c3c       call
-            emulate_call(cpu, 0x1010, 0x410F, 0x0483)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x410F), LINKS["1010:410F"], 0x0483)
             # 1010:0483  e8202c       call
-            emulate_call(cpu, 0x1010, 0x30A6, 0x0486)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x30A6), LINKS["1010:30A6"], 0x0486)
             # 1010:0486  e8ee4e       call
-            emulate_call(cpu, 0x1010, 0x5377, 0x0489)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x5377), LINKS["1010:5377"], 0x0489)
             # 1010:0489  e8a343       call
-            emulate_call(cpu, 0x1010, 0x482F, 0x048C)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x482F), LINKS["1010:482F"], 0x048C)
             # 1010:048C  e83d7d       call
-            emulate_call(cpu, 0x1010, 0x81CC, 0x048F)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x81CC), LINKS["1010:81CC"], 0x048F)
             # 1010:048F  e83c35       call
-            emulate_call(cpu, 0x1010, 0x39CE, 0x0492)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x39CE), LINKS["1010:39CE"], 0x0492)
             # 1010:0492  e8af11       call
-            emulate_call(cpu, 0x1010, 0x1644, 0x0495)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x1644), LINKS["1010:1644"], 0x0495)
             # 1010:0495  e8ac34       call
-            emulate_call(cpu, 0x1010, 0x3944, 0x0498)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x3944), LINKS["1010:3944"], 0x0498)
             # 1010:0498  e81d77       call
-            emulate_call(cpu, 0x1010, 0x7BB8, 0x049B)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x7BB8), LINKS["1010:7BB8"], 0x049B)
             # 1010:049B  e86274       call
-            emulate_call(cpu, 0x1010, 0x7900, 0x049E)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x7900), LINKS["1010:7900"], 0x049E)
             # 1010:049E  e82736       call
-            emulate_call(cpu, 0x1010, 0x3AC8, 0x04A1)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x3AC8), LINKS["1010:3AC8"], 0x04A1)
             # 1010:04A1  33c9         xor
             _a = s.cx
             _b = s.cx
@@ -263,7 +265,9 @@ def lifted_1010_03e7(cpu):
             cpu.set_add_flags(_a, _b, _r, 16, _c)
             s.dx = (_r & 0xFFFF) & 0xFFFF
             # 1010:04C5  f7da         grp3 rm16
-            interp_one(cpu, 0x1010, 0x04C5)  # (interpreter fallback)
+            _v = s.dx
+            cpu.set_sub_flags(0, _v, -_v, 16)
+            s.dx = ((-_v) & 0xFFFF) & 0xFFFF
             # 1010:04C7  890efe1f     mov
             _o = 0x1FFE
             mem.ww(s.ds, _o, s.cx)

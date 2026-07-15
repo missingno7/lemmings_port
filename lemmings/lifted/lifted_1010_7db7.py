@@ -155,7 +155,8 @@ def lifted_1010_7db7(cpu):
             _o = (s.bx) & 0xFFFF
             cpu.set_reg8(0, mem.rb(s.ds, _o))
             # 1010:7DEF  f6d0         grp3 rm8
-            interp_one(cpu, 0x1010, 0x7DEF)  # (interpreter fallback)
+            _v = cpu.get_reg8(0)
+            cpu.set_reg8(0, (~_v) & 0xFF)
             # 1010:7DF1  262205       and
             _o = (s.di) & 0xFFFF
             _a = cpu.get_reg8(0)
@@ -186,7 +187,8 @@ def lifted_1010_7db7(cpu):
             _o = (s.bx) & 0xFFFF
             cpu.set_reg8(0, mem.rb(s.ds, _o))
             # 1010:7DFB  f6d0         grp3 rm8
-            interp_one(cpu, 0x1010, 0x7DFB)  # (interpreter fallback)
+            _v = cpu.get_reg8(0)
+            cpu.set_reg8(0, (~_v) & 0xFF)
             # 1010:7DFD  262205       and
             _o = (s.di) & 0xFFFF
             _a = cpu.get_reg8(0)
@@ -250,7 +252,8 @@ def lifted_1010_7db7(cpu):
             _o = (s.bx) & 0xFFFF
             cpu.set_reg8(0, mem.rb(s.ds, _o))
             # 1010:7E18  f6d0         grp3 rm8
-            interp_one(cpu, 0x1010, 0x7E18)  # (interpreter fallback)
+            _v = cpu.get_reg8(0)
+            cpu.set_reg8(0, (~_v) & 0xFF)
             # 1010:7E1A  262205       and
             _o = (s.di) & 0xFFFF
             _a = cpu.get_reg8(0)
@@ -269,7 +272,8 @@ def lifted_1010_7db7(cpu):
             _o = (s.bx) & 0xFFFF
             cpu.set_reg8(0, mem.rb(s.ds, _o))
             # 1010:7E21  f6d0         grp3 rm8
-            interp_one(cpu, 0x1010, 0x7E21)  # (interpreter fallback)
+            _v = cpu.get_reg8(0)
+            cpu.set_reg8(0, (~_v) & 0xFF)
             # 1010:7E23  262205       and
             _o = (s.di) & 0xFFFF
             _a = cpu.get_reg8(0)

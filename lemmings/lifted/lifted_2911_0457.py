@@ -10,8 +10,10 @@ from __future__ import annotations
 
 from dos_re.cpu import AF, CF, DF, IF, OF, PF, SF, ZF
 from dos_re.hooks import self_disable_if_patched
+from dos_re.hooks import call_installed_hook_like_near_call
 from dos_re.lift.runtime import (LiftRuntimeError, emulate_call, emulate_far_call,
                                  emulate_int, interp_one)
+LINKS = {"2911:0559": None}  # linked callees; bound by dos_re.lift.install.resolve_links
 
 ENTRY = (0x2911, 0x0457)
 SIGNATURE = bytes.fromhex('803eee00007506')
@@ -56,7 +58,7 @@ def lifted_2911_0457(cpu):
             # 2911:03B4  90           xchg ax,r16
             pass  # nop
             # 2911:03B5  e8a101       call
-            emulate_call(cpu, 0x2911, 0x0559, 0x03B8)
+            call_installed_hook_like_near_call(cpu, (0x2911, 0x0559), LINKS["2911:0559"], 0x03B8)
             # 2911:03B8  c6451000     mov rm8,imm8
             _o = (s.di + 0x10) & 0xFFFF
             mem.wb(s.ds, _o, 0x0)
@@ -294,7 +296,7 @@ def lifted_2911_0457(cpu):
             # 2911:04F4  90           xchg ax,r16
             pass  # nop
             # 2911:04F5  e86100       call
-            emulate_call(cpu, 0x2911, 0x0559, 0x04F8)
+            call_installed_hook_like_near_call(cpu, (0x2911, 0x0559), LINKS["2911:0559"], 0x04F8)
             # 2911:04F8  83c714       grp1 rm16,imm8sx
             _a = s.di
             _b = 0x14
@@ -311,19 +313,19 @@ def lifted_2911_0457(cpu):
             # 2911:04FE  b80120       mov r16,imm16
             s.ax = 0x2001
             # 2911:0501  e85500       call
-            emulate_call(cpu, 0x2911, 0x0559, 0x0504)
+            call_installed_hook_like_near_call(cpu, (0x2911, 0x0559), LINKS["2911:0559"], 0x0504)
             # 2911:0504  b8bdc0       mov r16,imm16
             s.ax = 0xC0BD
             # 2911:0507  e84f00       call
-            emulate_call(cpu, 0x2911, 0x0559, 0x050A)
+            call_installed_hook_like_near_call(cpu, (0x2911, 0x0559), LINKS["2911:0559"], 0x050A)
             # 2911:050A  b80800       mov r16,imm16
             s.ax = 0x0008
             # 2911:050D  e84900       call
-            emulate_call(cpu, 0x2911, 0x0559, 0x0510)
+            call_installed_hook_like_near_call(cpu, (0x2911, 0x0559), LINKS["2911:0559"], 0x0510)
             # 2911:0510  b80421       mov r16,imm16
             s.ax = 0x2104
             # 2911:0513  e84300       call
-            emulate_call(cpu, 0x2911, 0x0559, 0x0516)
+            call_installed_hook_like_near_call(cpu, (0x2911, 0x0559), LINKS["2911:0559"], 0x0516)
             # 2911:0516  c6066b0b01   mov rm8,imm8
             _o = 0x0B6B
             mem.wb(s.ds, _o, 0x1)

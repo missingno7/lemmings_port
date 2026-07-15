@@ -43,7 +43,7 @@ def lifted_1010_1562(cpu):
         if bb == 0:
             BLOCKS_SEEN.add(0)
             # 1010:1562  fa           cli
-            interp_one(cpu, 0x1010, 0x1562)  # (interpreter fallback)
+            cpu.set_flag(IF, False)
             # 1010:1563  1e           push ds
             cpu.push(s.ds)
             # 1010:1564  06           push es
@@ -73,7 +73,7 @@ def lifted_1010_1562(cpu):
             # 1010:157F  1f           pop ds
             cpu.set_sreg(3, cpu.pop())
             # 1010:1580  fb           sti
-            interp_one(cpu, 0x1010, 0x1580)  # (interpreter fallback)
+            cpu.set_flag(IF, True)
             # 1010:1581  c3           ret
             s.ip = cpu.pop()
             return

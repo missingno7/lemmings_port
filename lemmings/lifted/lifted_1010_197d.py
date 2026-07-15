@@ -10,8 +10,10 @@ from __future__ import annotations
 
 from dos_re.cpu import AF, CF, DF, IF, OF, PF, SF, ZF
 from dos_re.hooks import self_disable_if_patched
+from dos_re.hooks import call_installed_hook_like_near_call
 from dos_re.lift.runtime import (LiftRuntimeError, emulate_call, emulate_far_call,
                                  emulate_int, interp_one)
+LINKS = {"1010:1916": None, "1010:1B79": None, "1010:1BA9": None, "1010:4BC2": None}  # linked callees; bound by dos_re.lift.install.resolve_links
 
 ENTRY = (0x1010, 0x197D)
 SIGNATURE = bytes.fromhex('8a1e6b1f32ff8d36ee548a08fec932ed')
@@ -96,7 +98,7 @@ def lifted_1010_197d(cpu):
             # 1010:199F  51           push r16
             cpu.push(s.cx)
             # 1010:19A0  e81f32       call
-            emulate_call(cpu, 0x1010, 0x4BC2, 0x19A3)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x4BC2), LINKS["1010:4BC2"], 0x19A3)
             # 1010:19A3  59           pop r16
             s.cx = cpu.pop()
             # 1010:19A4  8d164c25     lea
@@ -116,7 +118,7 @@ def lifted_1010_197d(cpu):
             # 1010:19B1  8bf7         mov
             s.si = (s.di) & 0xFFFF
             # 1010:19B3  e8c301       call
-            emulate_call(cpu, 0x1010, 0x1B79, 0x19B6)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x1B79), LINKS["1010:1B79"], 0x19B6)
             # 1010:19B6  59           pop r16
             s.cx = cpu.pop()
             # 1010:19B7  e30b         jcxz
@@ -129,7 +131,7 @@ def lifted_1010_197d(cpu):
             _o = 0x0FCB
             s.di = _o
             # 1010:19BE  e8e801       call
-            emulate_call(cpu, 0x1010, 0x1BA9, 0x19C1)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x1BA9), LINKS["1010:1BA9"], 0x19C1)
             # 1010:19C1  59           pop r16
             s.cx = cpu.pop()
             # 1010:19C2  e2f5         loop
@@ -164,7 +166,7 @@ def lifted_1010_197d(cpu):
             # 1010:19D9  b98011       mov r16,imm16
             s.cx = 0x1180
             # 1010:19DC  e837ff       call
-            emulate_call(cpu, 0x1010, 0x1916, 0x19DF)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x1916), LINKS["1010:1916"], 0x19DF)
             # 1010:19DF  58           pop r16
             s.ax = cpu.pop()
             # 1010:19E0  d0e8         shift
@@ -173,7 +175,12 @@ def lifted_1010_197d(cpu):
             # 1010:19E2  b638         mov r8,imm8
             cpu.set_reg8(6, 0x38)
             # 1010:19E4  f6e6         grp3 rm8
-            interp_one(cpu, 0x1010, 0x19E4)  # (interpreter fallback)
+            _v = cpu.get_reg8(6)
+            _result = (s.ax & 0x00FF) * (_v & 0xFF)
+            s.ax = _result & 0xFFFF
+            _carry = (_result >> 8) != 0
+            cpu.set_flag(CF, _carry)
+            cpu.set_flag(OF, _carry)
             # 1010:19E6  8d3ecb0f     lea
             _o = 0x0FCB
             s.di = _o
@@ -231,7 +238,7 @@ def lifted_1010_197d(cpu):
             # 1010:1A15  b90010       mov r16,imm16
             s.cx = 0x1000
             # 1010:1A18  e8fbfe       call
-            emulate_call(cpu, 0x1010, 0x1916, 0x1A1B)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x1916), LINKS["1010:1916"], 0x1A1B)
             # 1010:1A1B  a0e60f       mov moffs
             s.ax = (s.ax & 0xFF00) | mem.rb(s.ds, 0x0FE6)
             # 1010:1A1E  8d363925     lea
@@ -281,7 +288,7 @@ def lifted_1010_197d(cpu):
             # 1010:1A3E  8cc1         mov rm16,sreg
             s.cx = (s.es) & 0xFFFF
             # 1010:1A40  e83601       call
-            emulate_call(cpu, 0x1010, 0x1B79, 0x1A43)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x1B79), LINKS["1010:1B79"], 0x1A43)
             # 1010:1A43  1f           pop ds
             cpu.set_sreg(3, cpu.pop())
             # 1010:1A44  1e           push ds
@@ -305,7 +312,7 @@ def lifted_1010_197d(cpu):
             _o = 0x1FF0
             cpu.set_sreg(3, mem.rw(s.ds, _o))
             # 1010:1A51  e85501       call
-            emulate_call(cpu, 0x1010, 0x1BA9, 0x1A54)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x1BA9), LINKS["1010:1BA9"], 0x1A54)
             # 1010:1A54  1f           pop ds
             cpu.set_sreg(3, cpu.pop())
             # 1010:1A55  b43e         mov r8,imm8
@@ -348,7 +355,7 @@ def lifted_1010_197d(cpu):
             # 1010:1A70  8cc1         mov rm16,sreg
             s.cx = (s.es) & 0xFFFF
             # 1010:1A72  e80401       call
-            emulate_call(cpu, 0x1010, 0x1B79, 0x1A75)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x1B79), LINKS["1010:1B79"], 0x1A75)
             # 1010:1A75  1f           pop ds
             cpu.set_sreg(3, cpu.pop())
             # 1010:1A76  b43e         mov r8,imm8

@@ -49,7 +49,9 @@ def lifted_1010_5d94(cpu):
             # 1010:5D9A  36a30800     mov moffs
             mem.ww(s.ss, 0x0008, s.ax)
             # 1010:5D9E  ef           out dx,ax
-            interp_one(cpu, 0x1010, 0x5D9E)  # (interpreter fallback)
+            _val = s.ax
+            if cpu.port_writer:
+                cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 16)
             # 1010:5D9F  bace03       mov r16,imm16
             s.dx = 0x03CE
             # 1010:5DA2  b80508       mov r16,imm16
@@ -57,19 +59,25 @@ def lifted_1010_5d94(cpu):
             # 1010:5DA5  36a30000     mov moffs
             mem.ww(s.ss, 0x0000, s.ax)
             # 1010:5DA9  ef           out dx,ax
-            interp_one(cpu, 0x1010, 0x5DA9)  # (interpreter fallback)
+            _val = s.ax
+            if cpu.port_writer:
+                cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 16)
             # 1010:5DAA  b80708       mov r16,imm16
             s.ax = 0x0807
             # 1010:5DAD  36a30600     mov moffs
             mem.ww(s.ss, 0x0006, s.ax)
             # 1010:5DB1  ef           out dx,ax
-            interp_one(cpu, 0x1010, 0x5DB1)  # (interpreter fallback)
+            _val = s.ax
+            if cpu.port_writer:
+                cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 16)
             # 1010:5DB2  b80208       mov r16,imm16
             s.ax = 0x0802
             # 1010:5DB5  36a30400     mov moffs
             mem.ww(s.ss, 0x0004, s.ax)
             # 1010:5DB9  ef           out dx,ax
-            interp_one(cpu, 0x1010, 0x5DB9)  # (interpreter fallback)
+            _val = s.ax
+            if cpu.port_writer:
+                cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 16)
             # 1010:5DBA  b800a0       mov r16,imm16
             s.ax = 0xA000
             # 1010:5DBD  8ec0         mov sreg,rm16

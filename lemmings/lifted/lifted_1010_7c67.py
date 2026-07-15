@@ -64,7 +64,8 @@ def lifted_1010_7c67(cpu):
             cpu.set_logic_flags(_r, 16)
             s.dx = (_r & 0xFFFF) & 0xFFFF
             # 1010:7C75  f7c24000     grp3 rm16
-            interp_one(cpu, 0x1010, 0x7C75)  # (interpreter fallback)
+            _v = s.dx
+            cpu.set_logic_flags(_v & 0x40, 16)
             # 1010:7C79  7404         jz
             bb = 2 if cpu.condition(0x4) else 1
         elif bb == 1:
@@ -129,7 +130,13 @@ def lifted_1010_7c67(cpu):
             # 1010:7C9A  b80800       mov r16,imm16
             s.ax = 0x0008
             # 1010:7C9D  f7e2         grp3 rm16
-            interp_one(cpu, 0x1010, 0x7C9D)  # (interpreter fallback)
+            _v = s.dx
+            _result = (s.ax & 0xFFFF) * (_v & 0xFFFF)
+            s.ax = _result & 0xFFFF
+            s.dx = (_result >> 16) & 0xFFFF
+            _carry = s.dx != 0
+            cpu.set_flag(CF, _carry)
+            cpu.set_flag(OF, _carry)
             # 1010:7C9F  050b1d       add
             _a = s.ax
             _b = 0x1D0B

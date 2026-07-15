@@ -10,8 +10,10 @@ from __future__ import annotations
 
 from dos_re.cpu import AF, CF, DF, IF, OF, PF, SF, ZF
 from dos_re.hooks import self_disable_if_patched
+from dos_re.hooks import call_installed_hook_like_near_call
 from dos_re.lift.runtime import (LiftRuntimeError, emulate_call, emulate_far_call,
                                  emulate_int, interp_one)
+LINKS = {"1010:7A25": None}  # linked callees; bound by dos_re.lift.install.resolve_links
 
 ENTRY = (0x1010, 0x796F)
 SIGNATURE = bytes.fromhex('1e8d3ec183b90a0033c00e07f3ab8b36')
@@ -134,7 +136,9 @@ def lifted_1010_796f(cpu):
             # 1010:79B1  36a30800     mov moffs
             mem.ww(s.ss, 0x0008, s.ax)
             # 1010:79B5  ef           out dx,ax
-            interp_one(cpu, 0x1010, 0x79B5)  # (interpreter fallback)
+            _val = s.ax
+            if cpu.port_writer:
+                cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 16)
             # 1010:79B6  bace03       mov r16,imm16
             s.dx = 0x03CE
             # 1010:79B9  b80006       mov r16,imm16
@@ -142,43 +146,57 @@ def lifted_1010_796f(cpu):
             # 1010:79BC  36a30a00     mov moffs
             mem.ww(s.ss, 0x000A, s.ax)
             # 1010:79C0  ef           out dx,ax
-            interp_one(cpu, 0x1010, 0x79C0)  # (interpreter fallback)
+            _val = s.ax
+            if cpu.port_writer:
+                cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 16)
             # 1010:79C1  b80108       mov r16,imm16
             s.ax = 0x0801
             # 1010:79C4  36a30c00     mov moffs
             mem.ww(s.ss, 0x000C, s.ax)
             # 1010:79C8  ef           out dx,ax
-            interp_one(cpu, 0x1010, 0x79C8)  # (interpreter fallback)
+            _val = s.ax
+            if cpu.port_writer:
+                cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 16)
             # 1010:79C9  b80508       mov r16,imm16
             s.ax = 0x0805
             # 1010:79CC  36a30000     mov moffs
             mem.ww(s.ss, 0x0000, s.ax)
             # 1010:79D0  ef           out dx,ax
-            interp_one(cpu, 0x1010, 0x79D0)  # (interpreter fallback)
+            _val = s.ax
+            if cpu.port_writer:
+                cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 16)
             # 1010:79D1  b80300       mov r16,imm16
             s.ax = 0x0003
             # 1010:79D4  36a30200     mov moffs
             mem.ww(s.ss, 0x0002, s.ax)
             # 1010:79D8  ef           out dx,ax
-            interp_one(cpu, 0x1010, 0x79D8)  # (interpreter fallback)
+            _val = s.ax
+            if cpu.port_writer:
+                cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 16)
             # 1010:79D9  b80708       mov r16,imm16
             s.ax = 0x0807
             # 1010:79DC  36a30600     mov moffs
             mem.ww(s.ss, 0x0006, s.ax)
             # 1010:79E0  ef           out dx,ax
-            interp_one(cpu, 0x1010, 0x79E0)  # (interpreter fallback)
+            _val = s.ax
+            if cpu.port_writer:
+                cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 16)
             # 1010:79E1  b80208       mov r16,imm16
             s.ax = 0x0802
             # 1010:79E4  36a30400     mov moffs
             mem.ww(s.ss, 0x0004, s.ax)
             # 1010:79E8  ef           out dx,ax
-            interp_one(cpu, 0x1010, 0x79E8)  # (interpreter fallback)
+            _val = s.ax
+            if cpu.port_writer:
+                cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 16)
             # 1010:79E9  b808ff       mov r16,imm16
             s.ax = 0xFF08
             # 1010:79EC  36a30e00     mov moffs
             mem.ww(s.ss, 0x000E, s.ax)
             # 1010:79F0  ef           out dx,ax
-            interp_one(cpu, 0x1010, 0x79F0)  # (interpreter fallback)
+            _val = s.ax
+            if cpu.port_writer:
+                cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 16)
             # 1010:79F1  b91400       mov r16,imm16
             s.cx = 0x0014
             # 1010:79F4  8d1ec183     lea
@@ -188,7 +206,7 @@ def lifted_1010_796f(cpu):
         elif bb == 3:
             BLOCKS_SEEN.add(3)
             # 1010:79F8  e82a00       call
-            emulate_call(cpu, 0x1010, 0x7A25, 0x79FB)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x7A25), LINKS["1010:7A25"], 0x79FB)
             # 1010:79FB  81c68006     grp1 rm16,imm16
             _a = s.si
             _b = 0x680
@@ -212,7 +230,9 @@ def lifted_1010_796f(cpu):
             # 1010:7A08  36a30000     mov moffs
             mem.ww(s.ss, 0x0000, s.ax)
             # 1010:7A0C  ef           out dx,ax
-            interp_one(cpu, 0x1010, 0x7A0C)  # (interpreter fallback)
+            _val = s.ax
+            if cpu.port_writer:
+                cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 16)
             # 1010:7A0D  b91300       mov r16,imm16
             s.cx = 0x0013
             # 1010:7A10  8d1ec183     lea

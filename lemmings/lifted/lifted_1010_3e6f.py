@@ -10,8 +10,10 @@ from __future__ import annotations
 
 from dos_re.cpu import AF, CF, DF, IF, OF, PF, SF, ZF
 from dos_re.hooks import self_disable_if_patched
+from dos_re.hooks import call_installed_hook_like_near_call
 from dos_re.lift.runtime import (LiftRuntimeError, emulate_call, emulate_far_call,
                                  emulate_int, interp_one)
+LINKS = {"1010:410F": None}  # linked callees; bound by dos_re.lift.install.resolve_links
 
 ENTRY = (0x1010, 0x3E6F)
 SIGNATURE = bytes.fromhex('a0d01f3c3b7503')
@@ -455,7 +457,9 @@ def lifted_1010_3e6f(cpu):
         elif bb == 51:
             BLOCKS_SEEN.add(51)
             # 1010:3F70  f606a72503   grp3 rm8
-            interp_one(cpu, 0x1010, 0x3F70)  # (interpreter fallback)
+            _o = 0x25A7
+            _v = mem.rb(s.ds, _o)
+            cpu.set_logic_flags(_v & 0x3, 8)
             # 1010:3F75  7405         jz
             bb = 53 if cpu.condition(0x4) else 52
         elif bb == 52:
@@ -478,7 +482,9 @@ def lifted_1010_3e6f(cpu):
         elif bb == 54:
             BLOCKS_SEEN.add(54)
             # 1010:3F83  f606a72501   grp3 rm8
-            interp_one(cpu, 0x1010, 0x3F83)  # (interpreter fallback)
+            _o = 0x25A7
+            _v = mem.rb(s.ds, _o)
+            cpu.set_logic_flags(_v & 0x1, 8)
             # 1010:3F88  7405         jz
             bb = 56 if cpu.condition(0x4) else 55
         elif bb == 55:
@@ -617,7 +623,7 @@ def lifted_1010_3e6f(cpu):
             # 1010:3FDB  a30000       mov moffs
             mem.ww(s.ds, 0x0000, s.ax)
             # 1010:3FDE  e82e01       call
-            emulate_call(cpu, 0x1010, 0x410F, 0x3FE1)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x410F), LINKS["1010:410F"], 0x3FE1)
             # 1010:3FE1  eb06         jmp short
             bb = 67
         elif bb == 66:
@@ -794,7 +800,9 @@ def lifted_1010_3e6f(cpu):
             _r = cpu.shift(5, cpu.get_reg8(0), 1, 8)
             cpu.set_reg8(0, _r)
             # 1010:405B  f6d8         grp3 rm8
-            interp_one(cpu, 0x1010, 0x405B)  # (interpreter fallback)
+            _v = cpu.get_reg8(0)
+            cpu.set_sub_flags(0, _v, -_v, 8)
+            cpu.set_reg8(0, (-_v) & 0xFF)
             # 1010:405D  0435         add
             _a = cpu.get_reg8(0)
             _b = 0x35
@@ -802,7 +810,9 @@ def lifted_1010_3e6f(cpu):
             cpu.set_add_flags(_a, _b, _r, 8)
             cpu.set_reg8(0, _r & 0xFF)
             # 1010:405F  f6d8         grp3 rm8
-            interp_one(cpu, 0x1010, 0x405F)  # (interpreter fallback)
+            _v = cpu.get_reg8(0)
+            cpu.set_sub_flags(0, _v, -_v, 8)
+            cpu.set_reg8(0, (-_v) & 0xFF)
             # 1010:4061  0439         add
             _a = cpu.get_reg8(0)
             _b = 0x39

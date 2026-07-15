@@ -248,7 +248,9 @@ def lifted_1010_3150(cpu):
         elif bb == 27:
             BLOCKS_SEEN.add(27)
             # 1010:31D1  f7440803c0   grp3 rm16
-            interp_one(cpu, 0x1010, 0x31D1)  # (interpreter fallback)
+            _o = (s.si + 0x8) & 0xFFFF
+            _v = mem.rw(s.ds, _o)
+            cpu.set_logic_flags(_v & 0xC003, 16)
             # 1010:31D6  7534         jnz
             bb = 36 if cpu.condition(0x5) else 28
         elif bb == 28:
@@ -279,7 +281,9 @@ def lifted_1010_3150(cpu):
         elif bb == 30:
             BLOCKS_SEEN.add(30)
             # 1010:31EC  f606a72501   grp3 rm8
-            interp_one(cpu, 0x1010, 0x31EC)  # (interpreter fallback)
+            _o = 0x25A7
+            _v = mem.rb(s.ds, _o)
+            cpu.set_logic_flags(_v & 0x1, 8)
             # 1010:31F1  7405         jz
             bb = 32 if cpu.condition(0x4) else 31
         elif bb == 31:
@@ -302,7 +306,9 @@ def lifted_1010_3150(cpu):
         elif bb == 33:
             BLOCKS_SEEN.add(33)
             # 1010:31FF  f606a72503   grp3 rm8
-            interp_one(cpu, 0x1010, 0x31FF)  # (interpreter fallback)
+            _o = 0x25A7
+            _v = mem.rb(s.ds, _o)
+            cpu.set_logic_flags(_v & 0x3, 8)
             # 1010:3204  7405         jz
             bb = 35 if cpu.condition(0x4) else 34
         elif bb == 34:
@@ -353,7 +359,9 @@ def lifted_1010_3150(cpu):
         elif bb == 39:
             BLOCKS_SEEN.add(39)
             # 1010:321D  f744087ff5   grp3 rm16
-            interp_one(cpu, 0x1010, 0x321D)  # (interpreter fallback)
+            _o = (s.si + 0x8) & 0xFFFF
+            _v = mem.rw(s.ds, _o)
+            cpu.set_logic_flags(_v & 0xF57F, 16)
             # 1010:3222  754d         jnz
             bb = 41 if cpu.condition(0x5) else 40
         elif bb == 40:
@@ -441,7 +449,9 @@ def lifted_1010_3150(cpu):
             _o = 0x005A
             s.si = (mem.rw(s.ds, _o)) & 0xFFFF
             # 1010:327C  f744087ff5   grp3 rm16
-            interp_one(cpu, 0x1010, 0x327C)  # (interpreter fallback)
+            _o = (s.si + 0x8) & 0xFFFF
+            _v = mem.rw(s.ds, _o)
+            cpu.set_logic_flags(_v & 0xF57F, 16)
             # 1010:3281  7502         jnz
             bb = 44 if cpu.condition(0x5) else 43
         elif bb == 43:
@@ -465,7 +475,9 @@ def lifted_1010_3150(cpu):
         elif bb == 46:
             BLOCKS_SEEN.add(46)
             # 1010:328E  f606a72503   grp3 rm8
-            interp_one(cpu, 0x1010, 0x328E)  # (interpreter fallback)
+            _o = 0x25A7
+            _v = mem.rb(s.ds, _o)
+            cpu.set_logic_flags(_v & 0x3, 8)
             # 1010:3293  7405         jz
             bb = 48 if cpu.condition(0x4) else 47
         elif bb == 47:
@@ -493,13 +505,17 @@ def lifted_1010_3150(cpu):
         elif bb == 50:
             BLOCKS_SEEN.add(50)
             # 1010:32A2  f6442401     grp3 rm8
-            interp_one(cpu, 0x1010, 0x32A2)  # (interpreter fallback)
+            _o = (s.si + 0x24) & 0xFFFF
+            _v = mem.rb(s.ds, _o)
+            cpu.set_logic_flags(_v & 0x1, 8)
             # 1010:32A6  7512         jnz
             bb = 53 if cpu.condition(0x5) else 51
         elif bb == 51:
             BLOCKS_SEEN.add(51)
             # 1010:32A8  f744080301   grp3 rm16
-            interp_one(cpu, 0x1010, 0x32A8)  # (interpreter fallback)
+            _o = (s.si + 0x8) & 0xFFFF
+            _v = mem.rw(s.ds, _o)
+            cpu.set_logic_flags(_v & 0x103, 16)
             # 1010:32AD  750b         jnz
             bb = 53 if cpu.condition(0x5) else 52
         elif bb == 52:
@@ -551,7 +567,9 @@ def lifted_1010_3150(cpu):
         elif bb == 56:
             BLOCKS_SEEN.add(56)
             # 1010:32CF  f74408eff5   grp3 rm16
-            interp_one(cpu, 0x1010, 0x32CF)  # (interpreter fallback)
+            _o = (s.si + 0x8) & 0xFFFF
+            _v = mem.rw(s.ds, _o)
+            cpu.set_logic_flags(_v & 0xF5EF, 16)
             # 1010:32D4  754c         jnz
             bb = 59 if cpu.condition(0x5) else 57
         elif bb == 57:
@@ -632,7 +650,9 @@ def lifted_1010_3150(cpu):
             _o = 0x005A
             s.si = (mem.rw(s.ds, _o)) & 0xFFFF
             # 1010:332D  f74408eff5   grp3 rm16
-            interp_one(cpu, 0x1010, 0x332D)  # (interpreter fallback)
+            _o = (s.si + 0x8) & 0xFFFF
+            _v = mem.rw(s.ds, _o)
+            cpu.set_logic_flags(_v & 0xF5EF, 16)
             # 1010:3332  75eb         jnz
             bb = 58 if cpu.condition(0x5) else 61
         elif bb == 61:
@@ -713,7 +733,13 @@ def lifted_1010_3150(cpu):
             # 1010:3362  baa001       mov r16,imm16
             s.dx = 0x01A0
             # 1010:3365  f7e2         grp3 rm16
-            interp_one(cpu, 0x1010, 0x3365)  # (interpreter fallback)
+            _v = s.dx
+            _result = (s.ax & 0xFFFF) * (_v & 0xFFFF)
+            s.ax = _result & 0xFFFF
+            s.dx = (_result >> 16) & 0xFFFF
+            _carry = s.dx != 0
+            cpu.set_flag(CF, _carry)
+            cpu.set_flag(OF, _carry)
             # 1010:3367  5a           pop r16
             s.dx = cpu.pop()
             # 1010:3368  5b           pop r16
@@ -1259,7 +1285,9 @@ def lifted_1010_3150(cpu):
         elif bb == 107:
             BLOCKS_SEEN.add(107)
             # 1010:34D5  f744086ff7   grp3 rm16
-            interp_one(cpu, 0x1010, 0x34D5)  # (interpreter fallback)
+            _o = (s.si + 0x8) & 0xFFFF
+            _v = mem.rw(s.ds, _o)
+            cpu.set_logic_flags(_v & 0xF76F, 16)
             # 1010:34DA  7567         jnz
             bb = 115 if cpu.condition(0x5) else 108
         elif bb == 108:
@@ -1396,7 +1424,9 @@ def lifted_1010_3150(cpu):
             _o = 0x005A
             s.si = (mem.rw(s.ds, _o)) & 0xFFFF
             # 1010:354E  f744086ff7   grp3 rm16
-            interp_one(cpu, 0x1010, 0x354E)  # (interpreter fallback)
+            _o = (s.si + 0x8) & 0xFFFF
+            _v = mem.rw(s.ds, _o)
+            cpu.set_logic_flags(_v & 0xF76F, 16)
             # 1010:3553  75eb         jnz
             bb = 114 if cpu.condition(0x5) else 117
         elif bb == 117:
@@ -1426,7 +1456,9 @@ def lifted_1010_3150(cpu):
         elif bb == 120:
             BLOCKS_SEEN.add(120)
             # 1010:3564  f744080301   grp3 rm16
-            interp_one(cpu, 0x1010, 0x3564)  # (interpreter fallback)
+            _o = (s.si + 0x8) & 0xFFFF
+            _v = mem.rw(s.ds, _o)
+            cpu.set_logic_flags(_v & 0x103, 16)
             # 1010:3569  7510         jnz
             bb = 122 if cpu.condition(0x5) else 121
         elif bb == 121:
@@ -1466,7 +1498,9 @@ def lifted_1010_3150(cpu):
         elif bb == 125:
             BLOCKS_SEEN.add(125)
             # 1010:35A2  f744086ffd   grp3 rm16
-            interp_one(cpu, 0x1010, 0x35A2)  # (interpreter fallback)
+            _o = (s.si + 0x8) & 0xFFFF
+            _v = mem.rw(s.ds, _o)
+            cpu.set_logic_flags(_v & 0xFD6F, 16)
             # 1010:35A7  7403         jz
             bb = 127 if cpu.condition(0x4) else 126
         elif bb == 126:
@@ -1631,7 +1665,9 @@ def lifted_1010_3150(cpu):
             _o = 0x005A
             s.si = (mem.rw(s.ds, _o)) & 0xFFFF
             # 1010:362A  f744086ffd   grp3 rm16
-            interp_one(cpu, 0x1010, 0x362A)  # (interpreter fallback)
+            _o = (s.si + 0x8) & 0xFFFF
+            _v = mem.rw(s.ds, _o)
+            cpu.set_logic_flags(_v & 0xFD6F, 16)
             # 1010:362F  75eb         jnz
             bb = 134 if cpu.condition(0x5) else 137
         elif bb == 137:

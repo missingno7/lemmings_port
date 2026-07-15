@@ -224,7 +224,9 @@ def lifted_1010_5726(cpu):
         elif bb == 11:
             BLOCKS_SEEN.add(11)
             # 1010:5788  f7d9         grp3 rm16
-            interp_one(cpu, 0x1010, 0x5788)  # (interpreter fallback)
+            _v = s.cx
+            cpu.set_sub_flags(0, _v, -_v, 16)
+            s.cx = ((-_v) & 0xFFFF) & 0xFFFF
             # 1010:578A  8bd0         mov
             s.dx = (s.ax) & 0xFFFF
             # 1010:578C  25f8ff       and
@@ -254,7 +256,9 @@ def lifted_1010_5726(cpu):
             # 1010:5797  b503         mov r8,imm8
             cpu.set_reg8(5, 0x03)
             # 1010:5799  f745080200   grp3 rm16
-            interp_one(cpu, 0x1010, 0x5799)  # (interpreter fallback)
+            _o = (s.di + 0x8) & 0xFFFF
+            _v = mem.rw(s.ds, _o)
+            cpu.set_logic_flags(_v & 0x2, 16)
             # 1010:579E  7402         jz
             bb = 13 if cpu.condition(0x4) else 12
         elif bb == 12:
@@ -276,7 +280,8 @@ def lifted_1010_5726(cpu):
             _r = cpu.shift(5, cpu.get_reg8(1), 1, 8)
             cpu.set_reg8(1, _r)
             # 1010:57AA  f6c207       grp3 rm8
-            interp_one(cpu, 0x1010, 0x57AA)  # (interpreter fallback)
+            _v = cpu.get_reg8(2)
+            cpu.set_logic_flags(_v & 0x7, 8)
             # 1010:57AD  7402         jz
             bb = 15 if cpu.condition(0x4) else 14
         elif bb == 14:

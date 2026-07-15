@@ -45,19 +45,23 @@ def lifted_1010_715f(cpu):
             # 1010:715F  8cdd         mov rm16,sreg
             s.bp = (s.ds) & 0xFFFF
             # 1010:7161  fa           cli
-            interp_one(cpu, 0x1010, 0x7161)  # (interpreter fallback)
+            cpu.set_flag(IF, False)
             # 1010:7162  bac403       mov r16,imm16
             s.dx = 0x03C4
             # 1010:7165  b8020f       mov r16,imm16
             s.ax = 0x0F02
             # 1010:7168  ef           out dx,ax
-            interp_one(cpu, 0x1010, 0x7168)  # (interpreter fallback)
+            _val = s.ax
+            if cpu.port_writer:
+                cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 16)
             # 1010:7169  bace03       mov r16,imm16
             s.dx = 0x03CE
             # 1010:716C  b80501       mov r16,imm16
             s.ax = 0x0105
             # 1010:716F  ef           out dx,ax
-            interp_one(cpu, 0x1010, 0x716F)  # (interpreter fallback)
+            _val = s.ax
+            if cpu.port_writer:
+                cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 16)
             # 1010:7170  8b3e0e00     mov
             _o = 0x000E
             s.di = (mem.rw(s.ds, _o)) & 0xFFFF
@@ -129,7 +133,13 @@ def lifted_1010_715f(cpu):
             # 1010:71A3  be2c00       mov r16,imm16
             s.si = 0x002C
             # 1010:71A6  f7e6         grp3 rm16
-            interp_one(cpu, 0x1010, 0x71A6)  # (interpreter fallback)
+            _v = s.si
+            _result = (s.ax & 0xFFFF) * (_v & 0xFFFF)
+            s.ax = _result & 0xFFFF
+            s.dx = (_result >> 16) & 0xFFFF
+            _carry = s.dx != 0
+            cpu.set_flag(CF, _carry)
+            cpu.set_flag(OF, _carry)
             # 1010:71A8  8bf0         mov
             s.si = (s.ax) & 0xFFFF
             # 1010:71AA  5a           pop r16
@@ -180,7 +190,7 @@ def lifted_1010_715f(cpu):
         elif bb == 4:
             BLOCKS_SEEN.add(4)
             # 1010:71C6  fb           sti
-            interp_one(cpu, 0x1010, 0x71C6)  # (interpreter fallback)
+            cpu.set_flag(IF, True)
             # 1010:71C7  8edd         mov sreg,rm16
             cpu.set_sreg(3, s.bp)
             # 1010:71C9  c3           ret

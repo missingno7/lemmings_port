@@ -114,7 +114,8 @@ def lifted_1010_3944(cpu):
             _o = (s.si) & 0xFFFF
             s.bx = (mem.rw(s.ds, _o)) & 0xFFFF
             # 1010:7C2F  f7c30200     grp3 rm16
-            interp_one(cpu, 0x1010, 0x7C2F)  # (interpreter fallback)
+            _v = s.bx
+            cpu.set_logic_flags(_v & 0x2, 16)
             # 1010:7C33  7427         jz
             bb = 12 if cpu.condition(0x4) else 8
         elif bb == 8:
@@ -146,7 +147,8 @@ def lifted_1010_3944(cpu):
             cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(0, _r & 0xFF)
             # 1010:7C43  f7c30100     grp3 rm16
-            interp_one(cpu, 0x1010, 0x7C43)  # (interpreter fallback)
+            _v = s.bx
+            cpu.set_logic_flags(_v & 0x1, 16)
             # 1010:7C47  7403         jz
             bb = 11 if cpu.condition(0x4) else 10
         elif bb == 10:
@@ -173,7 +175,13 @@ def lifted_1010_3944(cpu):
             _o = (s.si + 0x6) & 0xFFFF
             s.bp = (mem.rw(s.ds, _o)) & 0xFFFF
             # 1010:7C54  f7e5         grp3 rm16
-            interp_one(cpu, 0x1010, 0x7C54)  # (interpreter fallback)
+            _v = s.bp
+            _result = (s.ax & 0xFFFF) * (_v & 0xFFFF)
+            s.ax = _result & 0xFFFF
+            s.dx = (_result >> 16) & 0xFFFF
+            _carry = s.dx != 0
+            cpu.set_flag(CF, _carry)
+            cpu.set_flag(OF, _carry)
             # 1010:7C56  034415       add
             _o = (s.si + 0x15) & 0xFFFF
             _a = s.ax

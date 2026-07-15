@@ -10,8 +10,10 @@ from __future__ import annotations
 
 from dos_re.cpu import AF, CF, DF, IF, OF, PF, SF, ZF
 from dos_re.hooks import self_disable_if_patched
+from dos_re.hooks import call_installed_hook_like_near_call
 from dos_re.lift.runtime import (LiftRuntimeError, emulate_call, emulate_far_call,
                                  emulate_int, interp_one)
+LINKS = {"1010:368E": None, "1010:378A": None, "1010:7C67": None}  # linked callees; bound by dos_re.lift.install.resolve_links
 
 ENTRY = (0x1010, 0x394F)
 SIGNATURE = bytes.fromhex('e83cfda0')
@@ -43,7 +45,7 @@ def lifted_1010_394f(cpu):
         if bb == 0:
             BLOCKS_SEEN.add(0)
             # 1010:394F  e83cfd       call
-            emulate_call(cpu, 0x1010, 0x368E, 0x3952)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x368E), LINKS["1010:368E"], 0x3952)
             # 1010:3952  a0e80f       mov moffs
             s.ax = (s.ax & 0xFF00) | mem.rb(s.ds, 0x0FE8)
             # 1010:3955  22c0         and
@@ -95,13 +97,13 @@ def lifted_1010_394f(cpu):
         elif bb == 4:
             BLOCKS_SEEN.add(4)
             # 1010:3975  e8ef42       call
-            emulate_call(cpu, 0x1010, 0x7C67, 0x3978)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x7C67), LINKS["1010:7C67"], 0x3978)
             # 1010:3978  ebe8         jmp short
             bb = 3
         elif bb == 5:
             BLOCKS_SEEN.add(5)
             # 1010:397A  e80dfe       call
-            emulate_call(cpu, 0x1010, 0x378A, 0x397D)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x378A), LINKS["1010:378A"], 0x397D)
             # 1010:397D  8d36cb17     lea
             _o = 0x17CB
             s.si = _o

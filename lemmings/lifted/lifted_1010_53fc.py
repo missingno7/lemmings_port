@@ -101,7 +101,7 @@ def lifted_1010_53fc(cpu):
         elif bb == 3:
             BLOCKS_SEEN.add(3)
             # 1010:5425  fa           cli
-            interp_one(cpu, 0x1010, 0x5425)  # (interpreter fallback)
+            cpu.set_flag(IF, False)
             # 1010:5426  8add         mov
             cpu.set_reg8(3, cpu.get_reg8(5))
             # 1010:5428  32ed         xor
@@ -120,7 +120,8 @@ def lifted_1010_53fc(cpu):
             cpu.set_add_flags(_a, _b, _r, 8)
             cpu.set_reg8(2, _r & 0xFF)
             # 1010:5431  ec           in al,dx
-            interp_one(cpu, 0x1010, 0x5431)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 1010:5432  52           push r16
             cpu.push(s.dx)
             # 1010:5433  b2c0         mov r8,imm8
@@ -131,11 +132,15 @@ def lifted_1010_53fc(cpu):
             # 1010:5435  8ac3         mov
             cpu.set_reg8(0, cpu.get_reg8(3))
             # 1010:5437  ee           out dx,al
-            interp_one(cpu, 0x1010, 0x5437)  # (interpreter fallback)
+            _val = cpu.get_reg8(0)
+            if cpu.port_writer:
+                cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 8)
             # 1010:5438  ac           stos/lods/scas
             cpu.string_op(0xAC, None, None)
             # 1010:5439  ee           out dx,al
-            interp_one(cpu, 0x1010, 0x5439)  # (interpreter fallback)
+            _val = cpu.get_reg8(0)
+            if cpu.port_writer:
+                cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 8)
             # 1010:543A  fec3         grp4
             _old = cpu.get_reg8(3)
             _r = (_old + 1) & 0xFF
@@ -149,15 +154,18 @@ def lifted_1010_53fc(cpu):
             # 1010:543E  5a           pop r16
             s.dx = cpu.pop()
             # 1010:543F  ec           in al,dx
-            interp_one(cpu, 0x1010, 0x543F)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 1010:5440  b2c0         mov r8,imm8
             cpu.set_reg8(2, 0xC0)
             # 1010:5442  b020         mov r8,imm8
             cpu.set_reg8(0, 0x20)
             # 1010:5444  ee           out dx,al
-            interp_one(cpu, 0x1010, 0x5444)  # (interpreter fallback)
+            _val = cpu.get_reg8(0)
+            if cpu.port_writer:
+                cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 8)
             # 1010:5445  fb           sti
-            interp_one(cpu, 0x1010, 0x5445)  # (interpreter fallback)
+            cpu.set_flag(IF, True)
             # 1010:5446  c3           ret
             s.ip = cpu.pop()
             return
@@ -166,7 +174,7 @@ def lifted_1010_53fc(cpu):
             # 1010:54C4  57           push r16
             cpu.push(s.di)
             # 1010:54C5  fa           cli
-            interp_one(cpu, 0x1010, 0x54C5)  # (interpreter fallback)
+            cpu.set_flag(IF, False)
             # 1010:54C6  803e0c20ff   grp1 rm8,imm8
             _o = 0x200C
             _a = mem.rb(s.ds, _o)
@@ -182,14 +190,17 @@ def lifted_1010_53fc(cpu):
             # 1010:54D0  b001         mov r8,imm8
             cpu.set_reg8(0, 0x01)
             # 1010:54D2  ee           out dx,al
-            interp_one(cpu, 0x1010, 0x54D2)  # (interpreter fallback)
+            _val = cpu.get_reg8(0)
+            if cpu.port_writer:
+                cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 8)
             # 1010:54D3  42           inc r16
             _old = s.dx
             _r = (_old + 1) & 0xFFFF
             cpu.set_incdec_flags(_old, _r, 16, dec=False)
             s.dx = _r
             # 1010:54D4  ec           in al,dx
-            interp_one(cpu, 0x1010, 0x54D4)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 1010:54D5  0c20         or
             _a = cpu.get_reg8(0)
             _b = 0x20
@@ -197,7 +208,9 @@ def lifted_1010_53fc(cpu):
             cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(0, _r & 0xFF)
             # 1010:54D7  ee           out dx,al
-            interp_one(cpu, 0x1010, 0x54D7)  # (interpreter fallback)
+            _val = cpu.get_reg8(0)
+            if cpu.port_writer:
+                cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 8)
             # 1010:54D8  50           push r16
             cpu.push(s.ax)
             # 1010:54D9  52           push r16
@@ -242,7 +255,9 @@ def lifted_1010_53fc(cpu):
             cpu.set_incdec_flags(_old, _r, 16, dec=False)
             s.di = _r
             # 1010:54ED  ee           out dx,al
-            interp_one(cpu, 0x1010, 0x54ED)  # (interpreter fallback)
+            _val = cpu.get_reg8(0)
+            if cpu.port_writer:
+                cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 8)
             # 1010:54EE  42           inc r16
             _old = s.dx
             _r = (_old + 1) & 0xFFFF
@@ -251,15 +266,21 @@ def lifted_1010_53fc(cpu):
             # 1010:54EF  ac           stos/lods/scas
             cpu.string_op(0xAC, None, None)
             # 1010:54F0  ee           out dx,al
-            interp_one(cpu, 0x1010, 0x54F0)  # (interpreter fallback)
+            _val = cpu.get_reg8(0)
+            if cpu.port_writer:
+                cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 8)
             # 1010:54F1  ac           stos/lods/scas
             cpu.string_op(0xAC, None, None)
             # 1010:54F2  ee           out dx,al
-            interp_one(cpu, 0x1010, 0x54F2)  # (interpreter fallback)
+            _val = cpu.get_reg8(0)
+            if cpu.port_writer:
+                cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 8)
             # 1010:54F3  ac           stos/lods/scas
             cpu.string_op(0xAC, None, None)
             # 1010:54F4  ee           out dx,al
-            interp_one(cpu, 0x1010, 0x54F4)  # (interpreter fallback)
+            _val = cpu.get_reg8(0)
+            if cpu.port_writer:
+                cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 8)
             # 1010:54F5  4a           dec r16
             _old = s.dx
             _r = (_old - 1) & 0xFFFF
@@ -291,12 +312,14 @@ def lifted_1010_53fc(cpu):
             cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(0, _r & 0xFF)
             # 1010:5503  ee           out dx,al
-            interp_one(cpu, 0x1010, 0x5503)  # (interpreter fallback)
+            _val = cpu.get_reg8(0)
+            if cpu.port_writer:
+                cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 8)
             bb = 12
         elif bb == 12:
             BLOCKS_SEEN.add(12)
             # 1010:5504  fb           sti
-            interp_one(cpu, 0x1010, 0x5504)  # (interpreter fallback)
+            cpu.set_flag(IF, True)
             # 1010:5505  5f           pop r16
             s.di = cpu.pop()
             # 1010:5506  c3           ret

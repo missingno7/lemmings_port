@@ -48,13 +48,13 @@ def lifted_1010_4be7(cpu):
             # 1010:4BED  90           xchg ax,r16
             pass  # nop
             # 1010:4BEE  fa           cli
-            interp_one(cpu, 0x1010, 0x4BEE)  # (interpreter fallback)
+            cpu.set_flag(IF, False)
             # 1010:4BEF  b89000       mov r16,imm16
             s.ax = 0x0090
             # 1010:4BF2  cd10         int
             emulate_int(cpu, 0x10, 0x1010, 0x4BF4)
             # 1010:4BF4  fb           sti
-            interp_one(cpu, 0x1010, 0x4BF4)  # (interpreter fallback)
+            cpu.set_flag(IF, True)
             # 1010:4BF5  c706761f0000 mov rm16,imm16
             _o = 0x1F76
             mem.ww(s.ds, _o, 0x0)

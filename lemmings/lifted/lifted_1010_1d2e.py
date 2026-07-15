@@ -55,7 +55,7 @@ def lifted_1010_1d2e(cpu):
             # 1010:1D33  52           push r16
             cpu.push(s.dx)
             # 1010:1D34  fc           cld
-            interp_one(cpu, 0x1010, 0x1D34)  # (interpreter fallback)
+            cpu.set_flag(DF, False)
             # 1010:1D35  b8b919       mov r16,imm16
             s.ax = 0x19B9
             # 1010:1D38  8ed8         mov sreg,rm16

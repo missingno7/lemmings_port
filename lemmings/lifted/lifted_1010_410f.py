@@ -93,7 +93,7 @@ def lifted_1010_410f(cpu):
             # 1010:4131  f3aa         stos/lods/scas
             cpu.string_op(0xAA, 0xF3, None)
             # 1010:4133  fa           cli
-            interp_one(cpu, 0x1010, 0x4133)  # (interpreter fallback)
+            cpu.set_flag(IF, False)
             # 1010:4134  8cc0         mov rm16,sreg
             s.ax = (s.es) & 0xFFFF
             # 1010:4136  b94e24       mov r16,imm16
@@ -115,7 +115,7 @@ def lifted_1010_410f(cpu):
             # 1010:414B  8ec0         mov sreg,rm16
             cpu.set_sreg(0, s.ax)
             # 1010:414D  fb           sti
-            interp_one(cpu, 0x1010, 0x414D)  # (interpreter fallback)
+            cpu.set_flag(IF, True)
             # 1010:414E  c3           ret
             s.ip = cpu.pop()
             return

@@ -10,8 +10,10 @@ from __future__ import annotations
 
 from dos_re.cpu import AF, CF, DF, IF, OF, PF, SF, ZF
 from dos_re.hooks import self_disable_if_patched
+from dos_re.hooks import call_installed_hook_like_near_call
 from dos_re.lift.runtime import (LiftRuntimeError, emulate_call, emulate_far_call,
                                  emulate_int, interp_one)
+LINKS = {"1010:7602": None}  # linked callees; bound by dos_re.lift.install.resolve_links
 
 ENTRY = (0x1010, 0x75EF)
 SIGNATURE = bytes.fromhex('8b3e761f81c7421ee80800')
@@ -52,7 +54,7 @@ def lifted_1010_75ef(cpu):
             cpu.set_add_flags(_a, _b, _r, 16)
             s.di = (_r & 0xFFFF) & 0xFFFF
             # 1010:75F7  e80800       call
-            emulate_call(cpu, 0x1010, 0x7602, 0x75FA)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x7602), LINKS["1010:7602"], 0x75FA)
             # 1010:75FA  8b3e781f     mov
             _o = 0x1F78
             s.di = (mem.rw(s.ds, _o)) & 0xFFFF
@@ -71,7 +73,9 @@ def lifted_1010_75ef(cpu):
             # 1010:7609  36a30800     mov moffs
             mem.ww(s.ss, 0x0008, s.ax)
             # 1010:760D  ef           out dx,ax
-            interp_one(cpu, 0x1010, 0x760D)  # (interpreter fallback)
+            _val = s.ax
+            if cpu.port_writer:
+                cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 16)
             # 1010:760E  bace03       mov r16,imm16
             s.dx = 0x03CE
             # 1010:7611  b80501       mov r16,imm16
@@ -79,7 +83,9 @@ def lifted_1010_75ef(cpu):
             # 1010:7614  36a30000     mov moffs
             mem.ww(s.ss, 0x0000, s.ax)
             # 1010:7618  ef           out dx,ax
-            interp_one(cpu, 0x1010, 0x7618)  # (interpreter fallback)
+            _val = s.ax
+            if cpu.port_writer:
+                cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 16)
             # 1010:7619  be1ff9       mov r16,imm16
             s.si = 0xF91F
             # 1010:761C  ba00a0       mov r16,imm16

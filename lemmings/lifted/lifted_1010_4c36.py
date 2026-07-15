@@ -43,7 +43,7 @@ def lifted_1010_4c36(cpu):
         if bb == 0:
             BLOCKS_SEEN.add(0)
             # 1010:4C36  fa           cli
-            interp_one(cpu, 0x1010, 0x4C36)  # (interpreter fallback)
+            cpu.set_flag(IF, False)
             # 1010:4C37  8b16da1f     mov
             _o = 0x1FDA
             s.dx = (mem.rw(s.ds, _o)) & 0xFFFF
@@ -52,7 +52,9 @@ def lifted_1010_4c36(cpu):
             # 1010:4C3D  b00c         mov r8,imm8
             cpu.set_reg8(0, 0x0C)
             # 1010:4C3F  ef           out dx,ax
-            interp_one(cpu, 0x1010, 0x4C3F)  # (interpreter fallback)
+            _val = s.ax
+            if cpu.port_writer:
+                cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 16)
             # 1010:4C40  8ae3         mov
             cpu.set_reg8(4, cpu.get_reg8(3))
             # 1010:4C42  fec0         grp4
@@ -61,9 +63,11 @@ def lifted_1010_4c36(cpu):
             cpu.set_incdec_flags(_old, _r, 8, dec=False)
             cpu.set_reg8(0, _r)
             # 1010:4C44  ef           out dx,ax
-            interp_one(cpu, 0x1010, 0x4C44)  # (interpreter fallback)
+            _val = s.ax
+            if cpu.port_writer:
+                cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 16)
             # 1010:4C45  fb           sti
-            interp_one(cpu, 0x1010, 0x4C45)  # (interpreter fallback)
+            cpu.set_flag(IF, True)
             # 1010:4C46  c3           ret
             s.ip = cpu.pop()
             return

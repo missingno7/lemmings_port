@@ -112,7 +112,9 @@ def lifted_1010_4f96(cpu):
         elif bb == 5:
             BLOCKS_SEEN.add(5)
             # 1010:4FC1  f7d8         grp3 rm16
-            interp_one(cpu, 0x1010, 0x4FC1)  # (interpreter fallback)
+            _v = s.ax
+            cpu.set_sub_flags(0, _v, -_v, 16)
+            s.ax = ((-_v) & 0xFFFF) & 0xFFFF
             # 1010:4FC3  48           dec r16
             _old = s.ax
             _r = (_old - 1) & 0xFFFF

@@ -48,31 +48,45 @@ def lifted_2911_0559(cpu):
             _o = 0x08A3
             s.dx = (mem.rw(s.ds, _o)) & 0xFFFF
             # 2911:055E  ee           out dx,al
-            interp_one(cpu, 0x2911, 0x055E)  # (interpreter fallback)
+            _val = cpu.get_reg8(0)
+            if cpu.port_writer:
+                cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 8)
             # 2911:055F  ec           in al,dx
-            interp_one(cpu, 0x2911, 0x055F)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 2911:0560  ec           in al,dx
-            interp_one(cpu, 0x2911, 0x0560)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 2911:0561  ec           in al,dx
-            interp_one(cpu, 0x2911, 0x0561)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 2911:0562  ec           in al,dx
-            interp_one(cpu, 0x2911, 0x0562)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 2911:0563  ec           in al,dx
-            interp_one(cpu, 0x2911, 0x0563)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 2911:0564  ec           in al,dx
-            interp_one(cpu, 0x2911, 0x0564)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 2911:0565  ec           in al,dx
-            interp_one(cpu, 0x2911, 0x0565)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 2911:0566  ec           in al,dx
-            interp_one(cpu, 0x2911, 0x0566)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 2911:0567  ec           in al,dx
-            interp_one(cpu, 0x2911, 0x0567)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 2911:0568  ec           in al,dx
-            interp_one(cpu, 0x2911, 0x0568)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 2911:0569  ec           in al,dx
-            interp_one(cpu, 0x2911, 0x0569)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 2911:056A  ec           in al,dx
-            interp_one(cpu, 0x2911, 0x056A)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 2911:056B  8ac4         mov
             cpu.set_reg8(0, cpu.get_reg8(4))
             # 2911:056D  42           inc r16
@@ -81,101 +95,150 @@ def lifted_2911_0559(cpu):
             cpu.set_incdec_flags(_old, _r, 16, dec=False)
             s.dx = _r
             # 2911:056E  ee           out dx,al
-            interp_one(cpu, 0x2911, 0x056E)  # (interpreter fallback)
+            _val = cpu.get_reg8(0)
+            if cpu.port_writer:
+                cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 8)
             # 2911:056F  ec           in al,dx
-            interp_one(cpu, 0x2911, 0x056F)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 2911:0570  ec           in al,dx
-            interp_one(cpu, 0x2911, 0x0570)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 2911:0571  ec           in al,dx
-            interp_one(cpu, 0x2911, 0x0571)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 2911:0572  ec           in al,dx
-            interp_one(cpu, 0x2911, 0x0572)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 2911:0573  ec           in al,dx
-            interp_one(cpu, 0x2911, 0x0573)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 2911:0574  ec           in al,dx
-            interp_one(cpu, 0x2911, 0x0574)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 2911:0575  ec           in al,dx
-            interp_one(cpu, 0x2911, 0x0575)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 2911:0576  ec           in al,dx
-            interp_one(cpu, 0x2911, 0x0576)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 2911:0577  ec           in al,dx
-            interp_one(cpu, 0x2911, 0x0577)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 2911:0578  ec           in al,dx
-            interp_one(cpu, 0x2911, 0x0578)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 2911:0579  ec           in al,dx
-            interp_one(cpu, 0x2911, 0x0579)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 2911:057A  ec           in al,dx
-            interp_one(cpu, 0x2911, 0x057A)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 2911:057B  ec           in al,dx
-            interp_one(cpu, 0x2911, 0x057B)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 2911:057C  ec           in al,dx
-            interp_one(cpu, 0x2911, 0x057C)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 2911:057D  ec           in al,dx
-            interp_one(cpu, 0x2911, 0x057D)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 2911:057E  ec           in al,dx
-            interp_one(cpu, 0x2911, 0x057E)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 2911:057F  ec           in al,dx
-            interp_one(cpu, 0x2911, 0x057F)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 2911:0580  ec           in al,dx
-            interp_one(cpu, 0x2911, 0x0580)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 2911:0581  ec           in al,dx
-            interp_one(cpu, 0x2911, 0x0581)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 2911:0582  ec           in al,dx
-            interp_one(cpu, 0x2911, 0x0582)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 2911:0583  ec           in al,dx
-            interp_one(cpu, 0x2911, 0x0583)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 2911:0584  ec           in al,dx
-            interp_one(cpu, 0x2911, 0x0584)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 2911:0585  ec           in al,dx
-            interp_one(cpu, 0x2911, 0x0585)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 2911:0586  ec           in al,dx
-            interp_one(cpu, 0x2911, 0x0586)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 2911:0587  ec           in al,dx
-            interp_one(cpu, 0x2911, 0x0587)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 2911:0588  ec           in al,dx
-            interp_one(cpu, 0x2911, 0x0588)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 2911:0589  ec           in al,dx
-            interp_one(cpu, 0x2911, 0x0589)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 2911:058A  ec           in al,dx
-            interp_one(cpu, 0x2911, 0x058A)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 2911:058B  ec           in al,dx
-            interp_one(cpu, 0x2911, 0x058B)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 2911:058C  ec           in al,dx
-            interp_one(cpu, 0x2911, 0x058C)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 2911:058D  ec           in al,dx
-            interp_one(cpu, 0x2911, 0x058D)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 2911:058E  ec           in al,dx
-            interp_one(cpu, 0x2911, 0x058E)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 2911:058F  ec           in al,dx
-            interp_one(cpu, 0x2911, 0x058F)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 2911:0590  ec           in al,dx
-            interp_one(cpu, 0x2911, 0x0590)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 2911:0591  ec           in al,dx
-            interp_one(cpu, 0x2911, 0x0591)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 2911:0592  ec           in al,dx
-            interp_one(cpu, 0x2911, 0x0592)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 2911:0593  ec           in al,dx
-            interp_one(cpu, 0x2911, 0x0593)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 2911:0594  ec           in al,dx
-            interp_one(cpu, 0x2911, 0x0594)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 2911:0595  ec           in al,dx
-            interp_one(cpu, 0x2911, 0x0595)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 2911:0596  ec           in al,dx
-            interp_one(cpu, 0x2911, 0x0596)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 2911:0597  ec           in al,dx
-            interp_one(cpu, 0x2911, 0x0597)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 2911:0598  ec           in al,dx
-            interp_one(cpu, 0x2911, 0x0598)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 2911:0599  ec           in al,dx
-            interp_one(cpu, 0x2911, 0x0599)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 2911:059A  ec           in al,dx
-            interp_one(cpu, 0x2911, 0x059A)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 2911:059B  ec           in al,dx
-            interp_one(cpu, 0x2911, 0x059B)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 2911:059C  ec           in al,dx
-            interp_one(cpu, 0x2911, 0x059C)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 2911:059D  ec           in al,dx
-            interp_one(cpu, 0x2911, 0x059D)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 2911:059E  5a           pop r16
             s.dx = cpu.pop()
             # 2911:059F  c3           ret

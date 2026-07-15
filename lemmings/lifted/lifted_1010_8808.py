@@ -62,7 +62,13 @@ def lifted_1010_8808(cpu):
             # 1010:8819  a3f466       mov moffs
             mem.ww(s.ds, 0x66F4, s.ax)
             # 1010:881C  f7e3         grp3 rm16
-            interp_one(cpu, 0x1010, 0x881C)  # (interpreter fallback)
+            _v = s.bx
+            _result = (s.ax & 0xFFFF) * (_v & 0xFFFF)
+            s.ax = _result & 0xFFFF
+            s.dx = (_result >> 16) & 0xFFFF
+            _carry = s.dx != 0
+            cpu.set_flag(CF, _carry)
+            cpu.set_flag(OF, _carry)
             # 1010:881E  a3f666       mov moffs
             mem.ww(s.ds, 0x66F6, s.ax)
             # 1010:8821  cb           retf

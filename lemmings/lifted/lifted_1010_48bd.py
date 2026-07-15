@@ -10,8 +10,10 @@ from __future__ import annotations
 
 from dos_re.cpu import AF, CF, DF, IF, OF, PF, SF, ZF
 from dos_re.hooks import self_disable_if_patched
+from dos_re.hooks import call_installed_hook_like_near_call
 from dos_re.lift.runtime import (LiftRuntimeError, emulate_call, emulate_far_call,
                                  emulate_int, interp_one)
+LINKS = {"1010:4B5C": None, "1010:4D78": None}  # linked callees; bound by dos_re.lift.install.resolve_links
 
 ENTRY = (0x1010, 0x48BD)
 SIGNATURE = bytes.fromhex('a040008d365d4ce89502')
@@ -48,14 +50,14 @@ def lifted_1010_48bd(cpu):
             _o = 0x4C5D
             s.si = _o
             # 1010:48C4  e89502       call
-            emulate_call(cpu, 0x1010, 0x4B5C, 0x48C7)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x4B5C), LINKS["1010:4B5C"], 0x48C7)
             # 1010:48C7  a04100       mov moffs
             s.ax = (s.ax & 0xFF00) | mem.rb(s.ds, 0x0041)
             # 1010:48CA  8d36714c     lea
             _o = 0x4C71
             s.si = _o
             # 1010:48CE  e88b02       call
-            emulate_call(cpu, 0x1010, 0x4B5C, 0x48D1)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x4B5C), LINKS["1010:4B5C"], 0x48D1)
             # 1010:48D1  8d36774c     lea
             _o = 0x4C77
             s.si = _o
@@ -166,7 +168,7 @@ def lifted_1010_48bd(cpu):
             # 1010:4D6C  56           push r16
             cpu.push(s.si)
             # 1010:4D6D  e80800       call
-            emulate_call(cpu, 0x1010, 0x4D78, 0x4D70)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x4D78), LINKS["1010:4D78"], 0x4D70)
             # 1010:4D70  5e           pop r16
             s.si = cpu.pop()
             # 1010:4D71  5b           pop r16

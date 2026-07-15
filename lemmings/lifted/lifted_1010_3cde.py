@@ -10,8 +10,10 @@ from __future__ import annotations
 
 from dos_re.cpu import AF, CF, DF, IF, OF, PF, SF, ZF
 from dos_re.hooks import self_disable_if_patched
+from dos_re.hooks import call_installed_hook_like_near_call
 from dos_re.lift.runtime import (LiftRuntimeError, emulate_call, emulate_far_call,
                                  emulate_int, interp_one)
+LINKS = {"1010:4B68": None}  # linked callees; bound by dos_re.lift.install.resolve_links
 
 ENTRY = (0x1010, 0x3CDE)
 SIGNATURE = bytes.fromhex('8a0e430022c97503')
@@ -298,13 +300,17 @@ def lifted_1010_3cde(cpu):
             # 1010:3D78  50           push r16
             cpu.push(s.ax)
             # 1010:3D79  f6442480     grp3 rm8
-            interp_one(cpu, 0x1010, 0x3D79)  # (interpreter fallback)
+            _o = (s.si + 0x24) & 0xFFFF
+            _v = mem.rb(s.ds, _o)
+            cpu.set_logic_flags(_v & 0x80, 8)
             # 1010:3D7D  7507         jnz
             bb = 27 if cpu.condition(0x5) else 26
         elif bb == 26:
             BLOCKS_SEEN.add(26)
             # 1010:3D7F  f74408908b   grp3 rm16
-            interp_one(cpu, 0x1010, 0x3D7F)  # (interpreter fallback)
+            _o = (s.si + 0x8) & 0xFFFF
+            _v = mem.rw(s.ds, _o)
+            cpu.set_logic_flags(_v & 0x8B90, 16)
             # 1010:3D84  740e         jz
             bb = 28 if cpu.condition(0x4) else 27
         elif bb == 27:
@@ -441,7 +447,7 @@ def lifted_1010_3cde(cpu):
             # 1010:3DF0  a06300       mov moffs
             s.ax = (s.ax & 0xFF00) | mem.rb(s.ds, 0x0063)
             # 1010:3DF3  e8720d       call
-            emulate_call(cpu, 0x1010, 0x4B68, 0x3DF6)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x4B68), LINKS["1010:4B68"], 0x3DF6)
             # 1010:3DF6  8b365800     mov
             _o = 0x0058
             s.si = (mem.rw(s.ds, _o)) & 0xFFFF
@@ -479,7 +485,9 @@ def lifted_1010_3cde(cpu):
             # 1010:3E14  bbd448       mov r16,imm16
             s.bx = 0x48D4
             # 1010:3E17  f744080001   grp3 rm16
-            interp_one(cpu, 0x1010, 0x3E17)  # (interpreter fallback)
+            _o = (s.si + 0x8) & 0xFFFF
+            _v = mem.rw(s.ds, _o)
+            cpu.set_logic_flags(_v & 0x100, 16)
             # 1010:3E1C  7535         jnz
             bb = 48 if cpu.condition(0x5) else 42
         elif bb == 42:
@@ -487,7 +495,9 @@ def lifted_1010_3cde(cpu):
             # 1010:3E1E  bbdb48       mov r16,imm16
             s.bx = 0x48DB
             # 1010:3E21  f744088000   grp3 rm16
-            interp_one(cpu, 0x1010, 0x3E21)  # (interpreter fallback)
+            _o = (s.si + 0x8) & 0xFFFF
+            _v = mem.rw(s.ds, _o)
+            cpu.set_logic_flags(_v & 0x80, 16)
             # 1010:3E26  752b         jnz
             bb = 48 if cpu.condition(0x5) else 43
         elif bb == 43:
@@ -495,7 +505,9 @@ def lifted_1010_3cde(cpu):
             # 1010:3E28  bbe248       mov r16,imm16
             s.bx = 0x48E2
             # 1010:3E2B  f744080002   grp3 rm16
-            interp_one(cpu, 0x1010, 0x3E2B)  # (interpreter fallback)
+            _o = (s.si + 0x8) & 0xFFFF
+            _v = mem.rw(s.ds, _o)
+            cpu.set_logic_flags(_v & 0x200, 16)
             # 1010:3E30  7521         jnz
             bb = 48 if cpu.condition(0x5) else 44
         elif bb == 44:
@@ -503,7 +515,9 @@ def lifted_1010_3cde(cpu):
             # 1010:3E32  bbe948       mov r16,imm16
             s.bx = 0x48E9
             # 1010:3E35  f744080008   grp3 rm16
-            interp_one(cpu, 0x1010, 0x3E35)  # (interpreter fallback)
+            _o = (s.si + 0x8) & 0xFFFF
+            _v = mem.rw(s.ds, _o)
+            cpu.set_logic_flags(_v & 0x800, 16)
             # 1010:3E3A  7517         jnz
             bb = 48 if cpu.condition(0x5) else 45
         elif bb == 45:
@@ -511,7 +525,9 @@ def lifted_1010_3cde(cpu):
             # 1010:3E3C  bbf048       mov r16,imm16
             s.bx = 0x48F0
             # 1010:3E3F  f744081000   grp3 rm16
-            interp_one(cpu, 0x1010, 0x3E3F)  # (interpreter fallback)
+            _o = (s.si + 0x8) & 0xFFFF
+            _v = mem.rw(s.ds, _o)
+            cpu.set_logic_flags(_v & 0x10, 16)
             # 1010:3E44  750d         jnz
             bb = 48 if cpu.condition(0x5) else 46
         elif bb == 46:
@@ -519,7 +535,9 @@ def lifted_1010_3cde(cpu):
             # 1010:3E46  bbfe48       mov r16,imm16
             s.bx = 0x48FE
             # 1010:3E49  f744080400   grp3 rm16
-            interp_one(cpu, 0x1010, 0x3E49)  # (interpreter fallback)
+            _o = (s.si + 0x8) & 0xFFFF
+            _v = mem.rw(s.ds, _o)
+            cpu.set_logic_flags(_v & 0x4, 16)
             # 1010:3E4E  7503         jnz
             bb = 48 if cpu.condition(0x5) else 47
         elif bb == 47:

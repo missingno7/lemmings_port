@@ -122,7 +122,8 @@ def lifted_1010_9a15(cpu):
             cpu.set_add_flags(_a, _b, _r, 16)
             s.si = (_r & 0xFFFF) & 0xFFFF
             # 1010:9A3E  f7c30700     grp3 rm16
-            interp_one(cpu, 0x1010, 0x9A3E)  # (interpreter fallback)
+            _v = s.bx
+            cpu.set_logic_flags(_v & 0x7, 16)
             # 1010:9A42  7403         jz
             bb = 6 if cpu.condition(0x4) else 5
         elif bb == 5:
@@ -161,7 +162,8 @@ def lifted_1010_9a15(cpu):
             cpu.set_add_flags(_a, _b, _r, 16)
             s.si = (_r & 0xFFFF) & 0xFFFF
             # 1010:9A52  f6c107       grp3 rm8
-            interp_one(cpu, 0x1010, 0x9A52)  # (interpreter fallback)
+            _v = cpu.get_reg8(1)
+            cpu.set_logic_flags(_v & 0x7, 8)
             # 1010:9A55  7403         jz
             bb = 8 if cpu.condition(0x4) else 7
         elif bb == 7:
@@ -191,7 +193,8 @@ def lifted_1010_9a15(cpu):
             _r = cpu.shift(5, s.cx, 1, 16)
             s.cx = (_r) & 0xFFFF
             # 1010:9A62  f7c20700     grp3 rm16
-            interp_one(cpu, 0x1010, 0x9A62)  # (interpreter fallback)
+            _v = s.dx
+            cpu.set_logic_flags(_v & 0x7, 16)
             # 1010:9A66  7403         jz
             bb = 10 if cpu.condition(0x4) else 9
         elif bb == 9:

@@ -73,7 +73,13 @@ def lifted_1010_5dc6(cpu):
             # 1010:5DD6  b8d000       mov r16,imm16
             s.ax = 0x00D0
             # 1010:5DD9  f7e7         grp3 rm16
-            interp_one(cpu, 0x1010, 0x5DD9)  # (interpreter fallback)
+            _v = s.di
+            _result = (s.ax & 0xFFFF) * (_v & 0xFFFF)
+            s.ax = _result & 0xFFFF
+            s.dx = (_result >> 16) & 0xFFFF
+            _carry = s.dx != 0
+            cpu.set_flag(CF, _carry)
+            cpu.set_flag(OF, _carry)
             # 1010:5DDB  5a           pop r16
             s.dx = cpu.pop()
             # 1010:5DDC  8bf8         mov

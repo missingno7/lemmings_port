@@ -209,7 +209,9 @@ def lifted_1010_4085(cpu):
             cpu.set_add_flags(_a, _b, _r, 16)
             s.ax = (_r & 0xFFFF) & 0xFFFF
             # 1010:40F0  f70614000200 grp3 rm16
-            interp_one(cpu, 0x1010, 0x40F0)  # (interpreter fallback)
+            _o = 0x0014
+            _v = mem.rw(s.ds, _o)
+            cpu.set_logic_flags(_v & 0x2, 16)
             # 1010:40F6  7408         jz
             bb = 21 if cpu.condition(0x4) else 19
         elif bb == 19:
@@ -302,7 +304,7 @@ def lifted_1010_4085(cpu):
             # 1010:4131  f3aa         stos/lods/scas
             cpu.string_op(0xAA, 0xF3, None)
             # 1010:4133  fa           cli
-            interp_one(cpu, 0x1010, 0x4133)  # (interpreter fallback)
+            cpu.set_flag(IF, False)
             # 1010:4134  8cc0         mov rm16,sreg
             s.ax = (s.es) & 0xFFFF
             # 1010:4136  b94e24       mov r16,imm16
@@ -324,7 +326,7 @@ def lifted_1010_4085(cpu):
             # 1010:414B  8ec0         mov sreg,rm16
             cpu.set_sreg(0, s.ax)
             # 1010:414D  fb           sti
-            interp_one(cpu, 0x1010, 0x414D)  # (interpreter fallback)
+            cpu.set_flag(IF, True)
             # 1010:414E  c3           ret
             s.ip = cpu.pop()
             return
@@ -348,7 +350,9 @@ def lifted_1010_4085(cpu):
             cpu.set_sub_flags(_a, _b, _r, 16)
             s.ax = (_r & 0xFFFF) & 0xFFFF
             # 1010:415A  f70614000200 grp3 rm16
-            interp_one(cpu, 0x1010, 0x415A)  # (interpreter fallback)
+            _o = 0x0014
+            _v = mem.rw(s.ds, _o)
+            cpu.set_logic_flags(_v & 0x2, 16)
             # 1010:4160  7408         jz
             bb = 27 if cpu.condition(0x4) else 25
         elif bb == 25:

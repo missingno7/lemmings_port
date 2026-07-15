@@ -10,8 +10,10 @@ from __future__ import annotations
 
 from dos_re.cpu import AF, CF, DF, IF, OF, PF, SF, ZF
 from dos_re.hooks import self_disable_if_patched
+from dos_re.hooks import call_installed_hook_like_near_call
 from dos_re.lift.runtime import (LiftRuntimeError, emulate_call, emulate_far_call,
                                  emulate_int, interp_one)
+LINKS = {"1010:5CDD": None, "1010:5D66": None}  # linked callees; bound by dos_re.lift.install.resolve_links
 
 ENTRY = (0x1010, 0x5AC1)
 SIGNATURE = bytes.fromhex('1e8e06e81f8e1ee41f33f633ffb90800')
@@ -74,7 +76,7 @@ def lifted_1010_5ac1(cpu):
             # 1010:5AD5  b301         mov r8,imm8
             cpu.set_reg8(3, 0x01)
             # 1010:5AD7  e80302       call
-            emulate_call(cpu, 0x1010, 0x5CDD, 0x5ADA)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x5CDD), LINKS["1010:5CDD"], 0x5ADA)
             # 1010:5ADA  83c614       grp1 rm16,imm8sx
             _a = s.si
             _b = 0x14
@@ -100,7 +102,7 @@ def lifted_1010_5ac1(cpu):
             # 1010:5AE7  b301         mov r8,imm8
             cpu.set_reg8(3, 0x01)
             # 1010:5AE9  e8f101       call
-            emulate_call(cpu, 0x1010, 0x5CDD, 0x5AEC)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x5CDD), LINKS["1010:5CDD"], 0x5AEC)
             # 1010:5AEC  83c61a       grp1 rm16,imm8sx
             _a = s.si
             _b = 0x1A
@@ -119,7 +121,7 @@ def lifted_1010_5ac1(cpu):
             # 1010:5AF5  b301         mov r8,imm8
             cpu.set_reg8(3, 0x01)
             # 1010:5AF7  e8e301       call
-            emulate_call(cpu, 0x1010, 0x5CDD, 0x5AFA)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x5CDD), LINKS["1010:5CDD"], 0x5AFA)
             # 1010:5AFA  83c62c       grp1 rm16,imm8sx
             _a = s.si
             _b = 0x2C
@@ -138,7 +140,7 @@ def lifted_1010_5ac1(cpu):
             # 1010:5B04  b301         mov r8,imm8
             cpu.set_reg8(3, 0x01)
             # 1010:5B06  e85d02       call
-            emulate_call(cpu, 0x1010, 0x5D66, 0x5B09)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x5D66), LINKS["1010:5D66"], 0x5B09)
             # 1010:5B09  83c608       grp1 rm16,imm8sx
             _a = s.si
             _b = 0x8

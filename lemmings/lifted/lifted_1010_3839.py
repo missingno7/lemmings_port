@@ -137,7 +137,13 @@ def lifted_1010_3839(cpu):
             # 1010:3874  b8a001       mov r16,imm16
             s.ax = 0x01A0
             # 1010:3877  f7e3         grp3 rm16
-            interp_one(cpu, 0x1010, 0x3877)  # (interpreter fallback)
+            _v = s.bx
+            _result = (s.ax & 0xFFFF) * (_v & 0xFFFF)
+            s.ax = _result & 0xFFFF
+            s.dx = (_result >> 16) & 0xFFFF
+            _carry = s.dx != 0
+            cpu.set_flag(CF, _carry)
+            cpu.set_flag(OF, _carry)
             # 1010:3879  5b           pop r16
             s.bx = cpu.pop()
             # 1010:387A  03d8         add

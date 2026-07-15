@@ -10,8 +10,10 @@ from __future__ import annotations
 
 from dos_re.cpu import AF, CF, DF, IF, OF, PF, SF, ZF
 from dos_re.hooks import self_disable_if_patched
+from dos_re.hooks import call_installed_hook_like_near_call
 from dos_re.lift.runtime import (LiftRuntimeError, emulate_call, emulate_far_call,
                                  emulate_int, interp_one)
+LINKS = {"1010:0EC2": None, "1010:16A9": None}  # linked callees; bound by dos_re.lift.install.resolve_links
 
 ENTRY = (0x1010, 0x062B)
 SIGNATURE = bytes.fromhex('a0de1f3cf87503')
@@ -128,7 +130,7 @@ def lifted_1010_062b(cpu):
             # 1010:0E8F  cd21         int
             emulate_int(cpu, 0x21, 0x1010, 0x0E91)
             # 1010:0E91  e82e00       call
-            emulate_call(cpu, 0x1010, 0x0EC2, 0x0E94)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x0EC2), LINKS["1010:0EC2"], 0x0E94)
             # 1010:0E94  58           pop r16
             s.ax = cpu.pop()
             # 1010:0E95  22c0         and
@@ -151,7 +153,7 @@ def lifted_1010_062b(cpu):
             _o = 0x252A
             mem.wb(s.ds, _o, 0x9)
             # 1010:0EA3  e81c00       call
-            emulate_call(cpu, 0x1010, 0x0EC2, 0x0EA6)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x0EC2), LINKS["1010:0EC2"], 0x0EA6)
             # 1010:0EA6  eb37         jmp short
             bb = 14
         elif bb == 11:
@@ -170,7 +172,7 @@ def lifted_1010_062b(cpu):
             # 1010:0EAC  a22a25       mov moffs
             mem.wb(s.ds, 0x252A, s.ax & 0xFF)
             # 1010:0EAF  e81000       call
-            emulate_call(cpu, 0x1010, 0x0EC2, 0x0EB2)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x0EC2), LINKS["1010:0EC2"], 0x0EB2)
             # 1010:0EB2  e889f7       call
             emulate_call(cpu, 0x1010, 0x063E, 0x0EB5)
             # 1010:0EB5  73f2         jnb
@@ -181,13 +183,13 @@ def lifted_1010_062b(cpu):
             _o = 0x252A
             mem.wb(s.ds, _o, 0x9)
             # 1010:0EBC  e80300       call
-            emulate_call(cpu, 0x1010, 0x0EC2, 0x0EBF)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x0EC2), LINKS["1010:0EC2"], 0x0EBF)
             # 1010:0EBF  eb1e         jmp short
             bb = 14
         elif bb == 14:
             BLOCKS_SEEN.add(14)
             # 1010:0EDF  e8c707       call
-            emulate_call(cpu, 0x1010, 0x16A9, 0x0EE2)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x16A9), LINKS["1010:16A9"], 0x0EE2)
             # 1010:0EE2  e89d06       call
             emulate_call(cpu, 0x1010, 0x1582, 0x0EE5)
             # 1010:0EE5  e8b800       call

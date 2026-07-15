@@ -10,8 +10,10 @@ from __future__ import annotations
 
 from dos_re.cpu import AF, CF, DF, IF, OF, PF, SF, ZF
 from dos_re.hooks import self_disable_if_patched
+from dos_re.hooks import call_installed_hook_like_near_call
 from dos_re.lift.runtime import (LiftRuntimeError, emulate_call, emulate_far_call,
                                  emulate_int, interp_one)
+LINKS = {"1010:16A9": None, "1010:1C82": None, "1010:1C87": None, "1010:1CA3": None, "1010:1D2E": None}  # linked callees; bound by dos_re.lift.install.resolve_links
 
 ENTRY = (0x1010, 0x1BAF)
 SIGNATURE = bytes.fromhex('53fd538befb90a008bd6e87201')
@@ -43,7 +45,7 @@ def lifted_1010_1baf(cpu):
         if bb == 0:
             BLOCKS_SEEN.add(0)
             # 1010:04D0  e8d611       call
-            emulate_call(cpu, 0x1010, 0x16A9, 0x04D3)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x16A9), LINKS["1010:16A9"], 0x04D3)
             # 1010:04D3  e8ac10       call
             emulate_call(cpu, 0x1010, 0x1582, 0x04D6)
             # 1010:04D6  e8c70a       call
@@ -148,7 +150,7 @@ def lifted_1010_1baf(cpu):
             # 1010:1BAF  53           push r16
             cpu.push(s.bx)
             # 1010:1BB0  fd           std
-            interp_one(cpu, 0x1010, 0x1BB0)  # (interpreter fallback)
+            cpu.set_flag(DF, True)
             # 1010:1BB1  53           push r16
             cpu.push(s.bx)
             # 1010:1BB2  8bef         mov
@@ -158,7 +160,7 @@ def lifted_1010_1baf(cpu):
             # 1010:1BB7  8bd6         mov
             s.dx = (s.si) & 0xFFFF
             # 1010:1BB9  e87201       call
-            emulate_call(cpu, 0x1010, 0x1D2E, 0x1BBC)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x1D2E), LINKS["1010:1D2E"], 0x1BBC)
             # 1010:1BBC  7303         jnb
             bb = 5 if cpu.condition(0x3) else 4
         elif bb == 4:
@@ -225,7 +227,7 @@ def lifted_1010_1baf(cpu):
             # 1010:1BE6  8bd8         mov
             s.bx = (s.ax) & 0xFFFF
             # 1010:1BE8  e84301       call
-            emulate_call(cpu, 0x1010, 0x1D2E, 0x1BEB)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x1D2E), LINKS["1010:1D2E"], 0x1BEB)
             # 1010:1BEB  7303         jnb
             bb = 7 if cpu.condition(0x3) else 6
         elif bb == 6:
@@ -258,7 +260,7 @@ def lifted_1010_1baf(cpu):
             # 1010:1BF7  b101         mov r8,imm8
             cpu.set_reg8(1, 0x01)
             # 1010:1BF9  e8a700       call
-            emulate_call(cpu, 0x1010, 0x1CA3, 0x1BFC)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x1CA3), LINKS["1010:1CA3"], 0x1BFC)
             # 1010:1BFC  3d0100       cmp
             _a = s.ax
             _b = 0x1
@@ -271,7 +273,7 @@ def lifted_1010_1baf(cpu):
             # 1010:1C01  b102         mov r8,imm8
             cpu.set_reg8(1, 0x02)
             # 1010:1C03  e89d00       call
-            emulate_call(cpu, 0x1010, 0x1CA3, 0x1C06)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x1CA3), LINKS["1010:1CA3"], 0x1C06)
             # 1010:1C06  3d0200       cmp
             _a = s.ax
             _b = 0x2
@@ -298,7 +300,7 @@ def lifted_1010_1baf(cpu):
             cpu.set_add_flags(_a, _b, _r, 8)
             cpu.set_reg8(1, _r & 0xFF)
             # 1010:1C15  e86f00       call
-            emulate_call(cpu, 0x1010, 0x1C87, 0x1C18)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x1C87), LINKS["1010:1C87"], 0x1C18)
             # 1010:1C18  eb55         jmp short
             bb = 20
         elif bb == 11:
@@ -315,7 +317,7 @@ def lifted_1010_1baf(cpu):
             # 1010:1C20  b108         mov r8,imm8
             cpu.set_reg8(1, 0x08)
             # 1010:1C22  e87e00       call
-            emulate_call(cpu, 0x1010, 0x1CA3, 0x1C25)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x1CA3), LINKS["1010:1CA3"], 0x1C25)
             # 1010:1C25  050900       add
             _a = s.ax
             _b = 0x9
@@ -330,9 +332,9 @@ def lifted_1010_1baf(cpu):
             # 1010:1C29  b108         mov r8,imm8
             cpu.set_reg8(1, 0x08)
             # 1010:1C2B  e87500       call
-            emulate_call(cpu, 0x1010, 0x1CA3, 0x1C2E)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x1CA3), LINKS["1010:1CA3"], 0x1C2E)
             # 1010:1C2E  e85100       call
-            emulate_call(cpu, 0x1010, 0x1C82, 0x1C31)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x1C82), LINKS["1010:1C82"], 0x1C31)
             # 1010:1C31  58           pop r16
             s.ax = cpu.pop()
             # 1010:1C32  48           dec r16
@@ -351,13 +353,13 @@ def lifted_1010_1baf(cpu):
             # 1010:1C38  b108         mov r8,imm8
             cpu.set_reg8(1, 0x08)
             # 1010:1C3A  e86600       call
-            emulate_call(cpu, 0x1010, 0x1CA3, 0x1C3D)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x1CA3), LINKS["1010:1CA3"], 0x1C3D)
             # 1010:1C3D  8bd8         mov
             s.bx = (s.ax) & 0xFFFF
             # 1010:1C3F  b10c         mov r8,imm8
             cpu.set_reg8(1, 0x0C)
             # 1010:1C41  e84300       call
-            emulate_call(cpu, 0x1010, 0x1C87, 0x1C44)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x1C87), LINKS["1010:1C87"], 0x1C44)
             # 1010:1C44  eb29         jmp short
             bb = 20
         elif bb == 16:
@@ -365,7 +367,7 @@ def lifted_1010_1baf(cpu):
             # 1010:1C47  b101         mov r8,imm8
             cpu.set_reg8(1, 0x01)
             # 1010:1C49  e85700       call
-            emulate_call(cpu, 0x1010, 0x1CA3, 0x1C4C)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x1CA3), LINKS["1010:1CA3"], 0x1C4C)
             # 1010:1C4C  3d0100       cmp
             _a = s.ax
             _b = 0x1
@@ -380,7 +382,7 @@ def lifted_1010_1baf(cpu):
             # 1010:1C54  b108         mov r8,imm8
             cpu.set_reg8(1, 0x08)
             # 1010:1C56  e82e00       call
-            emulate_call(cpu, 0x1010, 0x1C87, 0x1C59)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x1C87), LINKS["1010:1C87"], 0x1C59)
             # 1010:1C59  eb14         jmp short
             bb = 20
         elif bb == 18:
@@ -388,7 +390,7 @@ def lifted_1010_1baf(cpu):
             # 1010:1C5C  b103         mov r8,imm8
             cpu.set_reg8(1, 0x03)
             # 1010:1C5E  e84200       call
-            emulate_call(cpu, 0x1010, 0x1CA3, 0x1C61)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x1CA3), LINKS["1010:1CA3"], 0x1C61)
             # 1010:1C61  40           inc r16
             _old = s.ax
             _r = (_old + 1) & 0xFFFF
@@ -402,9 +404,9 @@ def lifted_1010_1baf(cpu):
             # 1010:1C63  b108         mov r8,imm8
             cpu.set_reg8(1, 0x08)
             # 1010:1C65  e83b00       call
-            emulate_call(cpu, 0x1010, 0x1CA3, 0x1C68)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x1CA3), LINKS["1010:1CA3"], 0x1C68)
             # 1010:1C68  e81700       call
-            emulate_call(cpu, 0x1010, 0x1C82, 0x1C6B)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x1C82), LINKS["1010:1C82"], 0x1C6B)
             # 1010:1C6B  58           pop r16
             s.ax = cpu.pop()
             # 1010:1C6C  48           dec r16
@@ -438,7 +440,7 @@ def lifted_1010_1baf(cpu):
             # 1010:1C77  5b           pop r16
             s.bx = cpu.pop()
             # 1010:1C78  fc           cld
-            interp_one(cpu, 0x1010, 0x1C78)  # (interpreter fallback)
+            cpu.set_flag(DF, False)
             # 1010:1C79  c3           ret
             s.ip = cpu.pop()
             return

@@ -10,8 +10,10 @@ from __future__ import annotations
 
 from dos_re.cpu import AF, CF, DF, IF, OF, PF, SF, ZF
 from dos_re.hooks import self_disable_if_patched
+from dos_re.hooks import call_installed_hook_like_near_call
 from dos_re.lift.runtime import (LiftRuntimeError, emulate_call, emulate_far_call,
                                  emulate_int, interp_one)
+LINKS = {"1010:5569": None}  # linked callees; bound by dos_re.lift.install.resolve_links
 
 ENTRY = (0x1010, 0x5329)
 SIGNATURE = bytes.fromhex('52bb0001e83902')
@@ -47,7 +49,7 @@ def lifted_1010_5329(cpu):
             # 1010:532A  bb0001       mov r16,imm16
             s.bx = 0x0100
             # 1010:532D  e83902       call
-            emulate_call(cpu, 0x1010, 0x5569, 0x5330)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x5569), LINKS["1010:5569"], 0x5330)
             # 1010:5330  b301         mov r8,imm8
             cpu.set_reg8(3, 0x01)
             # 1010:5332  7502         jnz
@@ -71,7 +73,7 @@ def lifted_1010_5329(cpu):
             # 1010:533B  bb0701       mov r16,imm16
             s.bx = 0x0107
             # 1010:533E  e82802       call
-            emulate_call(cpu, 0x1010, 0x5569, 0x5341)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x5569), LINKS["1010:5569"], 0x5341)
             # 1010:5341  b001         mov r8,imm8
             cpu.set_reg8(0, 0x01)
             # 1010:5343  7502         jnz

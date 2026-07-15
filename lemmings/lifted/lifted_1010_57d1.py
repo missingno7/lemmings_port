@@ -55,25 +55,33 @@ def lifted_1010_57d1(cpu):
             # 1010:57DD  36a30c00     mov moffs
             mem.ww(s.ss, 0x000C, s.ax)
             # 1010:57E1  ef           out dx,ax
-            interp_one(cpu, 0x1010, 0x57E1)  # (interpreter fallback)
+            _val = s.ax
+            if cpu.port_writer:
+                cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 16)
             # 1010:57E2  b80500       mov r16,imm16
             s.ax = 0x0005
             # 1010:57E5  36a30000     mov moffs
             mem.ww(s.ss, 0x0000, s.ax)
             # 1010:57E9  ef           out dx,ax
-            interp_one(cpu, 0x1010, 0x57E9)  # (interpreter fallback)
+            _val = s.ax
+            if cpu.port_writer:
+                cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 16)
             # 1010:57EA  b80300       mov r16,imm16
             s.ax = 0x0003
             # 1010:57ED  36a30200     mov moffs
             mem.ww(s.ss, 0x0002, s.ax)
             # 1010:57F1  ef           out dx,ax
-            interp_one(cpu, 0x1010, 0x57F1)  # (interpreter fallback)
+            _val = s.ax
+            if cpu.port_writer:
+                cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 16)
             # 1010:57F2  b808ff       mov r16,imm16
             s.ax = 0xFF08
             # 1010:57F5  36a30e00     mov moffs
             mem.ww(s.ss, 0x000E, s.ax)
             # 1010:57F9  ef           out dx,ax
-            interp_one(cpu, 0x1010, 0x57F9)  # (interpreter fallback)
+            _val = s.ax
+            if cpu.port_writer:
+                cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 16)
             # 1010:57FA  58           pop r16
             s.ax = cpu.pop()
             # 1010:57FB  ba0201       mov r16,imm16
@@ -96,7 +104,9 @@ def lifted_1010_57d1(cpu):
             # 1010:5807  36a30800     mov moffs
             mem.ww(s.ss, 0x0008, s.ax)
             # 1010:580B  ef           out dx,ax
-            interp_one(cpu, 0x1010, 0x580B)  # (interpreter fallback)
+            _val = s.ax
+            if cpu.port_writer:
+                cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 16)
             # 1010:580C  5a           pop r16
             s.dx = cpu.pop()
             # 1010:580D  58           pop r16

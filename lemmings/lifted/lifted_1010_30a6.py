@@ -135,7 +135,12 @@ def lifted_1010_30a6(cpu):
             # 1010:30E8  8ac4         mov
             cpu.set_reg8(0, cpu.get_reg8(4))
             # 1010:30EA  f6e1         grp3 rm8
-            interp_one(cpu, 0x1010, 0x30EA)  # (interpreter fallback)
+            _v = cpu.get_reg8(1)
+            _result = (s.ax & 0x00FF) * (_v & 0xFF)
+            s.ax = _result & 0xFFFF
+            _carry = (_result >> 8) != 0
+            cpu.set_flag(CF, _carry)
+            cpu.set_flag(OF, _carry)
             # 1010:30EC  03f0         add
             _a = s.si
             _b = s.ax

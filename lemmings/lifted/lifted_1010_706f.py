@@ -194,7 +194,13 @@ def lifted_1010_706f(cpu):
             _o = (s.di + 0x10) & 0xFFFF
             s.cx = (mem.rw(s.ds, _o)) & 0xFFFF
             # 1010:70C2  f7e1         grp3 rm16
-            interp_one(cpu, 0x1010, 0x70C2)  # (interpreter fallback)
+            _v = s.cx
+            _result = (s.ax & 0xFFFF) * (_v & 0xFFFF)
+            s.ax = _result & 0xFFFF
+            s.dx = (_result >> 16) & 0xFFFF
+            _carry = s.dx != 0
+            cpu.set_flag(CF, _carry)
+            cpu.set_flag(OF, _carry)
             # 1010:70C4  8be8         mov
             s.bp = (s.ax) & 0xFFFF
             # 1010:70C6  d1ea         shift
@@ -303,7 +309,13 @@ def lifted_1010_706f(cpu):
             # 1010:7103  bf2c00       mov r16,imm16
             s.di = 0x002C
             # 1010:7106  f7e7         grp3 rm16
-            interp_one(cpu, 0x1010, 0x7106)  # (interpreter fallback)
+            _v = s.di
+            _result = (s.ax & 0xFFFF) * (_v & 0xFFFF)
+            s.ax = _result & 0xFFFF
+            s.dx = (_result >> 16) & 0xFFFF
+            _carry = s.dx != 0
+            cpu.set_flag(CF, _carry)
+            cpu.set_flag(OF, _carry)
             # 1010:7108  8bf8         mov
             s.di = (s.ax) & 0xFFFF
             # 1010:710A  5a           pop r16

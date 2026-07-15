@@ -10,8 +10,10 @@ from __future__ import annotations
 
 from dos_re.cpu import AF, CF, DF, IF, OF, PF, SF, ZF
 from dos_re.hooks import self_disable_if_patched
+from dos_re.hooks import call_installed_hook_like_near_call
 from dos_re.lift.runtime import (LiftRuntimeError, emulate_call, emulate_far_call,
                                  emulate_int, interp_one)
+LINKS = {"1010:03C1": None, "1010:03D7": None, "1010:1550": None, "1010:553D": None}  # linked callees; bound by dos_re.lift.install.resolve_links
 
 ENTRY = (0x1010, 0x031E)
 SIGNATURE = bytes.fromhex('a04e00a801741d')
@@ -61,13 +63,13 @@ def lifted_1010_031e(cpu):
         elif bb == 2:
             BLOCKS_SEEN.add(2)
             # 1010:032C  e89200       call
-            emulate_call(cpu, 0x1010, 0x03C1, 0x032F)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x03C1), LINKS["1010:03C1"], 0x032F)
             # 1010:032F  50           push r16
             cpu.push(s.ax)
             # 1010:0330  e81d12       call
-            emulate_call(cpu, 0x1010, 0x1550, 0x0333)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x1550), LINKS["1010:1550"], 0x0333)
             # 1010:0333  e80752       call
-            emulate_call(cpu, 0x1010, 0x553D, 0x0336)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x553D), LINKS["1010:553D"], 0x0336)
             # 1010:0336  58           pop r16
             s.ax = cpu.pop()
             # 1010:0337  a801         test al,imm8
@@ -81,7 +83,7 @@ def lifted_1010_031e(cpu):
         elif bb == 4:
             BLOCKS_SEEN.add(4)
             # 1010:033D  e88100       call
-            emulate_call(cpu, 0x1010, 0x03C1, 0x0340)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x03C1), LINKS["1010:03C1"], 0x0340)
             # 1010:0340  eb1f         jmp short
             bb = 10
         elif bb == 5:
@@ -103,13 +105,13 @@ def lifted_1010_031e(cpu):
         elif bb == 7:
             BLOCKS_SEEN.add(7)
             # 1010:034D  e88700       call
-            emulate_call(cpu, 0x1010, 0x03D7, 0x0350)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x03D7), LINKS["1010:03D7"], 0x0350)
             # 1010:0350  50           push r16
             cpu.push(s.ax)
             # 1010:0351  e8fc11       call
-            emulate_call(cpu, 0x1010, 0x1550, 0x0354)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x1550), LINKS["1010:1550"], 0x0354)
             # 1010:0354  e8e651       call
-            emulate_call(cpu, 0x1010, 0x553D, 0x0357)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x553D), LINKS["1010:553D"], 0x0357)
             # 1010:0357  58           pop r16
             s.ax = cpu.pop()
             # 1010:0358  a802         test al,imm8
@@ -123,7 +125,7 @@ def lifted_1010_031e(cpu):
         elif bb == 9:
             BLOCKS_SEEN.add(9)
             # 1010:035E  e87600       call
-            emulate_call(cpu, 0x1010, 0x03D7, 0x0361)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x03D7), LINKS["1010:03D7"], 0x0361)
             bb = 10
         elif bb == 10:
             BLOCKS_SEEN.add(10)
@@ -194,7 +196,9 @@ def lifted_1010_031e(cpu):
         elif bb == 18:
             BLOCKS_SEEN.add(18)
             # 1010:0387  f606a72503   grp3 rm8
-            interp_one(cpu, 0x1010, 0x0387)  # (interpreter fallback)
+            _o = 0x25A7
+            _v = mem.rb(s.ds, _o)
+            cpu.set_logic_flags(_v & 0x3, 8)
             # 1010:038C  7405         jz
             bb = 20 if cpu.condition(0x4) else 19
         elif bb == 19:
@@ -225,7 +229,9 @@ def lifted_1010_031e(cpu):
         elif bb == 22:
             BLOCKS_SEEN.add(22)
             # 1010:03A0  f606a72503   grp3 rm8
-            interp_one(cpu, 0x1010, 0x03A0)  # (interpreter fallback)
+            _o = 0x25A7
+            _v = mem.rb(s.ds, _o)
+            cpu.set_logic_flags(_v & 0x3, 8)
             # 1010:03A5  7405         jz
             bb = 24 if cpu.condition(0x4) else 23
         elif bb == 23:
@@ -243,7 +249,9 @@ def lifted_1010_031e(cpu):
         elif bb == 25:
             BLOCKS_SEEN.add(25)
             # 1010:03AD  f606a72502   grp3 rm8
-            interp_one(cpu, 0x1010, 0x03AD)  # (interpreter fallback)
+            _o = 0x25A7
+            _v = mem.rb(s.ds, _o)
+            cpu.set_logic_flags(_v & 0x2, 8)
             # 1010:03B2  7422         jz
             bb = 27 if cpu.condition(0x4) else 26
         elif bb == 26:

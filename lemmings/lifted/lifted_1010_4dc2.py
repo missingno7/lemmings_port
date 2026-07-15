@@ -49,7 +49,9 @@ def lifted_1010_4dc2(cpu):
             # 1010:4DC8  36a30800     mov moffs
             mem.ww(s.ss, 0x0008, s.ax)
             # 1010:4DCC  ef           out dx,ax
-            interp_one(cpu, 0x1010, 0x4DCC)  # (interpreter fallback)
+            _val = s.ax
+            if cpu.port_writer:
+                cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 16)
             # 1010:4DCD  bace03       mov r16,imm16
             s.dx = 0x03CE
             # 1010:4DD0  b80501       mov r16,imm16
@@ -57,7 +59,9 @@ def lifted_1010_4dc2(cpu):
             # 1010:4DD3  36a30000     mov moffs
             mem.ww(s.ss, 0x0000, s.ax)
             # 1010:4DD7  ef           out dx,ax
-            interp_one(cpu, 0x1010, 0x4DD7)  # (interpreter fallback)
+            _val = s.ax
+            if cpu.port_writer:
+                cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 16)
             # 1010:4DD8  1e           push ds
             cpu.push(s.ds)
             # 1010:4DD9  8b36761f     mov

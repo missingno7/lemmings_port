@@ -10,8 +10,10 @@ from __future__ import annotations
 
 from dos_re.cpu import AF, CF, DF, IF, OF, PF, SF, ZF
 from dos_re.hooks import self_disable_if_patched
+from dos_re.hooks import call_installed_hook_like_near_call
 from dos_re.lift.runtime import (LiftRuntimeError, emulate_call, emulate_far_call,
                                  emulate_int, interp_one)
+LINKS = {"1010:5726": None, "1010:6FE2": None, "1010:706F": None}  # linked callees; bound by dos_re.lift.install.resolve_links
 
 ENTRY = (0x1010, 0x3634)
 SIGNATURE = bytes.fromhex('bf88008a0e430022c9744e')
@@ -90,9 +92,9 @@ def lifted_1010_3634(cpu):
             cpu.set_incdec_flags(_old, _r, 8, dec=False)
             mem.wb(s.ds, _o, _r)
             # 1010:3651  e88e39       call
-            emulate_call(cpu, 0x1010, 0x6FE2, 0x3654)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x6FE2), LINKS["1010:6FE2"], 0x3654)
             # 1010:3654  e8cf20       call
-            emulate_call(cpu, 0x1010, 0x5726, 0x3657)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x5726), LINKS["1010:5726"], 0x3657)
             # 1010:3657  a13c00       mov moffs
             s.ax = mem.rw(s.ds, 0x003C)
             # 1010:365A  3b4514       cmp
@@ -136,7 +138,7 @@ def lifted_1010_3634(cpu):
             _o = 0x0050
             mem.wb(s.ds, _o, 0xFF)
             # 1010:3675  e8f739       call
-            emulate_call(cpu, 0x1010, 0x706F, 0x3678)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x706F), LINKS["1010:706F"], 0x3678)
             # 1010:3678  c606500000   mov rm8,imm8
             _o = 0x0050
             mem.wb(s.ds, _o, 0x0)

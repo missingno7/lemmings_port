@@ -10,8 +10,10 @@ from __future__ import annotations
 
 from dos_re.cpu import AF, CF, DF, IF, OF, PF, SF, ZF
 from dos_re.hooks import self_disable_if_patched
+from dos_re.hooks import call_installed_hook_like_near_call
 from dos_re.lift.runtime import (LiftRuntimeError, emulate_call, emulate_far_call,
                                  emulate_int, interp_one)
+LINKS = {"2911:03AA": None, "2911:0457": None, "2911:0559": None}  # linked callees; bound by dos_re.lift.install.resolve_links
 
 ENTRY = (0x2911, 0x0000)
 SIGNATURE = bytes.fromhex('22e47503')
@@ -184,7 +186,7 @@ def lifted_2911_0000(cpu):
             # 2911:0041  1f           pop ds
             cpu.set_sreg(3, cpu.pop())
             # 2911:0042  e86503       call
-            emulate_call(cpu, 0x2911, 0x03AA, 0x0045)
+            call_installed_hook_like_near_call(cpu, (0x2911, 0x03AA), LINKS["2911:03AA"], 0x0045)
             # 2911:0045  ba8803       mov r16,imm16
             s.dx = 0x0388
             # 2911:0048  8d366d00     lea
@@ -198,7 +200,7 @@ def lifted_2911_0000(cpu):
             # 2911:004F  ad           stos/lods/scas
             cpu.string_op(0xAD, None, None)
             # 2911:0050  e80605       call
-            emulate_call(cpu, 0x2911, 0x0559, 0x0053)
+            call_installed_hook_like_near_call(cpu, (0x2911, 0x0559), LINKS["2911:0559"], 0x0053)
             # 2911:0053  e2fa         loop
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 14 if (s.cx != 0) else 15
@@ -259,23 +261,24 @@ def lifted_2911_0000(cpu):
             # 2911:00A9  b80460       mov r16,imm16
             s.ax = 0x6004
             # 2911:00AC  e8aa04       call
-            emulate_call(cpu, 0x2911, 0x0559, 0x00AF)
+            call_installed_hook_like_near_call(cpu, (0x2911, 0x0559), LINKS["2911:0559"], 0x00AF)
             # 2911:00AF  b80480       mov r16,imm16
             s.ax = 0x8004
             # 2911:00B2  e8a404       call
-            emulate_call(cpu, 0x2911, 0x0559, 0x00B5)
+            call_installed_hook_like_near_call(cpu, (0x2911, 0x0559), LINKS["2911:0559"], 0x00B5)
             # 2911:00B5  ec           in al,dx
-            interp_one(cpu, 0x2911, 0x00B5)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 2911:00B6  50           push r16
             cpu.push(s.ax)
             # 2911:00B7  b802ff       mov r16,imm16
             s.ax = 0xFF02
             # 2911:00BA  e89c04       call
-            emulate_call(cpu, 0x2911, 0x0559, 0x00BD)
+            call_installed_hook_like_near_call(cpu, (0x2911, 0x0559), LINKS["2911:0559"], 0x00BD)
             # 2911:00BD  b80421       mov r16,imm16
             s.ax = 0x2104
             # 2911:00C0  e89604       call
-            emulate_call(cpu, 0x2911, 0x0559, 0x00C3)
+            call_installed_hook_like_near_call(cpu, (0x2911, 0x0559), LINKS["2911:0559"], 0x00C3)
             # 2911:00C3  b92c01       mov r16,imm16
             s.cx = 0x012C
             bb = 19
@@ -287,17 +290,18 @@ def lifted_2911_0000(cpu):
         elif bb == 20:
             BLOCKS_SEEN.add(20)
             # 2911:00C8  ec           in al,dx
-            interp_one(cpu, 0x2911, 0x00C8)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 2911:00C9  50           push r16
             cpu.push(s.ax)
             # 2911:00CA  b80460       mov r16,imm16
             s.ax = 0x6004
             # 2911:00CD  e88904       call
-            emulate_call(cpu, 0x2911, 0x0559, 0x00D0)
+            call_installed_hook_like_near_call(cpu, (0x2911, 0x0559), LINKS["2911:0559"], 0x00D0)
             # 2911:00D0  b80480       mov r16,imm16
             s.ax = 0x8004
             # 2911:00D3  e88304       call
-            emulate_call(cpu, 0x2911, 0x0559, 0x00D6)
+            call_installed_hook_like_near_call(cpu, (0x2911, 0x0559), LINKS["2911:0559"], 0x00D6)
             # 2911:00D6  58           pop r16
             s.ax = cpu.pop()
             # 2911:00D7  5b           pop r16
@@ -384,7 +388,7 @@ def lifted_2911_0000(cpu):
             # 2911:0120  07           pop es
             cpu.set_sreg(0, cpu.pop())
             # 2911:0121  e83303       call
-            emulate_call(cpu, 0x2911, 0x0457, 0x0124)
+            call_installed_hook_like_near_call(cpu, (0x2911, 0x0457), LINKS["2911:0457"], 0x0124)
             # 2911:0124  e8f503       call
             emulate_call(cpu, 0x2911, 0x051C, 0x0127)
             # 2911:0127  fe0e6b0b     grp4

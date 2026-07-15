@@ -10,8 +10,10 @@ from __future__ import annotations
 
 from dos_re.cpu import AF, CF, DF, IF, OF, PF, SF, ZF
 from dos_re.hooks import self_disable_if_patched
+from dos_re.hooks import call_installed_hook_like_near_call
 from dos_re.lift.runtime import (LiftRuntimeError, emulate_call, emulate_far_call,
                                  emulate_int, interp_one)
+LINKS = {"1010:1BAF": None, "1010:1CB9": None, "1010:1CD9": None}  # linked callees; bound by dos_re.lift.install.resolve_links
 
 ENTRY = (0x1010, 0x1B79)
 SIGNATURE = bytes.fromhex('51e85c01')
@@ -45,7 +47,7 @@ def lifted_1010_1b79(cpu):
             # 1010:1B79  51           push r16
             cpu.push(s.cx)
             # 1010:1B7A  e85c01       call
-            emulate_call(cpu, 0x1010, 0x1CD9, 0x1B7D)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x1CD9), LINKS["1010:1CD9"], 0x1B7D)
             # 1010:1B7D  59           pop r16
             s.cx = cpu.pop()
             # 1010:1B7E  7218         jb
@@ -63,7 +65,7 @@ def lifted_1010_1b79(cpu):
         elif bb == 2:
             BLOCKS_SEEN.add(2)
             # 1010:1B87  e82f01       call
-            emulate_call(cpu, 0x1010, 0x1CB9, 0x1B8A)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x1CB9), LINKS["1010:1CB9"], 0x1B8A)
             # 1010:1B8A  803edf1f00   grp1 rm8,imm8
             _o = 0x1FDF
             _a = mem.rb(s.ds, _o)
@@ -115,7 +117,7 @@ def lifted_1010_1b79(cpu):
             # 1010:1BA9  1e           push ds
             cpu.push(s.ds)
             # 1010:1BAA  e80200       call
-            emulate_call(cpu, 0x1010, 0x1BAF, 0x1BAD)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x1BAF), LINKS["1010:1BAF"], 0x1BAD)
             # 1010:1BAD  1f           pop ds
             cpu.set_sreg(3, cpu.pop())
             # 1010:1BAE  c3           ret

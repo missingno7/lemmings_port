@@ -124,7 +124,7 @@ def lifted_1010_15ad(cpu):
         elif bb == 7:
             BLOCKS_SEEN.add(7)
             # 1010:15E9  fa           cli
-            interp_one(cpu, 0x1010, 0x15E9)  # (interpreter fallback)
+            cpu.set_flag(IF, False)
             # 1010:15EA  e81500       call
             emulate_call(cpu, 0x1010, 0x1602, 0x15ED)
             # 1010:15ED  b8ffff       mov r16,imm16
@@ -158,7 +158,7 @@ def lifted_1010_15ad(cpu):
         elif bb == 9:
             BLOCKS_SEEN.add(9)
             # 1010:1600  fb           sti
-            interp_one(cpu, 0x1010, 0x1600)  # (interpreter fallback)
+            cpu.set_flag(IF, True)
             # 1010:1601  c3           ret
             s.ip = cpu.pop()
             return

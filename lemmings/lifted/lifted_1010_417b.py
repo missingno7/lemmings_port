@@ -10,8 +10,10 @@ from __future__ import annotations
 
 from dos_re.cpu import AF, CF, DF, IF, OF, PF, SF, ZF
 from dos_re.hooks import self_disable_if_patched
+from dos_re.hooks import call_installed_hook_like_near_call
 from dos_re.lift.runtime import (LiftRuntimeError, emulate_call, emulate_far_call,
                                  emulate_int, interp_one)
+LINKS = {"1010:7708": None}  # linked callees; bound by dos_re.lift.install.resolve_links
 
 ENTRY = (0x1010, 0x417B)
 SIGNATURE = bytes.fromhex('ac22c0740b')
@@ -59,7 +61,7 @@ def lifted_1010_417b(cpu):
             # 1010:4181  56           push r16
             cpu.push(s.si)
             # 1010:4182  e88335       call
-            emulate_call(cpu, 0x1010, 0x7708, 0x4185)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x7708), LINKS["1010:7708"], 0x4185)
             # 1010:4185  5e           pop r16
             s.si = cpu.pop()
             # 1010:4186  58           pop r16

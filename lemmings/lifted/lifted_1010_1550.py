@@ -55,7 +55,8 @@ def lifted_1010_1550(cpu):
         elif bb == 1:
             BLOCKS_SEEN.add(1)
             # 1010:1557  ec           in al,dx
-            interp_one(cpu, 0x1010, 0x1557)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 1010:1558  a808         test al,imm8
             cpu.set_logic_flags(cpu.get_reg8(0) & 0x8, 8)
             # 1010:155A  74fb         jz
@@ -63,7 +64,8 @@ def lifted_1010_1550(cpu):
         elif bb == 2:
             BLOCKS_SEEN.add(2)
             # 1010:155C  ec           in al,dx
-            interp_one(cpu, 0x1010, 0x155C)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 1010:155D  a808         test al,imm8
             cpu.set_logic_flags(cpu.get_reg8(0) & 0x8, 8)
             # 1010:155F  75fb         jnz

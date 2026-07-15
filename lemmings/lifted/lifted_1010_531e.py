@@ -10,8 +10,10 @@ from __future__ import annotations
 
 from dos_re.cpu import AF, CF, DF, IF, OF, PF, SF, ZF
 from dos_re.hooks import self_disable_if_patched
+from dos_re.hooks import call_installed_hook_like_near_call
 from dos_re.lift.runtime import (LiftRuntimeError, emulate_call, emulate_far_call,
                                  emulate_int, interp_one)
+LINKS = {"1010:1550": None, "1010:54C4": None, "1010:56E2": None}  # linked callees; bound by dos_re.lift.install.resolve_links
 
 ENTRY = (0x1010, 0x531E)
 SIGNATURE = bytes.fromhex('32c0b91000bb0001e98e02')
@@ -150,11 +152,11 @@ def lifted_1010_531e(cpu):
         elif bb == 4:
             BLOCKS_SEEN.add(4)
             # 1010:55EE  e85fbf       call
-            emulate_call(cpu, 0x1010, 0x1550, 0x55F1)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x1550), LINKS["1010:1550"], 0x55F1)
             # 1010:55F1  e85cbf       call
-            emulate_call(cpu, 0x1010, 0x1550, 0x55F4)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x1550), LINKS["1010:1550"], 0x55F4)
             # 1010:55F4  e859bf       call
-            emulate_call(cpu, 0x1010, 0x1550, 0x55F7)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x1550), LINKS["1010:1550"], 0x55F7)
             # 1010:55F7  5f           pop r16
             s.di = cpu.pop()
             # 1010:55F8  5e           pop r16
@@ -244,7 +246,7 @@ def lifted_1010_531e(cpu):
             # 1010:5623  56           push r16
             cpu.push(s.si)
             # 1010:5624  e89dfe       call
-            emulate_call(cpu, 0x1010, 0x54C4, 0x5627)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x54C4), LINKS["1010:54C4"], 0x5627)
             # 1010:5627  5e           pop r16
             s.si = cpu.pop()
             # 1010:5628  59           pop r16
@@ -256,13 +258,13 @@ def lifted_1010_531e(cpu):
             # 1010:562B  57           push r16
             cpu.push(s.di)
             # 1010:562C  e8b300       call
-            emulate_call(cpu, 0x1010, 0x56E2, 0x562F)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x56E2), LINKS["1010:56E2"], 0x562F)
             # 1010:562F  7408         jz
             bb = 9 if cpu.condition(0x4) else 8
         elif bb == 8:
             BLOCKS_SEEN.add(8)
             # 1010:5631  e81cbf       call
-            emulate_call(cpu, 0x1010, 0x1550, 0x5634)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x1550), LINKS["1010:1550"], 0x5634)
             # 1010:5634  5f           pop r16
             s.di = cpu.pop()
             # 1010:5635  5e           pop r16

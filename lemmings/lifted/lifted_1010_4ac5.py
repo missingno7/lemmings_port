@@ -10,8 +10,10 @@ from __future__ import annotations
 
 from dos_re.cpu import AF, CF, DF, IF, OF, PF, SF, ZF
 from dos_re.hooks import self_disable_if_patched
+from dos_re.hooks import call_installed_hook_like_near_call
 from dos_re.lift.runtime import (LiftRuntimeError, emulate_call, emulate_far_call,
                                  emulate_int, interp_one)
+LINKS = {"1010:1550": None, "1010:4C32": None, "1010:4D4D": None, "1010:4DC2": None, "1010:4DEF": None, "1010:5017": None, "1010:531E": None, "1010:536C": None}  # linked callees; bound by dos_re.lift.install.resolve_links
 
 ENTRY = (0x1010, 0x4AC5)
 SIGNATURE = bytes.fromhex('803ede1ffd754f')
@@ -53,27 +55,27 @@ def lifted_1010_4ac5(cpu):
         elif bb == 1:
             BLOCKS_SEEN.add(1)
             # 1010:4ACC  e84f08       call
-            emulate_call(cpu, 0x1010, 0x531E, 0x4ACF)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x531E), LINKS["1010:531E"], 0x4ACF)
             bb = 2
         elif bb == 2:
             BLOCKS_SEEN.add(2)
             # 1010:4ACF  e81d03       call
-            emulate_call(cpu, 0x1010, 0x4DEF, 0x4AD2)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x4DEF), LINKS["1010:4DEF"], 0x4AD2)
             # 1010:4AD2  e84205       call
-            emulate_call(cpu, 0x1010, 0x5017, 0x4AD5)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x5017), LINKS["1010:5017"], 0x4AD5)
             # 1010:4AD5  8d36004f     lea
             _o = 0x4F00
             s.si = _o
             # 1010:4AD9  e87102       call
-            emulate_call(cpu, 0x1010, 0x4D4D, 0x4ADC)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x4D4D), LINKS["1010:4D4D"], 0x4ADC)
             # 1010:4ADC  e8e302       call
-            emulate_call(cpu, 0x1010, 0x4DC2, 0x4ADF)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x4DC2), LINKS["1010:4DC2"], 0x4ADF)
             # 1010:4ADF  e86eca       call
-            emulate_call(cpu, 0x1010, 0x1550, 0x4AE2)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x1550), LINKS["1010:1550"], 0x4AE2)
             # 1010:4AE2  e84d01       call
-            emulate_call(cpu, 0x1010, 0x4C32, 0x4AE5)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x4C32), LINKS["1010:4C32"], 0x4AE5)
             # 1010:4AE5  e88408       call
-            emulate_call(cpu, 0x1010, 0x536C, 0x4AE8)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x536C), LINKS["1010:536C"], 0x4AE8)
             # 1010:4AE8  c606d01f00   mov rm8,imm8
             _o = 0x1FD0
             mem.wb(s.ds, _o, 0x0)
@@ -123,9 +125,9 @@ def lifted_1010_4ac5(cpu):
         elif bb == 7:
             BLOCKS_SEEN.add(7)
             # 1010:4B10  e80b08       call
-            emulate_call(cpu, 0x1010, 0x531E, 0x4B13)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x531E), LINKS["1010:531E"], 0x4B13)
             # 1010:4B13  e8d902       call
-            emulate_call(cpu, 0x1010, 0x4DEF, 0x4B16)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x4DEF), LINKS["1010:4DEF"], 0x4B16)
             # 1010:4B16  c606df1f00   mov rm8,imm8
             _o = 0x1FDF
             mem.wb(s.ds, _o, 0x0)

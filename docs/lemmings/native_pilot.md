@@ -324,6 +324,26 @@ Leak-elimination trail (each divergence identified, designed out, retested):
 Front-end boundary: `1010:46D7` (3DAh poll head) — registered; front-end
 clocking integrates after the gameplay contract holds.
 
+## RESOLVED 2026-07-15: the memory blow-up (pagefile exhaustion)
+
+**Verdict: PyPy's runtime grows unboundedly on the dos_re core interpreter
+loop itself — WITH OR WITHOUT lifted hooks** (both runaway processes were the
+pure-interpreter variant; 5-13+GB within hundreds of frames). CPython runs
+identical workloads flat at a few hundred MB all day. Our Python-level state
+is bounded (port_log capped 4096; stdout trivial; no artifact exceeds MBs).
+
+**POLICY: CPython ONLY for every dos_re/lemmings workload** until PyPy is
+profiled upstream with a proper OS job-object memory cap. Speed comes from
+the sentinel clock (landed), seed snapshots + demo splitting (queued), and
+the de-carrier/link passes — not from the interpreter swap.
+
+Guard lessons (both failed once, both permanent rules now):
+- in-process ctypes RSS under PyPy silently returned 0 → a guard must verify
+  its own sensor (reading 0 twice = abort, "cannot measure ⇒ do not run");
+- MSYS bash $! is not a Windows PID → watchdogs on Windows must resolve the
+  real PID (or use job objects); long-run harnesses get a memory ceiling
+  requirement in the overnight brief.
+
 ## Blockers queue (next loop turns)
 
 0. **OPEN — front-end tick-clock leak (found by cold2 cross-mode pair):**
@@ -382,3 +402,129 @@ each justified):
 
 - No skill assignments exercised yet (dig/build/bash…); no level completion;
   no death/nuke; no game-over. Iteration 0's drive is walk/fall/spawn only.
+
+## Known cosmetic issue (DEFERRED — Stage 6, not a blocker)
+
+The level-briefing screen (mode 10h) renders as colour speckle and flickers in
+the viewer. Investigated 2026-07-15: the game runs a **DAC raster gradient** —
+it rewrites ~8 DAC slots (indices 0-20) ~1147 times/frame, one per scanline,
+synced to the 3DA display-enable poll (~8880 reads/frame, evenly across the
+raster). A single-palette capture renders one arbitrary raster phase → flat +
+flicker. A per-scanline palette renderer was prototyped (record the DAC-write
+timeline vs vga_status_reads in advance_frame, apply each row's palette in
+decode_menu_frame) and REVERTED: it applied correctly but the briefing still
+showed speckle, so the base palette/index values at this screen are wrong in a
+deeper way than raster timing (the MAIN MENU renders as correct brown marble
+with the same decoder, so it's briefing-specific — possibly mid-fade state or a
+different colour scheme). Per the framework doctrine, front-end presentation
+fidelity is Stage-6 enhanced-presentation work, deferred until the faithful
+VM-less game is complete. Snapshot: artifacts/snapshot_lemmings_20260715_234637.
+Gameplay itself renders correctly and plays fine.
+
+## REFRAMED MILESTONE (owner-ratified, 2026-07-16): shortest path to play_native
+
+Per-function ORACLE_PASSING is NOT a gate for the native shell (it remains
+valuable for diagnosis/regression/safe-hybrid/refactoring). The first
+milestone's hard requirement is narrower — every function reached by the
+SELECTED CORPUS must be: mechanically liftable · free of unresolved
+interp_one fallback · linked or explicitly resolved · fail-loud outside the
+graph · validated END-TO-END against the oracle.
+
+Order of work: 1) liftlink the reachable graph → 2) burn down interp_one
+fallbacks REQUIRED BY THAT GRAPH → 3) resolve INT/IVT for that graph →
+4) generate native shell + tick driver → 5) BOOT play_native immediately →
+6) strict tick/demo verification vs oracle → 7) on divergence: bisect +
+targeted local proofs only where needed → 8) THEN expand corpus/proof board.
+
+Proof hierarchy: emitter primitives → differential unit tests; selected
+routines/transformations → targeted local oracle proofs; assembled native
+graph → AUTHORITATIVE end-to-end tick/demo verification. Deterministic
+lifting is NOT assumed bug-free — end-to-end catches silent translator/linker
+mistakes. Lifter stays conservative: unsupported → refuse loudly; unknown
+target → fail loudly; uncovered path → HybridGap + snapshot + repro command.
+Do not spend sessions proving unreachable functions before the shell exists.
+
+## RISK MODEL: oracle-guided convergence (owner-ratified, 2026-07-16)
+
+Two INDEPENDENT safety mechanisms, not one conservative gate:
+- **Fail-loud** protects against KNOWN-unsupported constructs (refuse at lift;
+  unknown call target = loud; uncovered path = HybridGap + snapshot + repro).
+- **End-to-end oracle comparison** protects against UNKNOWN silent mistakes
+  (translator/linker/scheduler/platform). This is the authoritative gate.
+
+Per-function ORACLE_PASSING is NOT a precondition for native assembly. It stays
+useful for hybrid auto-install, regression, promotion, refactoring — but the
+pipeline integrates OPTIMISTICALLY within its declared supported subset and lets
+the oracle find the first incorrect piece.
+
+Operating loop (replaces "prove every piece before integration"):
+  lift everything the tooling supports (refuse loudly on the rest)
+  -> link the reachable graph (structural rule, NOT proof-gated)
+  -> generate the native shell -> run the declared corpus vs the oracle
+  -> STOP at first divergent semantic boundary
+  -> AUTO-BISECT to the smallest responsible region
+  -> AI repairs that concrete capability -> rerun.
+
+Consequence for liftlink: relax the edge rule from "callee ORACLE_PASSING" to
+"callee is a mechanically-liftable entry with all-ret exits" — link more, let
+the tick oracle catch a bad lift and bisect to it. Deterministic lifting is NOT
+assumed bug-free; end-to-end is what proves the assembly.
+
+Proof hierarchy: emitter primitives -> differential unit tests; selected
+routines/transforms -> targeted local oracle proofs (only AFTER a divergence
+points at them); assembled native graph -> AUTHORITATIVE end-to-end tick/demo.
+
+## MILESTONE: first play_native boots oracle-clean (2026-07-16)
+
+The oracle-guided-convergence loop ran end to end and produced a working
+VM-on-the-backstop native shell. `scripts/play_native.py` installs the WHOLE
+reachable corpus as recovered Python and drives it on the shared tick clock;
+the interpreter remains only as the fail-loud backstop (INT dispatch, text
+boot, un-censused `emulate_call` targets).
+
+What was built (all generic capability in dos_re, thin game glue in lemmings):
+- `lift/emit.py`: native `les`/`lds` (0xC4/0xC5) — the LAST interp_one fallback
+  for the Lemmings corpus is gone (963 -> 0 fallback call-sites over 163 funcs).
+- `tools/liftemit.py`: batch-emit the whole census in one pass (byte-identical
+  to liftverify's emit recipe) — the bulk-emission step of the pipeline.
+- `tools/liftlink.py --structural-edges`: link on the STRUCTURAL rule (liftable
+  entry + all-near-ret exits), dropping the ORACLE_PASSING precondition. Result
+  on Lemmings: 201 edges into 64 callers (was 83/38), emulate_call 477 -> 67.
+- `lift/install.py install_native_set`: install EVERY emitted module (not just
+  ORACLE_PASSING) — the native-assembly installer.
+- `tools/hook_bisect.py` + `lemmings/bisect_driver.py`: the auto-bisector. Given
+  a native-vs-oracle divergence, binary-searches the (unlinked, for clean
+  exclusion) corpus to the smallest responsible function.
+- `lemmings/tick_clock.py`: the ONE clock, now with EXACT-park boundaries (a
+  sentinel raises to unwind cpu.run at the identical instruction for any run
+  speed) and `boundary_shadowed_entries`.
+- `scripts/play_native.py`: the native shell + `--verify` inline oracle.
+
+The divergence the oracle caught, and the repair (the whole point):
+  Cold-boot native diverged from pure at boundary 0. Auto-bisect -> 1010:7CBC.
+  Differential proved 7CBC's lifted body is BYTE-EXACT in isolation, so the
+  bug was NOT a bad lift: the tick boundary 1010:7CE6 is an INTERIOR instruction
+  of function 7CBC, so running 7CBC natively executes through the boundary in
+  Python and never parks there, while the interpreter parks — an off-by-one-
+  boundary desync visible only on the one cold-boot call of 7CBC (steady-state
+  reaches 7CE6 by a different path, so menu/gameplay snapshots were already
+  clean). General fix: the native shell excludes functions whose body INTERIOR
+  contains a boundary address (`boundary_shadowed_entries`) — for Lemmings that
+  is exactly {7CBC(7CE6), 46B9(46D7), 4566(0171)}. Those 3 stay interpreted;
+  they run rarely, so the nativeness cost is nil.
+
+Verification after the repair (all byte-exact, full guest state per tick):
+- cold boot -> front-end menu: CLEAN 80 boundaries (`play_native --verify`).
+- cold boot + scripted input, menu/briefing: CLEAN 150 boundaries.
+- gameplay (mode 0D) from gameplay_settled and gameplay_start: CLEAN 60 each.
+- hook_bisect over the assembled corpus: ORACLE-CLEAN, 160 installed functions.
+- dos_re suite 448 passed; lint clean.
+
+Native surface: 160 of 163 census functions installed (3 boundary-shadowed);
+67 residual emulate_call sites (un-censused / non-ret targets) + INT dispatch +
+text boot remain interpreter-served — the next corpus-expansion targets.
+
+Open follow-ups: (1) expand census to close the 67 emulate_call / not-an-entry
+targets actually reached in play; (2) reconcile play.py's inline clock onto
+tick_clock (exact-park) after a demo re-record; (3) de-carrier/refactor pass for
+the FAST hybrid tier; (4) Stage-6 raster palette rendering (deferred).

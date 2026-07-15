@@ -86,7 +86,9 @@ def lifted_1010_7708(cpu):
             # 1010:7726  36a30800     mov moffs
             mem.ww(s.ss, 0x0008, s.ax)
             # 1010:772A  ef           out dx,ax
-            interp_one(cpu, 0x1010, 0x772A)  # (interpreter fallback)
+            _val = s.ax
+            if cpu.port_writer:
+                cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 16)
             # 1010:772B  bace03       mov r16,imm16
             s.dx = 0x03CE
             # 1010:772E  33c0         xor
@@ -98,31 +100,41 @@ def lifted_1010_7708(cpu):
             # 1010:7730  36a30a00     mov moffs
             mem.ww(s.ss, 0x000A, s.ax)
             # 1010:7734  ef           out dx,ax
-            interp_one(cpu, 0x1010, 0x7734)  # (interpreter fallback)
+            _val = s.ax
+            if cpu.port_writer:
+                cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 16)
             # 1010:7735  b8010e       mov r16,imm16
             s.ax = 0x0E01
             # 1010:7738  36a30c00     mov moffs
             mem.ww(s.ss, 0x000C, s.ax)
             # 1010:773C  ef           out dx,ax
-            interp_one(cpu, 0x1010, 0x773C)  # (interpreter fallback)
+            _val = s.ax
+            if cpu.port_writer:
+                cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 16)
             # 1010:773D  b80500       mov r16,imm16
             s.ax = 0x0005
             # 1010:7740  36a30000     mov moffs
             mem.ww(s.ss, 0x0000, s.ax)
             # 1010:7744  ef           out dx,ax
-            interp_one(cpu, 0x1010, 0x7744)  # (interpreter fallback)
+            _val = s.ax
+            if cpu.port_writer:
+                cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 16)
             # 1010:7745  b80300       mov r16,imm16
             s.ax = 0x0003
             # 1010:7748  36a30200     mov moffs
             mem.ww(s.ss, 0x0002, s.ax)
             # 1010:774C  ef           out dx,ax
-            interp_one(cpu, 0x1010, 0x774C)  # (interpreter fallback)
+            _val = s.ax
+            if cpu.port_writer:
+                cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 16)
             # 1010:774D  b808ff       mov r16,imm16
             s.ax = 0xFF08
             # 1010:7750  36a30e00     mov moffs
             mem.ww(s.ss, 0x000E, s.ax)
             # 1010:7754  ef           out dx,ax
-            interp_one(cpu, 0x1010, 0x7754)  # (interpreter fallback)
+            _val = s.ax
+            if cpu.port_writer:
+                cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 16)
             # 1010:7755  58           pop r16
             s.ax = cpu.pop()
             # 1010:7756  3c20         cmp
@@ -297,7 +309,7 @@ def lifted_1010_7708(cpu):
         elif bb == 17:
             BLOCKS_SEEN.add(17)
             # 1010:77B4  fa           cli
-            interp_one(cpu, 0x1010, 0x77B4)  # (interpreter fallback)
+            cpu.set_flag(IF, False)
             # 1010:77B5  268a05       mov
             _o = (s.di) & 0xFFFF
             cpu.set_reg8(0, mem.rb(s.es, _o))
@@ -306,7 +318,7 @@ def lifted_1010_7708(cpu):
             # 1010:77B9  aa           stos/lods/scas
             cpu.string_op(0xAA, None, None)
             # 1010:77BA  fb           sti
-            interp_one(cpu, 0x1010, 0x77BA)  # (interpreter fallback)
+            cpu.set_flag(IF, True)
             # 1010:77BB  83c72b       grp1 rm16,imm8sx
             _a = s.di
             _b = 0x2B
@@ -325,7 +337,9 @@ def lifted_1010_7708(cpu):
             # 1010:77C4  36a30c00     mov moffs
             mem.ww(s.ss, 0x000C, s.ax)
             # 1010:77C8  ef           out dx,ax
-            interp_one(cpu, 0x1010, 0x77C8)  # (interpreter fallback)
+            _val = s.ax
+            if cpu.port_writer:
+                cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 16)
             # 1010:77C9  bac403       mov r16,imm16
             s.dx = 0x03C4
             # 1010:77CC  b80202       mov r16,imm16
@@ -333,7 +347,9 @@ def lifted_1010_7708(cpu):
             # 1010:77CF  36a30800     mov moffs
             mem.ww(s.ss, 0x0008, s.ax)
             # 1010:77D3  ef           out dx,ax
-            interp_one(cpu, 0x1010, 0x77D3)  # (interpreter fallback)
+            _val = s.ax
+            if cpu.port_writer:
+                cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 16)
             # 1010:77D4  57           push r16
             cpu.push(s.di)
             # 1010:77D5  b91000       mov r16,imm16
@@ -342,7 +358,7 @@ def lifted_1010_7708(cpu):
         elif bb == 19:
             BLOCKS_SEEN.add(19)
             # 1010:77D8  fa           cli
-            interp_one(cpu, 0x1010, 0x77D8)  # (interpreter fallback)
+            cpu.set_flag(IF, False)
             # 1010:77D9  268a05       mov
             _o = (s.di) & 0xFFFF
             cpu.set_reg8(0, mem.rb(s.es, _o))
@@ -351,7 +367,7 @@ def lifted_1010_7708(cpu):
             # 1010:77DD  aa           stos/lods/scas
             cpu.string_op(0xAA, None, None)
             # 1010:77DE  fb           sti
-            interp_one(cpu, 0x1010, 0x77DE)  # (interpreter fallback)
+            cpu.set_flag(IF, True)
             # 1010:77DF  83c72b       grp1 rm16,imm8sx
             _a = s.di
             _b = 0x2B
@@ -370,14 +386,16 @@ def lifted_1010_7708(cpu):
             # 1010:77E8  36a30800     mov moffs
             mem.ww(s.ss, 0x0008, s.ax)
             # 1010:77EC  ef           out dx,ax
-            interp_one(cpu, 0x1010, 0x77EC)  # (interpreter fallback)
+            _val = s.ax
+            if cpu.port_writer:
+                cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 16)
             # 1010:77ED  b91000       mov r16,imm16
             s.cx = 0x0010
             bb = 21
         elif bb == 21:
             BLOCKS_SEEN.add(21)
             # 1010:77F0  fa           cli
-            interp_one(cpu, 0x1010, 0x77F0)  # (interpreter fallback)
+            cpu.set_flag(IF, False)
             # 1010:77F1  268a05       mov
             _o = (s.di) & 0xFFFF
             cpu.set_reg8(0, mem.rb(s.es, _o))
@@ -386,7 +404,7 @@ def lifted_1010_7708(cpu):
             # 1010:77F5  aa           stos/lods/scas
             cpu.string_op(0xAA, None, None)
             # 1010:77F6  fb           sti
-            interp_one(cpu, 0x1010, 0x77F6)  # (interpreter fallback)
+            cpu.set_flag(IF, True)
             # 1010:77F7  83c72b       grp1 rm16,imm8sx
             _a = s.di
             _b = 0x2B
@@ -417,11 +435,11 @@ def lifted_1010_7708(cpu):
         elif bb == 24:
             BLOCKS_SEEN.add(24)
             # 1010:7803  fa           cli
-            interp_one(cpu, 0x1010, 0x7803)  # (interpreter fallback)
+            cpu.set_flag(IF, False)
             # 1010:7804  aa           stos/lods/scas
             cpu.string_op(0xAA, None, None)
             # 1010:7805  fb           sti
-            interp_one(cpu, 0x1010, 0x7805)  # (interpreter fallback)
+            cpu.set_flag(IF, True)
             # 1010:7806  83c72b       grp1 rm16,imm8sx
             _a = s.di
             _b = 0x2B

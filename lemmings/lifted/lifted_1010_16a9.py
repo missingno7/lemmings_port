@@ -45,11 +45,13 @@ def lifted_1010_16a9(cpu):
             # 1010:16A9  1e           push ds
             cpu.push(s.ds)
             # 1010:16AA  fa           cli
-            interp_one(cpu, 0x1010, 0x16AA)  # (interpreter fallback)
+            cpu.set_flag(IF, False)
             # 1010:16AB  b036         mov r8,imm8
             cpu.set_reg8(0, 0x36)
             # 1010:16AD  e643         out imm8,al
-            interp_one(cpu, 0x1010, 0x16AD)  # (interpreter fallback)
+            _val = cpu.get_reg8(0)
+            if cpu.port_writer:
+                cpu.port_writer(cpu, (0x43) & 0xFFFF, _val, 8)
             # 1010:16AF  32c0         xor
             _a = cpu.get_reg8(0)
             _b = cpu.get_reg8(0)
@@ -57,9 +59,13 @@ def lifted_1010_16a9(cpu):
             cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(0, _r & 0xFF)
             # 1010:16B1  e640         out imm8,al
-            interp_one(cpu, 0x1010, 0x16B1)  # (interpreter fallback)
+            _val = cpu.get_reg8(0)
+            if cpu.port_writer:
+                cpu.port_writer(cpu, (0x40) & 0xFFFF, _val, 8)
             # 1010:16B3  e640         out imm8,al
-            interp_one(cpu, 0x1010, 0x16B3)  # (interpreter fallback)
+            _val = cpu.get_reg8(0)
+            if cpu.port_writer:
+                cpu.port_writer(cpu, (0x40) & 0xFFFF, _val, 8)
             # 1010:16B5  33c0         xor
             _a = s.ax
             _b = s.ax
@@ -67,7 +73,11 @@ def lifted_1010_16a9(cpu):
             cpu.set_logic_flags(_r, 16)
             s.ax = (_r & 0xFFFF) & 0xFFFF
             # 1010:16B7  c41ebe1f     les
-            interp_one(cpu, 0x1010, 0x16B7)  # (interpreter fallback)
+            _o = 0x1FBE
+            _off = mem.rw(s.ds, _o)
+            _seg = mem.rw(s.ds, (_o + 2) & 0xFFFF)
+            s.bx = _off
+            s.es = _seg
             # 1010:16BB  8ed8         mov sreg,rm16
             cpu.set_sreg(3, s.ax)
             # 1010:16BD  891e2000     mov
@@ -77,7 +87,7 @@ def lifted_1010_16a9(cpu):
             _o = 0x0022
             mem.ww(s.ds, _o, s.es)
             # 1010:16C5  fb           sti
-            interp_one(cpu, 0x1010, 0x16C5)  # (interpreter fallback)
+            cpu.set_flag(IF, True)
             # 1010:16C6  1f           pop ds
             cpu.set_sreg(3, cpu.pop())
             # 1010:16C7  8b0e9c25     mov

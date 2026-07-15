@@ -57,7 +57,9 @@ def lifted_1010_4d1a(cpu):
         elif bb == 1:
             BLOCKS_SEEN.add(1)
             # 1010:4D23  f60080       grp3 rm8
-            interp_one(cpu, 0x1010, 0x4D23)  # (interpreter fallback)
+            _o = (s.bx + s.si) & 0xFFFF
+            _v = mem.rb(s.ds, _o)
+            cpu.set_logic_flags(_v & 0x80, 8)
             # 1010:4D26  7506         jnz
             bb = 4 if cpu.condition(0x5) else 2
         elif bb == 2:

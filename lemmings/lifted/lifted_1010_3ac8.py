@@ -10,8 +10,10 @@ from __future__ import annotations
 
 from dos_re.cpu import AF, CF, DF, IF, OF, PF, SF, ZF
 from dos_re.hooks import self_disable_if_patched
+from dos_re.hooks import call_installed_hook_like_near_call
 from dos_re.lift.runtime import (LiftRuntimeError, emulate_call, emulate_far_call,
                                  emulate_int, interp_one)
+LINKS = {"1010:417B": None, "1010:762A": None, "1010:780D": None, "1010:789E": None, "1010:796F": None, "1010:7A5A": None}  # linked callees; bound by dos_re.lift.install.resolve_links
 
 ENTRY = (0x1010, 0x3AC8)
 SIGNATURE = bytes.fromhex('e8a43ee8')
@@ -43,9 +45,9 @@ def lifted_1010_3ac8(cpu):
         if bb == 0:
             BLOCKS_SEEN.add(0)
             # 1010:3AC8  e8a43e       call
-            emulate_call(cpu, 0x1010, 0x796F, 0x3ACB)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x796F), LINKS["1010:796F"], 0x3ACB)
             # 1010:3ACB  e88c3f       call
-            emulate_call(cpu, 0x1010, 0x7A5A, 0x3ACE)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x7A5A), LINKS["1010:7A5A"], 0x3ACE)
             # 1010:3ACE  a04600       mov moffs
             s.ax = (s.ax & 0xFF00) | mem.rb(s.ds, 0x0046)
             # 1010:3AD1  32e4         xor
@@ -100,7 +102,13 @@ def lifted_1010_3ac8(cpu):
         elif bb == 1:
             BLOCKS_SEEN.add(1)
             # 1010:3AED  f6f1         grp3 rm8
-            interp_one(cpu, 0x1010, 0x3AED)  # (interpreter fallback)
+            _v = cpu.get_reg8(1)
+            if _v == 0:
+                raise ZeroDivisionError('div by zero')
+            _q, _r = divmod(s.ax & 0xFFFF, _v & 0xFF)
+            if _q > 0xFF:
+                raise OverflowError('8-bit div quotient overflow')
+            s.ax = ((_r & 0xFF) << 8) | (_q & 0xFF)
             bb = 2
         elif bb == 2:
             BLOCKS_SEEN.add(2)
@@ -201,7 +209,7 @@ def lifted_1010_3ac8(cpu):
             # 1010:3B23  be8320       mov r16,imm16
             s.si = 0x2083
             # 1010:3B26  e85206       call
-            emulate_call(cpu, 0x1010, 0x417B, 0x3B29)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x417B), LINKS["1010:417B"], 0x3B29)
             # 1010:3B29  8a268200     mov
             _o = 0x0082
             cpu.set_reg8(4, mem.rb(s.ds, _o))
@@ -218,11 +226,11 @@ def lifted_1010_3ac8(cpu):
             # 1010:3B33  a08200       mov moffs
             s.ax = (s.ax & 0xFF00) | mem.rb(s.ds, 0x0082)
             # 1010:3B36  e8d43c       call
-            emulate_call(cpu, 0x1010, 0x780D, 0x3B39)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x780D), LINKS["1010:780D"], 0x3B39)
             # 1010:3B39  a08300       mov moffs
             s.ax = (s.ax & 0xFF00) | mem.rb(s.ds, 0x0083)
             # 1010:3B3C  e85f3d       call
-            emulate_call(cpu, 0x1010, 0x789E, 0x3B3F)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x789E), LINKS["1010:789E"], 0x3B3F)
             # 1010:3B3F  803e840002   grp1 rm8,imm8
             _o = 0x0084
             _a = mem.rb(s.ds, _o)
@@ -305,7 +313,7 @@ def lifted_1010_3ac8(cpu):
             # 1010:3B79  b000         mov r8,imm8
             cpu.set_reg8(0, 0x00)
             # 1010:3B7B  e8ac3a       call
-            emulate_call(cpu, 0x1010, 0x762A, 0x3B7E)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x762A), LINKS["1010:762A"], 0x3B7E)
             bb = 17
         elif bb == 17:
             BLOCKS_SEEN.add(17)
@@ -360,7 +368,7 @@ def lifted_1010_3ac8(cpu):
             # 1010:3BA0  b001         mov r8,imm8
             cpu.set_reg8(0, 0x01)
             # 1010:3BA2  e8853a       call
-            emulate_call(cpu, 0x1010, 0x762A, 0x3BA5)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x762A), LINKS["1010:762A"], 0x3BA5)
             bb = 22
         elif bb == 22:
             BLOCKS_SEEN.add(22)
@@ -415,7 +423,7 @@ def lifted_1010_3ac8(cpu):
             # 1010:3BC7  b004         mov r8,imm8
             cpu.set_reg8(0, 0x04)
             # 1010:3BC9  e85e3a       call
-            emulate_call(cpu, 0x1010, 0x762A, 0x3BCC)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x762A), LINKS["1010:762A"], 0x3BCC)
             bb = 27
         elif bb == 27:
             BLOCKS_SEEN.add(27)
@@ -470,7 +478,7 @@ def lifted_1010_3ac8(cpu):
             # 1010:3BEE  b009         mov r8,imm8
             cpu.set_reg8(0, 0x09)
             # 1010:3BF0  e8373a       call
-            emulate_call(cpu, 0x1010, 0x762A, 0x3BF3)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x762A), LINKS["1010:762A"], 0x3BF3)
             bb = 32
         elif bb == 32:
             BLOCKS_SEEN.add(32)
@@ -525,7 +533,7 @@ def lifted_1010_3ac8(cpu):
             # 1010:3C15  b002         mov r8,imm8
             cpu.set_reg8(0, 0x02)
             # 1010:3C17  e8103a       call
-            emulate_call(cpu, 0x1010, 0x762A, 0x3C1A)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x762A), LINKS["1010:762A"], 0x3C1A)
             bb = 37
         elif bb == 37:
             BLOCKS_SEEN.add(37)
@@ -580,7 +588,7 @@ def lifted_1010_3ac8(cpu):
             # 1010:3C3C  b006         mov r8,imm8
             cpu.set_reg8(0, 0x06)
             # 1010:3C3E  e8e939       call
-            emulate_call(cpu, 0x1010, 0x762A, 0x3C41)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x762A), LINKS["1010:762A"], 0x3C41)
             bb = 42
         elif bb == 42:
             BLOCKS_SEEN.add(42)
@@ -635,7 +643,7 @@ def lifted_1010_3ac8(cpu):
             # 1010:3C63  b005         mov r8,imm8
             cpu.set_reg8(0, 0x05)
             # 1010:3C65  e8c239       call
-            emulate_call(cpu, 0x1010, 0x762A, 0x3C68)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x762A), LINKS["1010:762A"], 0x3C68)
             bb = 47
         elif bb == 47:
             BLOCKS_SEEN.add(47)
@@ -690,7 +698,7 @@ def lifted_1010_3ac8(cpu):
             # 1010:3C8A  b007         mov r8,imm8
             cpu.set_reg8(0, 0x07)
             # 1010:3C8C  e89b39       call
-            emulate_call(cpu, 0x1010, 0x762A, 0x3C8F)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x762A), LINKS["1010:762A"], 0x3C8F)
             bb = 52
         elif bb == 52:
             BLOCKS_SEEN.add(52)
@@ -745,7 +753,7 @@ def lifted_1010_3ac8(cpu):
             # 1010:3CB1  b003         mov r8,imm8
             cpu.set_reg8(0, 0x03)
             # 1010:3CB3  e87439       call
-            emulate_call(cpu, 0x1010, 0x762A, 0x3CB6)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x762A), LINKS["1010:762A"], 0x3CB6)
             bb = 57
         elif bb == 57:
             BLOCKS_SEEN.add(57)
@@ -800,7 +808,7 @@ def lifted_1010_3ac8(cpu):
             # 1010:3CD8  b008         mov r8,imm8
             cpu.set_reg8(0, 0x08)
             # 1010:3CDA  e84d39       call
-            emulate_call(cpu, 0x1010, 0x762A, 0x3CDD)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x762A), LINKS["1010:762A"], 0x3CDD)
             bb = 62
         elif bb == 62:
             BLOCKS_SEEN.add(62)

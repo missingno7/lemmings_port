@@ -43,7 +43,7 @@ def lifted_1010_1644(cpu):
         if bb == 0:
             BLOCKS_SEEN.add(0)
             # 1010:1644  fa           cli
-            interp_one(cpu, 0x1010, 0x1644)  # (interpreter fallback)
+            cpu.set_flag(IF, False)
             # 1010:1645  1e           push ds
             cpu.push(s.ds)
             # 1010:1646  b80825       mov r16,imm16
@@ -85,7 +85,8 @@ def lifted_1010_1644(cpu):
         elif bb == 1:
             BLOCKS_SEEN.add(1)
             # 1010:1667  ec           in al,dx
-            interp_one(cpu, 0x1010, 0x1667)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 1010:1668  a808         test al,imm8
             cpu.set_logic_flags(cpu.get_reg8(0) & 0x8, 8)
             # 1010:166A  74fb         jz
@@ -93,7 +94,8 @@ def lifted_1010_1644(cpu):
         elif bb == 2:
             BLOCKS_SEEN.add(2)
             # 1010:166C  ec           in al,dx
-            interp_one(cpu, 0x1010, 0x166C)  # (interpreter fallback)
+            _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
+            cpu.set_reg8(0, _val)
             # 1010:166D  a808         test al,imm8
             cpu.set_logic_flags(cpu.get_reg8(0) & 0x8, 8)
             # 1010:166F  75fb         jnz
@@ -101,14 +103,16 @@ def lifted_1010_1644(cpu):
         elif bb == 3:
             BLOCKS_SEEN.add(3)
             # 1010:1671  fa           cli
-            interp_one(cpu, 0x1010, 0x1671)  # (interpreter fallback)
+            cpu.set_flag(IF, False)
             # 1010:1672  8b0ec91f     mov
             _o = 0x1FC9
             s.cx = (mem.rw(s.ds, _o)) & 0xFFFF
             # 1010:1676  b036         mov r8,imm8
             cpu.set_reg8(0, 0x36)
             # 1010:1678  e643         out imm8,al
-            interp_one(cpu, 0x1010, 0x1678)  # (interpreter fallback)
+            _val = cpu.get_reg8(0)
+            if cpu.port_writer:
+                cpu.port_writer(cpu, (0x43) & 0xFFFF, _val, 8)
             # 1010:167A  eb00         jmp short
             bb = 4
         elif bb == 4:
@@ -124,7 +128,9 @@ def lifted_1010_1644(cpu):
             # 1010:1680  8ac1         mov
             cpu.set_reg8(0, cpu.get_reg8(1))
             # 1010:1682  e640         out imm8,al
-            interp_one(cpu, 0x1010, 0x1682)  # (interpreter fallback)
+            _val = cpu.get_reg8(0)
+            if cpu.port_writer:
+                cpu.port_writer(cpu, (0x40) & 0xFFFF, _val, 8)
             # 1010:1684  eb00         jmp short
             bb = 7
         elif bb == 7:
@@ -140,7 +146,9 @@ def lifted_1010_1644(cpu):
             # 1010:168A  8ac5         mov
             cpu.set_reg8(0, cpu.get_reg8(5))
             # 1010:168C  e640         out imm8,al
-            interp_one(cpu, 0x1010, 0x168C)  # (interpreter fallback)
+            _val = cpu.get_reg8(0)
+            if cpu.port_writer:
+                cpu.port_writer(cpu, (0x40) & 0xFFFF, _val, 8)
             # 1010:168E  eb00         jmp short
             bb = 10
         elif bb == 10:
@@ -154,7 +162,7 @@ def lifted_1010_1644(cpu):
         elif bb == 12:
             BLOCKS_SEEN.add(12)
             # 1010:1694  fb           sti
-            interp_one(cpu, 0x1010, 0x1694)  # (interpreter fallback)
+            cpu.set_flag(IF, True)
             # 1010:1695  c3           ret
             s.ip = cpu.pop()
             return
