@@ -1,0 +1,32 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.idea/
+.vscode/
+.claude/
+
+# Virtual environments
+venv/
+.venv/
+
+# Python package/build outputs
+build/
+dist/
+*.egg-info/
+
+# Original game files never belong in this repo (bring your own, per game)
+assets/
+
+# All artifacts stay local for this game (rights-conservative: snapshots and
+# demos carry original-game memory). Nothing under artifacts/ is tracked, not
+# even test_oracles/ or evidence/ — regenerate them locally from your own copy
+# (see dos_re/docs/demos_and_snapshots.md "Where evidence lives").
+artifacts/
+
+# Scratch traces, dumps, and rendered probes
+tmp_*.bin
+tmp_*.png
+frame.png
+*.stackdump
