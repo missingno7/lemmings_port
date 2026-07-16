@@ -19,7 +19,7 @@ def lifted_1010_482f(cpu, bb=0):
     """Generated CPU-ABI adapter for 1010:482F (recovered body is the
     single implementation)."""
     s = cpu.s
-    _out, _compat = func_1010_482f(cpu.mem, ax=s.ax, cs=s.cs, ds=s.ds, sp=s.sp, ss=s.ss)
+    _out, _compat = func_1010_482f(cpu.mem, ax=s.ax, bx=s.bx, cs=s.cs, ds=s.ds, sp=s.sp, ss=s.ss)
     s.ax = _out['ax']
     s.bx = _out['bx']
     # exit flags: touched bits from the compat channel, rest preserved

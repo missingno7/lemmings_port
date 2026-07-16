@@ -10,7 +10,7 @@ generated CPU-ABI adapter -- it is not part of the recovered API.
 _PARITY = tuple((1 - bin(v).count('1') % 2) == 1 for v in range(256))
 
 
-def func_1010_482f(mem, *, ax=0, cs=0, ds=0, sp=0, ss=0):
+def func_1010_482f(mem, *, ax=0, bx=0, cs=0, ds=0, sp=0, ss=0):
     _cost = 0
     cf = pf = af = zf = sf = of = False
     _fmask = 0

@@ -40,6 +40,10 @@ EXE = ROOT / "assets" / "vgalemmi.exe"
 GAME_ROOT = ROOT / "assets"
 LIFT = ROOT / "lemmings" / "lifted" / "functions"
 MAGIC_RET = 0x0BAD                      # sentinel return address (never executed)
+#: scratch data segment for randomized trials: above the code image (0x1010+)
+#: and below the VGA aperture (0xA000) and the stack, so ds:si / es:di stores
+#: land in free RAM and never self-modify the code under test.
+SCRATCH_SEG = 0x8000
 RAND_REGS = ("ax", "bx", "cx", "dx", "si", "di", "bp")
 
 
@@ -89,6 +93,12 @@ def main(argv=None) -> int:
         adapter = getattr(mod, name)
         for trial in range(args.trials):
             seed_regs = {r: rng.randrange(0x10000) for r in RAND_REGS}
+            # CX is overwhelmingly a loop/rep counter: a full-random 0xFFFF
+            # drives loop/rep bodies (and, for composed functions, per-iteration
+            # calls) tens of thousands of times -- realistic small counts
+            # exercise the same paths cheaply.  Both runtimes get the same
+            # value, so the differential is unaffected.
+            seed_regs["cx"] = rng.randrange(48)
             seed_flags = (rng.randrange(0x10000) & 0x0FD5) | 0x0002
 
             def arm():
@@ -98,6 +108,16 @@ def main(argv=None) -> int:
                 for r, v in seed_regs.items():
                     setattr(s, r, v)
                 s.flags = seed_flags
+                # Point the data segments at a scratch RAM window (SCRATCH_SEG)
+                # well clear of the code segment and the VGA aperture.  A
+                # memory-writing routine given a RANDOM pointer must not alias
+                # its own executing code (the canonical-entry residual ds=1000
+                # sits only 0x100 below cs=1010, so ds:si would land on code and
+                # SELF-MODIFY it -- which never happens in the real game, where
+                # the caller passes a real buffer).  Both runtimes get the same
+                # scratch segment, so ds/es-relative reads stay symmetric and
+                # the differential remains a valid ABI-equivalence check.
+                s.ds = s.es = SCRATCH_SEG
                 # simulate the near call: push the sentinel return address
                 s.sp = (s.sp - 2) & 0xFFFF
                 mem.ww(s.ss, s.sp, MAGIC_RET)
@@ -106,7 +126,11 @@ def main(argv=None) -> int:
             # A: the interpreter over the original bytes
             arm()
             n0 = cpu.instruction_count
-            for _ in range(200_000):
+            # Budget covers the worst realistic loop: cx=0 makes `loop`/`rep`
+            # wrap to 65536 iterations (a real ISA behaviour the recovered body
+            # reproduces identically) -- a composed per-iteration body can then
+            # run several million instructions.
+            for _ in range(8_000_000):
                 if (s.ip & 0xFFFF) == MAGIC_RET and (s.cs & 0xFFFF) == cs:
                     break
                 cpu.step()

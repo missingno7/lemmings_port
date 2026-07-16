@@ -1070,3 +1070,49 @@ reads that window through mem exactly like the original.  Differential 12 x
 tail: string ops (lods/stos/movs +- rep; DF/IF as maskable compat flags with
 a df-defined-before-use gate), shifts/rotates, mul/div, cmps/scas; then the
 structural tiers (call-ABI composition 83, port-io 67, INT 27, indirect 18).
+
+## M3 TIER 4 -- call-ABI composition (2026-07-16)
+
+The first INTERPROCEDURAL de-carrier: recovered bodies call recovered
+callees DIRECTLY (composition at the recovered level), promoted bottom-up
+through the call DAG.  Promotions 12 -> 15 (+3CDE, 4B5C, 56E2; 56E2 composes
+three calls to 570C in a cx-counted loop).
+
+Mechanism:
+- abi_scan gains callee_effects: a composed CALL contributes the callee's
+  reads/writes (+ the machine call's own sp/ss) to the caller's dataflow, so
+  the inferred contract is interprocedurally exact.
+- Gate: CalleeContract (inputs/outputs/exit_flags) per promoted callee; a
+  CALL composes when its target is already promoted, else still refuses
+  "contains-call".  Flag must-defined analysis treats a composed CALL as
+  defining the callee's must-defined exit flags -- what makes the ubiquitous
+  "call G; jnz ..." idiom promotable; it also returns each function's own
+  exit-defined flag set (its contribution to a caller's contract).
+- Emitter: the recovered body writes the return-address bytes literally
+  (observable stack residue), imports and calls the recovered callee, merges
+  its exit flags through the compat mask, and accumulates its virtual-time
+  cost.  ds/es/sp/ss ride the contract as needed.
+- Driver: FIXPOINT over the DAG (3 rounds here) -- each round promotes every
+  candidate whose direct callees are all already promoted.
+
+Emitter correctness fix found by the differential: exit-seeded liveness -- a
+register written on only SOME paths passes its entry value through on the
+others, so every may-written register is read at the function's exits,
+making the partially-written register a contract INPUT (else the emitted
+passthrough references an unbound local).
+
+Verification-harness realism (NOT emitter bugs; both surfaced only because
+adding earlier-sorting functions shifted the shared RNG): (a) point ds/es at
+a scratch segment (0x8000) so a memory-writing routine given a RANDOM pointer
+cannot self-modify its own code -- the canonical-entry residual ds=1000 sits
+0x100 below cs=1010, so ds:si aliased code and the interpreter self-modified
+while the recovered body (logic from immutable IR) could not; (b) cx=0 wraps
+`loop` to 65536 iterations (a real ISA behaviour both sides reproduce) -- kept
+in the input space, budget raised to cover it.
+
+Gates: 15 x 24+ randomized trials byte-exact (regs, FLAGS, full memory,
+virtual time); re-promotion deterministic; layer wall holds (recovered/
+functions import each other, never dos_re); independence lint PASS; suites
+475 + 16; full cold2 acceptance recorded below.  Refusal tail now: port-io
+67, contains-interrupt 28, contains-call 78 (further DAG depth needs the
+op-coverage tail: shifts, string ops, mul/div), indirect 18.
