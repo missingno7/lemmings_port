@@ -20,7 +20,9 @@ have a CPUless implementation, with zero lifted calls / CPU accesses /
 interpreter fallback.
 
 Usage:
+    python scripts/play_cpuless.py               # PLAY (live pygame window)
     python scripts/play_cpuless.py --closure     # runtime-closure report
+    python scripts/play_cpuless.py --run-root    # launch the root headless
     python scripts/play_cpuless.py --call CS:IP  # run one promoted root, EXE-free
 """
 from __future__ import annotations
@@ -617,10 +619,6 @@ def main(argv=None) -> int:
                     help="launch the program at the declared root with the "
                          "boot-image register file; stops at the first "
                          "unpromoted edge with a structured witness")
-    ap.add_argument("--play", action="store_true",
-                    help="LIVE standalone shell: pygame window + host input, "
-                         "the recovered program scheduled at boundary parks "
-                         "(no CPU, no interpreter, no lifted graph)")
     ap.add_argument("--scale", type=int, default=2)
     ap.add_argument("--fps", type=int, default=24,
                     help="boundaries presented per second (default 24)")
@@ -632,24 +630,28 @@ def main(argv=None) -> int:
 
     _install_import_guard()
 
-    if args.play:
-        return _play(args)
+    # The DEFAULT is to play the game -- a live pygame window driving the
+    # recovered program (no CPU, no interpreter, no lifted graph).  The other
+    # modes are diagnostics, each behind an explicit flag.
+    if args.closure:
+        return _closure()
 
     if args.run_root:
         return _run_root(DECLARED_ROOTS[0])
 
-    if args.closure or not args.call:
-        return _closure()
+    if args.call:
+        runtime = _boot_runtime()
+        fn = _load_recovered(args.call)
+        import inspect
+        regs = {p: 0 for p in inspect.signature(fn).parameters
+                if p not in ("mem", "plat", "_base", "_entry_ip", "_df")}
+        out, compat = runtime.call(fn, **regs)
+        print(f"ran {args.call} standalone: outputs={out} "
+              f"cost={compat['cost']} clock={runtime.clock}")
+        return 0
 
-    runtime = _boot_runtime()
-    fn = _load_recovered(args.call)
-    import inspect
-    regs = {p: 0 for p in inspect.signature(fn).parameters
-            if p not in ("mem", "plat", "_base", "_entry_ip", "_df")}
-    out, compat = runtime.call(fn, **regs)
-    print(f"ran {args.call} standalone: outputs={out} cost={compat['cost']} "
-          f"clock={runtime.clock}")
-    return 0
+    # default: play the game
+    return _play(args)
 
 
 if __name__ == "__main__":
