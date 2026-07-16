@@ -1024,3 +1024,33 @@ unchanged for the strict subset).  Gates: function differential 7x8
 byte-exact; independence lint PASS; RESUME FROM THE OWNER'S CRASH STATE:
 120 boundaries to gameplay (mode 0D), poison never tripped; full cold2
 acceptance re-run recorded below; suites green.
+
+## M3 TIER 2 -- stack traffic, segments-as-data, loop family (2026-07-16)
+
+CPUless promotions 7 -> 11 (added 1010:04F9, 389F, 482F, 4FF8).  Emitter
+capabilities, all judged by the function differential + the demo:
+
+- STACK TRAFFIC: static per-address depth verification (consistent at joins,
+  balanced at RET, never below the entry depth -- a pop into the caller frame
+  would read the return address, machine-ABI data); push/pop r16, push
+  seg/imm/rm, pop rm emitted as LITERAL SS:SP memory ops, because the pushed
+  bytes are observable state (the boundary differential hashes full memory
+  and stack residue persists below SP).  ``sp`` joins the recovered inputs
+  only as an address base for these ops; balance keeps it out of the outputs
+  and the adapter's RET ABI unchanged.  Still refused: pushf/popf (flags as
+  stack data), ret n (stack args = tier 3), sp-as-data.
+- SEGMENTS AS DATA: inside a leaf (no calls, no INTs, no mid-function IRQ
+  delivery) ds/es are plain data -- pop ds/es and mov ds/es, r/m emitted as
+  locals, ds/es join the semantic outputs.  Only cs/ss writes refuse.
+- LOOP FAMILY: loop/loopz/loopnz (cx decrement, NO flag writes) + jcxz;
+  test r/m,imm.
+- One more half-register hole found BY THE GATE: mov al, moffs (A0) writes
+  AL but must read AX's preserved high half (UnboundLocalError in the
+  generated body, caught before any demo ran).
+
+Gates: 11 x 16 randomized trials byte-exact (regs, FLAGS, full memory incl.
+stack residue, virtual time); re-promotion deterministic; suites 469 + 16;
+full cold2 acceptance recorded below.  Remaining refusal tail: sp-as-data 17
+(bp-frames -> tier 3 stack args), shifts/rotates ~12 sites, string ops,
+mul/div, then the big structural tiers (call-ABI composition 83, port-io 67,
+INT effects 27, indirect 18).
