@@ -996,3 +996,31 @@ Next M3 increments, by unblocked-corpus size: stack-traffic support (locals
 + balanced push/pop; +33), call-ABI composition (+83 with the promoted-callee
 graph), loop/jcxz + shift/rotate semantics, then INT/port-io platform-effect
 adapters.
+
+## LIVE-PLAY GAP 1010:65D8 CLOSED -- gap snapshots become discovery corpus (2026-07-16)
+
+Owner live session (pypy play_vmless) hit the wall exactly as designed:
+VMLESS WALL VIOLATION at 1010:65D8 -- a computed dispatch (call ax in
+1010:706F; the pointer is planted by 1010:0FB2) reached fresh code the
+demo-and-snapshot discovery corpus had never exercised.  Fail-loud + gap
+snapshot, zero silent wrongness.
+
+Capability gained (close_corpus): live-play gap snapshots are now AUTOMATIC
+discovery corpus.  Because a gap snapshot is saved by the POISONED runtime
+(its recovered code ranges are zeroed), the collect-and-interpret diagnostic
+mode must never run there; the new _collect_gap_snapshot replays it under
+STRICT poison and harvests exactly one sound, evidence-backed address per
+wall violation (one regeneration round per arrival).  Two collection
+hygiene rules were learned the hard way: only snapshots whose recorded
+status is a WALL VIOLATION qualify (the player also saves "program halted"
+exit snapshots -- replaying those exits immediately), and a legitimate
+in-replay game exit (HaltExecution) ends the run, it is not an error.
+
+Closure: round 0 censused 1010:65D8 (fresh reachable entry, evidence in
+dynamic_targets.json); round 1 DRY across snapshots + demo + the gap run.
+Census 247 -> 248; boot image rebuilt (poison 34,966 bytes / 122 runs / 0
+present; audit PASS); 7 CPUless promotions re-applied (same set; census
+unchanged for the strict subset).  Gates: function differential 7x8
+byte-exact; independence lint PASS; RESUME FROM THE OWNER'S CRASH STATE:
+120 boundaries to gameplay (mode 0D), poison never tripped; full cold2
+acceptance re-run recorded below; suites green.

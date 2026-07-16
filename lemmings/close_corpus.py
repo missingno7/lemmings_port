@@ -127,6 +127,62 @@ def _reduce_to_leaders(frontier: set[tuple[int, int]]) -> set[tuple[int, int]]:
     return {a for a in frontier if a not in fallen_into}
 
 
+#: gap snapshots -- saved automatically by the player on a live-play
+#: VMLESS WALL VIOLATION.  Every one of them IS discovery corpus: the closure
+#: replays it and covers whatever live play reached beyond the declared demos.
+#: Only WALL-VIOLATION snapshots qualify: the player also saves gap snapshots
+#: for ordinary exits ("program halted") and unrelated historical crashes --
+#: replaying those is meaningless (an exit snapshot exits immediately).
+def _wall_violation_gaps() -> list[Path]:
+    out = []
+    for d in sorted(ROOT.glob("artifacts/gap_snapshot_lemmings-vmless_*")):
+        try:
+            status = json.loads((d / "state.json").read_text(
+                encoding="utf-8")).get("status", "")
+        except Exception:  # noqa: BLE001 -- unreadable snapshot: not corpus
+            continue
+        if "VMLESS WALL VIOLATION" in status:
+            out.append(d)
+    return out
+
+
+GAPS = _wall_violation_gaps()
+GAP_BOUNDARIES = 60
+
+
+def _collect_gap_snapshot(snap_dir: Path, n: int,
+                          frontier: set[tuple[int, int]]) -> None:
+    """Collect frontier from a gap snapshot under STRICT poison.
+
+    A gap snapshot was saved by the POISONED runtime, so its recovered code
+    ranges are zeroed -- the diagnostic collect-and-interpret mode must never
+    run there (interpreting zeroed bytes executes garbage and pollutes the
+    frontier with junk arrivals).  Instead the run keeps ``interp_forbidden``
+    STRICT and harvests exactly one sound address per pass from the wall
+    violation itself; the loop converges one regeneration round per arrival,
+    every recorded address evidence-backed by a real execution."""
+    import re
+    from dos_re.cpu import HaltExecution
+    from dos_re.lift.install import install_vmless_graph
+    from lemmings.runtime import load_lemmings_snapshot
+    from lemmings.tick_clock import advance_boundary
+    rt = load_lemmings_snapshot(str(EXE), str(snap_dir), game_root=str(GAME_ROOT))
+    install_vmless_graph(rt.cpu, str(LIFT))
+    rt._vmless_boundary_observers = True
+    rt.cpu.code_poisoned = True          # snapshot carries poisoned code ranges
+    rt.cpu.interp_forbidden = True       # STRICT: no diagnostic interpretation
+    try:
+        for _ in range(n):
+            advance_boundary(rt)
+    except HaltExecution:
+        pass    # the game exited to DOS during the idle replay -- end of run
+    except RuntimeError as e:
+        m = re.search(r"instruction at ([0-9A-Fa-f]{4}):([0-9A-Fa-f]{4})", str(e))
+        if not m or "VMLESS WALL" not in str(e):
+            raise
+        frontier.add((int(m.group(1), 16), int(m.group(2), 16)))
+
+
 def collect_frontier() -> set[tuple[int, int]]:
     frontier: set[tuple[int, int]] = set()
     for name, n in DECL_SNAPSHOTS:
@@ -136,6 +192,8 @@ def collect_frontier() -> set[tuple[int, int]]:
         p = DEMOS / d
         if p.is_dir():
             _collect_demo(p, frontier)
+    for g in GAPS:
+        _collect_gap_snapshot(g, GAP_BOUNDARIES, frontier)
     game = {(cs, ip) for cs, ip in frontier if cs in GAME_SEGS}
     return _reduce_to_leaders(game)
 
