@@ -951,3 +951,48 @@ Next: the pilot CPUless emitter over the leaf tier -- recovered/ projections
 (no cpu.s, flags-as-values only where live, virtual-time count returned as a
 platform effect) with generated CPU-ABI adapters in the lifted slots, judged
 by the same demo differential.  Locked by dos_re/tests/test_cpuless_abi.py.
+
+## M3 VERTICAL SLICE COMPLETE -- first automatic CPUless promotions (2026-07-16)
+
+Owner corrections applied to the foundation before emitting:
+(1) instruction counts are NOT part of the recovered API -- exact timing and
+exit-flag reproduction ride a hidden _compat channel consumed only by the
+generated adapter; (2) the full-CPU-snapshot comparison is the ADAPTER's
+compatibility burden during promotion, not the recovered contract -- dead
+registers/flags are omitted from the semantic API, and uncertain contracts
+REFUSE loudly (never silently expose CPU state).
+
+The repeatable slice (all generated from the shared recovery IR):
+  recovery IR -> ABI/stack analyses -> strict promotion gate ->
+  dos_re/lift/emit_cpuless.py -> recovered function (pure Python, no imports,
+  no CPU object; semantic outputs only) + generated CPU-ABI adapter occupying
+  the lifted slot (reads only inferred live-ins, writes inferred outputs,
+  reproduces exit FLAGS from the touched-mask, applies RET ABI + exact
+  per-path virtual time, owns_time) -> existing VMless graph -> verification.
+
+Driver: dos_re/tools/cpuless_promote.py (census + --apply).  First strict
+subset census over 247 functions: PROMOTABLE 7 (1010:123F, 1C82, 1ED1, 4B68,
+4BBE, 4BC2, 570C); refusals: contains-call 83, port-io 66, stack-traffic 33,
+contains-interrupt 27, indirect-control-flow 18, loop/jcxz+shift ops 9,
+segment-register-mutation 3, boundary-or-dispatch-address 1.
+
+Verification (scripts/verify_cpuless.py -- function-level differential, EXE
+oracle at build time): interpreter vs adapter+recovered from the canonical
+entry state with seeded-random registers/flags, comparing EVERY register, the
+FLAGS word, the full-memory digest, and the virtual-time delta.  The gate
+caught two real emitter defects before any demo ran: (a) logic ops must
+PRESERVE AF (the interpreter's set_logic_flags leaves it; the emitter had
+cleared+masked it), (b) moffs addresses decode into imm, not disp (writes
+went to 0000).  Also fixed by inspection: 0x83 imm8 sign-extension, and the
+ABI model now treats an 8-bit register write as a word-granularity READ of
+the preserved half (entry-value leak refused otherwise).
+
+RESULT: 7/7 functions x 16 randomized trials byte-exact; layer wall holds
+(recovered/ imports no dos_re -- now exercised with real content);
+re-promotion is byte-identical (deterministic); independence lint PASS;
+suites 469 + 16.  Full-demo acceptance run recorded below.
+
+Next M3 increments, by unblocked-corpus size: stack-traffic support (locals
++ balanced push/pop; +33), call-ABI composition (+83 with the promoted-callee
+graph), loop/jcxz + shift/rotate semantics, then INT/port-io platform-effect
+adapters.

@@ -1,0 +1,151 @@
+"""verify_cpuless.py -- function-level differential for promoted CPUless
+functions (M3 vertical slice, build-time verification: the EXE oracle is
+allowed here, exactly like liftverify).
+
+For every promoted function: from the canonical post-decompression state,
+randomize the general registers + entry FLAGS (seeded, repeatable), simulate a
+near call, then execute BOTH ways --
+
+    A. the interpreter over the original bytes (the oracle)
+    B. the generated CPU-ABI adapter calling the recovered CPUless body
+
+-- and require identical full CPU state (every register, the FLAGS word),
+identical full-memory digest, and identical virtual-time delta.  This is the
+CPU-ABI compatibility level of verification (owner correction 2): the adapter
+owns full compatibility; the recovered function exposes only its semantic
+contract.
+
+Usage:
+    python scripts/verify_cpuless.py [--trials 8]
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import importlib
+import random
+import sys
+from pathlib import Path
+
+import os
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "dos_re"))
+os.environ.setdefault("DOSRE_OPL3_BACKEND", "fast")
+
+from lemmings.runtime import create_lemmings_runtime, run_to_canonical_entry  # noqa: E402
+
+EXE = ROOT / "assets" / "vgalemmi.exe"
+GAME_ROOT = ROOT / "assets"
+LIFT = ROOT / "lemmings" / "lifted" / "functions"
+MAGIC_RET = 0x0BAD                      # sentinel return address (never executed)
+RAND_REGS = ("ax", "bx", "cx", "dx", "si", "di", "bp")
+
+
+def _promoted_entries() -> list[tuple[int, int]]:
+    out = []
+    for p in sorted(LIFT.glob("lifted_*.py")):
+        if "CPU-ABI adapter" in p.read_text(encoding="utf-8")[:200]:
+            _, cs, ip = p.stem.split("_")
+            out.append((int(cs, 16), int(ip, 16)))
+    return out
+
+
+def _state(rt) -> tuple:
+    s = rt.cpu.s
+    regs = tuple(getattr(s, r) & 0xFFFF for r in
+                 ("ax", "bx", "cx", "dx", "si", "di", "bp", "sp",
+                  "cs", "ip", "ds", "es", "ss"))
+    return regs, s.flags & 0xFFFF, hashlib.sha1(rt.cpu.mem.data).hexdigest()
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--trials", type=int, default=8)
+    ap.add_argument("--seed", type=int, default=20260716)
+    args = ap.parse_args(argv)
+
+    entries = _promoted_entries()
+    if not entries:
+        raise SystemExit("no promoted CPUless adapters found in the lifted dir")
+    print(f"verify_cpuless: {len(entries)} promoted function(s), "
+          f"{args.trials} randomized trials each")
+
+    rt = create_lemmings_runtime(str(EXE), game_root=str(GAME_ROOT),
+                                 install_replacements=False, feed_boot_menu=True)
+    run_to_canonical_entry(rt)
+    cpu, s, mem = rt.cpu, rt.cpu.s, rt.cpu.mem
+    base_mem = bytes(mem.data)
+    base = {r: getattr(s, r) for r in
+            ("ax", "bx", "cx", "dx", "si", "di", "bp", "sp",
+             "cs", "ip", "ds", "es", "ss", "flags")}
+    rng = random.Random(args.seed)
+    failures = 0
+
+    for (cs, ip) in entries:
+        name = f"lifted_{cs:04x}_{ip:04x}"
+        mod = importlib.import_module(f"lemmings.lifted.functions.{name}")
+        adapter = getattr(mod, name)
+        for trial in range(args.trials):
+            seed_regs = {r: rng.randrange(0x10000) for r in RAND_REGS}
+            seed_flags = (rng.randrange(0x10000) & 0x0FD5) | 0x0002
+
+            def arm():
+                mem.data[:] = base_mem
+                for r, v in base.items():
+                    setattr(s, r, v)
+                for r, v in seed_regs.items():
+                    setattr(s, r, v)
+                s.flags = seed_flags
+                # simulate the near call: push the sentinel return address
+                s.sp = (s.sp - 2) & 0xFFFF
+                mem.ww(s.ss, s.sp, MAGIC_RET)
+                s.cs, s.ip = cs, ip
+
+            # A: the interpreter over the original bytes
+            arm()
+            n0 = cpu.instruction_count
+            for _ in range(200_000):
+                if (s.ip & 0xFFFF) == MAGIC_RET and (s.cs & 0xFFFF) == cs:
+                    break
+                cpu.step()
+            else:
+                raise SystemExit(f"{name}: interpreter never returned")
+            ref = _state(rt) + (cpu.instruction_count - n0,)
+
+            # B: the generated adapter + recovered CPUless body
+            arm()
+            n0 = cpu.instruction_count
+            adapter(cpu)
+            cand = _state(rt) + (cpu.instruction_count - n0,)
+
+            if ref != cand:
+                failures += 1
+                print(f"FAIL {name} trial {trial}:")
+                labels = ("ax", "bx", "cx", "dx", "si", "di", "bp", "sp",
+                          "cs", "ip", "ds", "es", "ss")
+                for lbl, a, b in zip(labels, ref[0], cand[0]):
+                    if a != b:
+                        print(f"  {lbl}: oracle {a:04X} != cpuless {b:04X}")
+                if ref[1] != cand[1]:
+                    print(f"  flags: oracle {ref[1]:04X} != cpuless {cand[1]:04X}")
+                if ref[2] != cand[2]:
+                    print("  MEMORY digest differs")
+                if ref[3] != cand[3]:
+                    print(f"  cost: oracle {ref[3]} != cpuless {cand[3]}")
+                break
+        else:
+            print(f"  OK {name}: {args.trials} trials byte-exact "
+                  f"(regs+flags+memory+virtual time)")
+
+    if failures:
+        print(f"VERIFY FAILED: {failures} function(s) diverged")
+        return 2
+    print(f"CPULESS FUNCTION DIFFERENTIAL PASS: {len(entries)} functions x "
+          f"{args.trials} randomized trials, full state byte-exact.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
