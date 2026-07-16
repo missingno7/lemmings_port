@@ -13,7 +13,7 @@ from dos_re.hooks import self_disable_if_patched
 from dos_re.hooks import call_installed_hook_like_near_call
 from dos_re.lift.runtime import (LiftRuntimeError, emulate_call, emulate_far_call,
                                  emulate_int, interp_one)
-LINKS = {"1010:1B79": None, "1010:1BA9": None}  # linked callees; bound by dos_re.lift.install.resolve_links
+LINKS = {"1010:1B42": None, "1010:1B79": None, "1010:1BA9": None, "1010:8238": None, "1010:8243": None, "1010:8249": None, "1010:824F": None}  # linked callees; bound by dos_re.lift.install.resolve_links
 
 ENTRY = (0x1010, 0x1A7B)
 SIGNATURE = bytes.fromhex('1eb918008d3e231fbe10001e078e1ef4')
@@ -130,14 +130,14 @@ def lifted_1010_1a7b(cpu):
             cpu.set_sreg(3, mem.rw(s.ds, _o))
             # 1010:1AD0  e86f00       call
             cpu.instruction_count += 38
-            emulate_call(cpu, 0x1010, 0x1B42, 0x1AD3)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x1B42), LINKS["1010:1B42"], 0x1AD3)
             # 1010:1AD3  1f           pop ds
             cpu.set_sreg(3, cpu.pop())
             # 1010:1AD4  56           push r16
             cpu.push(s.si)
             # 1010:1AD5  e86067       call
             cpu.instruction_count += 3
-            emulate_call(cpu, 0x1010, 0x8238, 0x1AD8)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x8238), LINKS["1010:8238"], 0x1AD8)
             # 1010:1AD8  5e           pop r16
             s.si = cpu.pop()
             # 1010:1AD9  1e           push ds
@@ -152,14 +152,14 @@ def lifted_1010_1a7b(cpu):
             cpu.set_sreg(3, mem.rw(s.ds, _o))
             # 1010:1AE5  e85a00       call
             cpu.instruction_count += 6
-            emulate_call(cpu, 0x1010, 0x1B42, 0x1AE8)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x1B42), LINKS["1010:1B42"], 0x1AE8)
             # 1010:1AE8  1f           pop ds
             cpu.set_sreg(3, cpu.pop())
             # 1010:1AE9  56           push r16
             cpu.push(s.si)
             # 1010:1AEA  e85667       call
             cpu.instruction_count += 3
-            emulate_call(cpu, 0x1010, 0x8243, 0x1AED)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x8243), LINKS["1010:8243"], 0x1AED)
             # 1010:1AED  5e           pop r16
             s.si = cpu.pop()
             # 1010:1AEE  1e           push ds
@@ -174,14 +174,14 @@ def lifted_1010_1a7b(cpu):
             cpu.set_sreg(3, mem.rw(s.ds, _o))
             # 1010:1AFA  e84500       call
             cpu.instruction_count += 6
-            emulate_call(cpu, 0x1010, 0x1B42, 0x1AFD)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x1B42), LINKS["1010:1B42"], 0x1AFD)
             # 1010:1AFD  1f           pop ds
             cpu.set_sreg(3, cpu.pop())
             # 1010:1AFE  56           push r16
             cpu.push(s.si)
             # 1010:1AFF  e84767       call
             cpu.instruction_count += 3
-            emulate_call(cpu, 0x1010, 0x8249, 0x1B02)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x8249), LINKS["1010:8249"], 0x1B02)
             # 1010:1B02  5e           pop r16
             s.si = cpu.pop()
             # 1010:1B03  1e           push ds
@@ -196,14 +196,14 @@ def lifted_1010_1a7b(cpu):
             cpu.set_sreg(3, mem.rw(s.ds, _o))
             # 1010:1B0F  e83000       call
             cpu.instruction_count += 6
-            emulate_call(cpu, 0x1010, 0x1B42, 0x1B12)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x1B42), LINKS["1010:1B42"], 0x1B12)
             # 1010:1B12  1f           pop ds
             cpu.set_sreg(3, cpu.pop())
             # 1010:1B13  56           push r16
             cpu.push(s.si)
             # 1010:1B14  e83867       call
             cpu.instruction_count += 3
-            emulate_call(cpu, 0x1010, 0x824F, 0x1B17)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x824F), LINKS["1010:824F"], 0x1B17)
             # 1010:1B17  5e           pop r16
             s.si = cpu.pop()
             # 1010:1B18  1e           push ds

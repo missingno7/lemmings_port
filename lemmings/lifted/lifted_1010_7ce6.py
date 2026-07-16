@@ -11,9 +11,10 @@ from __future__ import annotations
 from dos_re.cpu import AF, CF, DF, IF, OF, PF, SF, ZF
 from dos_re.hooks import self_disable_if_patched
 from dos_re.hooks import call_installed_hook_like_near_call
+from dos_re.hooks import call_installed_hook_like_far_call
 from dos_re.lift.runtime import (LiftRuntimeError, emulate_call, emulate_far_call,
                                  emulate_int, interp_one)
-LINKS = {"1010:7E65": None}  # linked callees; bound by dos_re.lift.install.resolve_links
+LINKS = {"1010:7E65": None, "1010:8822": None}  # linked callees; bound by dos_re.lift.install.resolve_links
 
 ENTRY = (0x1010, 0x7CE6)
 SIGNATURE = bytes.fromhex('a1f01fa3e41f33edb83000bb4e01ba30')
@@ -61,7 +62,7 @@ def lifted_1010_7ce6(cpu):
             s.si = (_r & 0xFFFF) & 0xFFFF
             # 1010:7CFC  9a22881010   call far
             cpu.instruction_count += 9
-            emulate_far_call(cpu, 0x1010, 0x8822, 0x1010, 0x7D01)
+            call_installed_hook_like_far_call(cpu, (0x1010, 0x8822), LINKS["1010:8822"], 0x1010, 0x7D01)
             # 1010:7D01  a1ee1f       mov moffs
             s.ax = mem.rw(s.ds, 0x1FEE)
             # 1010:7D04  050010       add
@@ -179,7 +180,7 @@ def lifted_1010_7ce6(cpu):
             s.bx = 0x014E
             # 1010:7E70  9a22881010   call far
             cpu.instruction_count += 16
-            emulate_far_call(cpu, 0x1010, 0x8822, 0x1010, 0x7E75)
+            call_installed_hook_like_far_call(cpu, (0x1010, 0x8822), LINKS["1010:8822"], 0x1010, 0x7E75)
             # 1010:7E75  c3           ret
             cpu.instruction_count += 1
             s.ip = cpu.pop()

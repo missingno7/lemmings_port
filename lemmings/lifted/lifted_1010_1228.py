@@ -10,8 +10,10 @@ from __future__ import annotations
 
 from dos_re.cpu import AF, CF, DF, IF, OF, PF, SF, ZF
 from dos_re.hooks import self_disable_if_patched
+from dos_re.hooks import call_installed_hook_like_near_call
 from dos_re.lift.runtime import (LiftRuntimeError, emulate_call, emulate_far_call,
                                  emulate_int, interp_one)
+LINKS = {"1010:123F": None}  # linked callees; bound by dos_re.lift.install.resolve_links
 
 ENTRY = (0x1010, 0x1228)
 SIGNATURE = bytes.fromhex('50b104d2ece80f00')
@@ -42,12 +44,12 @@ def lifted_1010_1228(cpu):
             cpu.set_reg8(4, _r)
             # 1010:122D  e80f00       call
             cpu.instruction_count += 4
-            emulate_call(cpu, 0x1010, 0x123F, 0x1230)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x123F), LINKS["1010:123F"], 0x1230)
             # 1010:1230  58           pop r16
             s.ax = cpu.pop()
             # 1010:1231  e80b00       call
             cpu.instruction_count += 2
-            emulate_call(cpu, 0x1010, 0x123F, 0x1234)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x123F), LINKS["1010:123F"], 0x1234)
             # 1010:1234  8ae0         mov
             cpu.set_reg8(4, cpu.get_reg8(0))
             # 1010:1236  50           push r16
@@ -59,7 +61,7 @@ def lifted_1010_1228(cpu):
             cpu.set_reg8(4, _r)
             # 1010:123B  e80100       call
             cpu.instruction_count += 5
-            emulate_call(cpu, 0x1010, 0x123F, 0x123E)
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x123F), LINKS["1010:123F"], 0x123E)
             # 1010:123E  58           pop r16
             s.ax = cpu.pop()
             # 1010:123F  80e40f       grp1 rm8,imm8

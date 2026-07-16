@@ -752,3 +752,35 @@ auto-promoted, 4-function keep-interpreted queue, zero hand-edited generated
 code.  The synthetic pilot_drive is retired from verification duty
 (demo corpus + hook_bisect are the loop); it remains only as a liftverify
 exercise driver.
+
+## M2 RESIDUE CLOSED MECHANICALLY + RECOVERY IR v0 LANDED (2026-07-17)
+
+Continuing the ordered plan, all judged by the demo corpus:
+
+  * CENSUS ROUND 2: the 10 second-generation near-call targets joined the
+    census -> 212/212 entries lift clean, VMless wall HOLDS.
+  * FAR-CALL LINKING (new generic dos_re capability): hooks.
+    call_installed_hook_like_far_call (far return frame; all-retf-exit
+    callees, mirroring the near rule), emit far_link_map, liftlink far edges
+    with the same structural + exclusion semantics.  Result: 281 near + 19
+    far edges into 97 callers; ZERO emulate_far_call sites remain; residual
+    interpreter seams in the whole corpus: 27 emulate_call sites (excluded
+    keep-interpreted callees + non-linkable exit shapes) + INT dispatch.
+    Differential far-link e2e test incl. virtual-time equality.
+  * RECOVERY IR v0 (docs/recovery_ir.md + tools/irgen.py + liftemit
+    --from-ir): binary+snapshot+entries+facts -> one deterministic
+    recovery_ir.json (CFG, machine ops, calls, effect tags — int21_dos/
+    port_pit/env_wait/... — provenance, fail-loud unsupported ledger).  The
+    VMless emitter now CONSUMES THE IR: fetch/probe reconstructed from the
+    document, ONE decoder re-elaborates (no second decode path).
+    EQUIVALENCE GATE PASSED: IR-path corpus byte-identical to the scan-path
+    corpus, 212/212 modules; synthetic round-trip test in the suite.
+  * VERDICT: DEMO REPLAY ORACLE-CLEAN, 980 boundaries, on the far-linked
+    212-function graph (full recorded session, state + virtual time).
+    dos_re suite 451 passed; lint + doc links clean.
+
+Artifacts: artifacts/lift/recovery_ir.json (regeneratable), link_report.json
+(near+far edges), entries.txt (212).  Next: liftlink edges FROM the IR
+(v0 success criterion, drops its private rescans), then the CPUless analyses
+begin on the IR (M3) — and scheduler-effect recognition to dissolve the
+keep-interpreted queue.

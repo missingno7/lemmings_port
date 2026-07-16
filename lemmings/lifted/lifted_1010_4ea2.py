@@ -10,8 +10,10 @@ from __future__ import annotations
 
 from dos_re.cpu import AF, CF, DF, IF, OF, PF, SF, ZF
 from dos_re.hooks import self_disable_if_patched
+from dos_re.hooks import call_installed_hook_like_far_call
 from dos_re.lift.runtime import (LiftRuntimeError, emulate_call, emulate_far_call,
                                  emulate_int, interp_one)
+LINKS = {"1010:8822": None}  # linked callees; bound by dos_re.lift.install.resolve_links
 
 ENTRY = (0x1010, 0x4EA2)
 SIGNATURE = bytes.fromhex('a06f1f3c047508')
@@ -105,7 +107,7 @@ def lifted_1010_4ea2(cpu):
             s.bp = 0x0001
             # 1010:4EE1  9a22881010   call far
             cpu.instruction_count += 13
-            emulate_far_call(cpu, 0x1010, 0x8822, 0x1010, 0x4EE6)
+            call_installed_hook_like_far_call(cpu, (0x1010, 0x8822), LINKS["1010:8822"], 0x1010, 0x4EE6)
             bb = 5
         elif bb == 5:
             # 1010:4EE6  c3           ret
