@@ -72,6 +72,20 @@ def _digest(reg_tuple, flags, mem_bytes, mask) -> str:
     return h.hexdigest()
 
 
+def _dev_state(dos):
+    """VGA DEVICE state the rendered frame depends on but the 1MB memory
+    image does NOT hold: the DAC palette (256 RGB), the EGA/attribute
+    controller map, and the display-mode fields.  A divergence here is
+    invisible to a memory+register digest yet shows up as a wrong on-screen
+    palette."""
+    return (
+        tuple(tuple(int(c) for c in rgb) for rgb in dos.vga_palette),
+        dos.video_mode & 0xFF,
+        tuple(getattr(dos, "_attr_regs", {}).items()) if hasattr(dos, "_attr_regs") else (),
+        tuple(getattr(dos, "ega_palette", ()) or ()),
+    )
+
+
 def _oracle_state(rt):
     s = rt.cpu.s
     return tuple(getattr(s, r) & 0xFFFF for r in REGS), s.flags & 0xFFFF
@@ -174,12 +188,42 @@ def main(argv=None) -> int:
         c_regs, c_fl = _cand_state(prog)
         d_ref = _digest(r_regs, r_fl, ref.cpu.mem.data, mask)
         d_cand = _digest(c_regs, c_fl, runtime.mem.data, mask)
-        if d_ref == d_cand:
+        r_dev = _dev_state(ref.dos)
+        c_dev = _dev_state(runtime.dos)
+        if d_ref == d_cand and r_dev == c_dev:
             clean += 1
             if b and b % 100 == 0:
                 print(f"  b{b}: clean (mode "
                       f"{ref.dos.video_mode & 0x7F:02X})", flush=True)
             continue
+
+        if d_ref == d_cand and r_dev != c_dev:
+            # memory + registers agree; the VGA DEVICE state (palette /
+            # attribute map) diverged -- exactly the invisible-to-memory
+            # class of bug.  Report which palette entries differ.
+            print(f"DEVICE-STATE DIVERGENCE at boundary {b} "
+                  f"(oracle mode {ref.dos.video_mode & 0x7F:02X}) -- memory "
+                  f"and registers agree:")
+            rp, cp = r_dev[0], c_dev[0]
+            diffs = [(i, rp[i], cp[i]) for i in range(min(len(rp), len(cp)))
+                     if rp[i] != cp[i]]
+            print(f"  DAC palette: {len(diffs)} of 256 entries differ")
+            for i, rv, cv in diffs[:16]:
+                print(f"    idx {i:3d}: oracle {rv} != cpuless {cv}")
+            if r_dev[2] != c_dev[2]:
+                print(f"  attribute regs differ: oracle {r_dev[2]} "
+                      f"!= cpuless {c_dev[2]}")
+            if r_dev[3] != c_dev[3]:
+                print(f"  ega_palette differs")
+            OUT.mkdir(parents=True, exist_ok=True)
+            (OUT / "palette_report.json").write_text(json.dumps({
+                "boundary": b, "mode": ref.dos.video_mode & 0xFF,
+                "dac_diffs": [{"idx": i, "oracle": rv, "cpuless": cv}
+                              for i, rv, cv in diffs]}, indent=1),
+                encoding="utf-8")
+            print(f"  wrote {OUT / 'palette_report.json'}")
+            prog.stop()
+            return 2
 
         print(f"DIVERGENCE at boundary {b} "
               f"(oracle mode {ref.dos.video_mode & 0x7F:02X}):")

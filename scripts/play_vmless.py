@@ -55,7 +55,8 @@ from dos_re import player  # noqa: E402
 from lemmings import render as lemmings_render  # noqa: E402
 from lemmings import tick_clock  # noqa: E402
 from lemmings.vmless_boot import (  # noqa: E402
-    BOOT_DIR, LIFT_DIR, load_vmless_boot, load_manifest, independence_report)
+    BOOT_DIR, LIFT_DIR, load_vmless_boot, load_vmless_snapshot, load_manifest,
+    independence_report)
 
 
 class VMlessFrontend(player.GameFrontend):
@@ -89,12 +90,13 @@ class VMlessFrontend(player.GameFrontend):
         return rt
 
     def load_snapshot_runtime(self, args, snapshot_dir):
-        # A user snapshot saved DURING a strict-VMless session already carries
-        # the poisoned code image; reload it headless (EXE-free) and re-arm.
+        # A NATIVE snapshot (memory_1mb.bin + state.json from a viewer F12) --
+        # loaded EXE-free, then the VMless graph installed + wall armed.  This
+        # is NOT a boot image (no manifest/poison): the snapshot carries the
+        # real code bytes.
         arm = not getattr(args, "no_replacements", False)
-        rt, _ = load_vmless_boot(snapshot_dir, game_root=args.game_root,
-                                 install_graph=arm, arm_wall=arm)
-        return rt
+        return load_vmless_snapshot(snapshot_dir, game_root=args.game_root,
+                                    install_graph=arm, arm_wall=arm)
 
     # THE ONE CLOCK: exact-park tick-v1 boundary (lemmings/tick_clock.py).
     def advance_frame(self, rt, args, frame):

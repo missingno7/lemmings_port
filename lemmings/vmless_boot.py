@@ -54,3 +54,41 @@ def load_vmless_boot(
         install_graph=install_graph,
         arm_wall=arm_wall,
     )
+
+
+def load_vmless_snapshot(
+    snapshot_dir: Path | str,
+    *,
+    game_root: Path | str,
+    install_graph: bool = True,
+    arm_wall: bool = True,
+    lift_dir: Path | str = LIFT_DIR,
+):
+    """Boot the strict-VMless runtime from a NATIVE SNAPSHOT (the ordinary
+    ``memory_1mb.bin`` + ``state.json`` a viewer's F12 writes) -- EXE-free,
+    the same way :func:`load_vmless_boot` handles the generated boot image,
+    but WITHOUT the boot-image manifest/poison: a snapshot carries the real
+    code bytes, so nothing is poisoned and the lifted entry guards check the
+    live bytes as an integrity check.  Returns the runtime.
+
+    The VMless graph is installed and the interpreter poison armed, so the
+    session is strict-VMless from the snapshot's own CS:IP (which must be a
+    hook/boundary-resume entry -- viewer snapshots park at the input-wait
+    head, so this holds)."""
+    from dos_re.snapshot_headless import load_snapshot_headless
+    from dos_re.lift.install import install_vmless_graph
+    from lemmings.facts import vmless_skip_set
+
+    rt = load_snapshot_headless(snapshot_dir, game_root=str(game_root))
+    if install_graph:
+        skip = vmless_skip_set(Path(lift_dir))
+        if skip:
+            raise VMlessViolation(
+                "the VMless wall is not satisfied -- "
+                f"{len(skip)} routine(s) configured for interpreted execution "
+                f"({', '.join(sorted(skip))})")
+        install_vmless_graph(rt.cpu, Path(lift_dir))
+        rt._vmless_boundary_observers = True
+    if arm_wall:
+        rt.cpu.interp_forbidden = True
+    return rt
