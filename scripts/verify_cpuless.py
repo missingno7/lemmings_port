@@ -144,7 +144,12 @@ def main(argv=None) -> int:
         adapter = getattr(mod, name)
         # Only port/effect functions mutate DOS hardware state; the rest need
         # no DOS reset between the two runs (a real speedup on 60+ functions).
-        uses_plat = "make_cpu_platform" in (LIFT / f"{name}.py").read_text(encoding="utf-8")
+        adapter_src = (LIFT / f"{name}.py").read_text(encoding="utf-8")
+        uses_plat = "make_cpu_platform" in adapter_src
+        # far-return function (tier 9): the machine frame is 4 bytes
+        # (offset + segment); arm a far sentinel frame so retf lands on the
+        # sentinel in THIS code segment on both sides.
+        is_far = "s.cs = cpu.pop()" in adapter_src
         dx_ports = []
         if uses_plat:
             rec = ROOT / "lemmings" / "recovered" / f"func_{cs:04x}_{ip:04x}.py"
@@ -194,7 +199,11 @@ def main(argv=None) -> int:
                 # scratch segment, so ds/es-relative reads stay symmetric and
                 # the differential remains a valid ABI-equivalence check.
                 s.ds = s.es = SCRATCH_SEG
-                # simulate the near call: push the sentinel return address
+                # simulate the call: push the sentinel return address (a far
+                # function gets a far frame -- return segment then offset).
+                if is_far:
+                    s.sp = (s.sp - 2) & 0xFFFF
+                    mem.ww(s.ss, s.sp, cs)
                 s.sp = (s.sp - 2) & 0xFFFF
                 mem.ww(s.ss, s.sp, MAGIC_RET)
                 s.cs, s.ip = cs, ip
