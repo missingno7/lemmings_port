@@ -172,5 +172,21 @@ def advance_boundary(rt, *, timer_irqs_per_frame: int = 3,
             if n == 0:
                 break
             ran += n
+        else:
+            # BUDGET EXHAUSTED without a head park: the game is spinning in a
+            # wait loop that is NOT in the input-wait registry — a missing
+            # boundary head (coverage gap), not a normal frame.  Fail loud
+            # with the evidence needed to register the head as a recovery
+            # fact.  (Every legitimate long stretch — loads, decompression —
+            # finishes well inside the budget; only unregistered idle/pacing
+            # waits can exhaust it.)
+            raise RuntimeError(
+                f"tick_clock: boundary exhausted its {budget:,}-step budget "
+                f"without reaching a registered head; the game is parked in "
+                f"an UNREGISTERED wait loop near "
+                f"{cpu.s.cs & 0xFFFF:04X}:{cpu.s.ip & 0xFFFF:04X} "
+                f"(mode {rt.dos.video_mode & 0x7F:02X}).  Sample the spin, "
+                f"add the head to lemmings/input_waits.py with evidence, and "
+                f"regenerate — do not raise the budget.")
     except _BoundaryReached:
         pass

@@ -7,12 +7,14 @@
       "kind": "env-wait/scheduler-effect",
       "why": "Blocks 3-7 are the speed-calibration wait: writes DS:1FCF=0, spins 'cmp [1FCF],FF / jnz' until the timer ISR stores FF, then counts iterations between two tick edges into DS:1FFE/2000. An ISR-fed wait cannot progress inside a lifted body (no IRQ delivery mid-function) nor inside emulate_call (no pending-IRQ source under the boundary clock); the interpreted oracle escapes only via the frame budget + next boundary's IRQ burst. Keep interpreted until the scheduler-adapter capability recognizes tick-edge waits as platform effects.",
       "evidence": "LiftRuntimeError MAX_ITERATIONS in owner live session 2026-07-16 (gap_snapshot_lemmings-vmless_20260716_013349); disassembly in the emitted module blocks 3-7 (1010:04AA cmp [1FCF],FF / 75F9 jnz); sole caller is 1010:4566 (already boundary-shadow-excluded), confirmed by corpus call-graph scan.",
-      "recorded": "2026-07-17"
+      "recorded": "2026-07-17",
+      "dissolves_via": "scheduler-effect recognition: the tick-edge wait becomes an explicit platform.clock yield effect (or IRQ-delivery-at-lifted-loop-boundary runtime capability), after which 03E7 rejoins the VMless graph"
     }
   ],
   "notes": [
-    "Boundary-shadowing exclusions (1010:7CBC, 1010:46B9, 1010:4566) are NOT duplicated here: they are COMPUTED from the sentinel registry by lemmings.tick_clock.boundary_shadowed_entries, which stays the single source of truth.",
-    "Retrace-wait functions 1010:1550 and 1010:1644 (3DAh spins) stay INSTALLED deliberately: their waits progress in lifted execution (the status-port model toggles per read headless and follows wall time live) and exit state is identical; they were examined for exclusion 2026-07-17 and cleared by the corpus env-wait scan.",
-    "The generic long-term fix that dissolves keep_interpreted env-waits is scheduler-effect recognition -> platform.clock adapter binding (M2 closure work, dos_re_2.0.md §4)."
+    "THE KEEP-INTERPRETED SET IS A QUEUE OF AUTOMATION GAPS, NOT A RESTING STATE (dos_re_2.0.md §3a): a completed VMless stage may not leave these interpreted. Each entry names the generic capability that dissolves it; when that capability lands, regenerate and remove the entry.",
+    "Boundary-shadowing exclusions (1010:7CBC, 1010:46B9, 1010:4566) and sentinel entries (7CE6/46D7/0171/04AA) are NOT duplicated here: they are COMPUTED (lemmings.tick_clock). Their dissolving capability is the same scheduler-seam recognition: boundary heads become explicit yield effects inside lifted bodies instead of interpreter-dispatched sentinel hooks.",
+    "Retrace-wait functions 1010:1550 and 1010:1644 (3DAh spins) stay INSTALLED deliberately: their waits progress in lifted execution (the status-port model toggles per read headless and follows wall time live) and exit state is identical; examined 2026-07-17, cleared by the corpus env-wait scan.",
+    "Current frontier accounting (2026-07-17): 202 functions auto-promoted VMless; queue = 4 keep-interpreted functions (3 boundary-shadowed + 03E7) — several seams, not hundreds of functions; zero hand-edited generated implementations."
   ]
 }

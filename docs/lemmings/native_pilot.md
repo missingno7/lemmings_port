@@ -694,3 +694,61 @@ VERDICT (all byte-exact, full guest state + virtual time, per boundary):
 Clock/demo note: the boundary definition changed (pass-counted, no
 mode-break) — old demos are void as expected; re-record after play.py is
 reconciled onto tick_clock.
+
+## DOCTRINE RATIFIED: automate-the-99% + the-demo-is-the-test (2026-07-17)
+
+Owner ratified two sharpenings (landed in dos_re_2.0.md §3a/§3b and §2):
+
+  * AUTOMATE THE 99%, ISOLATE THE 1%.  The keep-interpreted set is a QUEUE OF
+    AUTOMATION GAPS, never a resting state: a completed VMless stage may not
+    leave functions interpreted.  Current frontier accounting for this pilot:
+    202 functions auto-promoted VMless; queue = 4 functions (03E7 env-wait +
+    3 boundary-shadowed), each mapped in recovery_facts.json to the generic
+    capability that dissolves it (scheduler-effect recognition / boundary
+    heads as explicit yield effects inside lifted bodies).  Zero hand-edited
+    generated implementations.  Promotion VMless -> CPUless -> native is
+    AUTOMATIC for ordinary functions; the agent never maintains parallel
+    hand-made stage versions.
+  * THE DEMO IS THE TEST.  The recorded l1_dig_nuke demo corpus replaces the
+    synthetic pilot_drive as the authoritative differential input:
+    scripts/verify_demo.py replays the SAME semantic events on the
+    interpreted oracle and the VMless graph in lockstep (the framework's own
+    InputDemoPlayback) and diffs full state per boundary.  Staleness gate
+    first (clock semantics changed since recording); a stale demo is migrated
+    or re-recorded ONCE, never approximated with frame-number heuristics.
+    Input models are investigated only if the same demo passes the oracle and
+    diverges on the VMless side.
+
+## THE DEMO CORPUS IS GREEN: full recorded session byte-exact on the VMless graph (2026-07-17)
+
+scripts/verify_demo.py replayed the owner's recorded demo
+(demo_l1_dig_nuke_cold2: 194 real events — menu -> F1 -> briefing -> click ->
+level load -> dig -> nuke -> debrief) on the interpreted oracle and the full
+VMless lifted graph IN LOCKSTEP (one InputDemoPlayback cursor,
+apply_to_runtimes), diffing full guest state + virtual time at every
+boundary:
+
+    DEMO REPLAY ORACLE-CLEAN: 980 boundaries, modes ['0D','10'], gameplay
+    REACHED — zero divergences, zero interpreter fallbacks on the corpus.
+
+The staleness gate passed WITHOUT migration: the recorded demo traverses the
+same semantic path under the pass-counted clock (gameplay at b65; original
+recording end b916).  Getting there surfaced the remaining boundary-head
+frontier via the NEW budget fail-loud in tick_clock (a boundary that exhausts
+its step budget without a head park now raises with the spin's cs:ip and
+instructions to register the head — never grinds silently):
+
+  * 1010:04BA — the calibration's SECOND tick-edge wait (04B6..04BF count
+    loop).  The earlier drive run had merely been IRQ-phase-lucky; the demo's
+    different load phase exposed it deterministically.
+  * 1010:47B1 + 47A9 — the debrief/results screen press-wait cycle and its
+    release debounce (inside 1010:4566); twins 4453/4660 registered on the
+    corpus env-wait scan evidence.
+
+All heads live in input_waits.py with evidence; SENTINEL_KEYS derives from
+the registry; no corpus regeneration was needed (all are interior to the
+already-interpreted 4566/03E7).  Frontier accounting unchanged: 202 functions
+auto-promoted, 4-function keep-interpreted queue, zero hand-edited generated
+code.  The synthetic pilot_drive is retired from verification duty
+(demo corpus + hook_bisect are the loop); it remains only as a liftverify
+exercise driver.

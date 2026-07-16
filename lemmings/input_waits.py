@@ -66,6 +66,31 @@ INPUT_WAIT_HEADS: dict[tuple[int, int], str] = {
                       "budget/mode-change break, which is run-speed-dependent "
                       "and parked the oracle and the VMless graph at different "
                       "instructions (b94 divergence, 2026-07-17)",
+    (0x1010, 0x04BA): "LEVEL-LOAD calibration SECOND tick-wait head (04BA: cmp "
+                      "[1FCF],FF / jnz back to 04B6 dec cx): after the first "
+                      "edge exits the 04AA wait, the routine counts CX/DX down "
+                      "while spinning here for the NEXT tick edge. All of a "
+                      "boundary's IRQs are delivered up front, so the second "
+                      "wait can begin with no edges left and only ends at a "
+                      "head park; without this head it exhausts the step "
+                      "budget whenever level-load phase lands badly (demo "
+                      "replay fail-loud at 1010:04B6, 2026-07-17 — the drive "
+                      "run had merely been phase-lucky)",
+    (0x1010, 0x47B1): "DEBRIEF/results-screen press-wait cycle head (47B1: mov "
+                      "ax,[0014] / test 1 / test 2 / test [1FC7] flags / jz "
+                      "back to 47B1): polls the button/key mirrors for the "
+                      "click that leaves the post-level screen; demo-replay "
+                      "fail-loud parked here (1010:47C4, mode 10, 2026-07-17)",
+    (0x1010, 0x47A9): "DEBRIEF release-debounce self-loop (47A9: mov ax,[0014] "
+                      "/ test 7 / jnz self): spins while a button is still "
+                      "held before the 47B1 press-wait arms; corpus env-wait "
+                      "scan block 142 of 1010:4566",
+    (0x1010, 0x4453): "front-end press/release wait self-loop (4453: mov "
+                      "ax,[0014] / test 7 / jnz self) — twin of 47A9 on "
+                      "another front-end screen; corpus env-wait scan block "
+                      "72 of 1010:4566",
+    (0x1010, 0x4660): "front-end press/release wait self-loop (4660) — twin "
+                      "of 47A9; corpus env-wait scan block 119 of 1010:4566",
 }
 
 
