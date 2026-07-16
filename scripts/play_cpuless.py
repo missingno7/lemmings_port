@@ -294,8 +294,10 @@ class StandaloneProgram:
 #: letters included for name entry).  Release = make | 0x80.
 def _scancode_table():
     import pygame as pg
+    # NOTE: Tab is the shell's TURBO key and Alt+Enter toggles fullscreen --
+    # neither is forwarded to the game.
     t = {pg.K_ESCAPE: 0x01, pg.K_RETURN: 0x1C, pg.K_SPACE: 0x39,
-         pg.K_BACKSPACE: 0x0E, pg.K_TAB: 0x0F, pg.K_MINUS: 0x0C,
+         pg.K_BACKSPACE: 0x0E, pg.K_MINUS: 0x0C,
          pg.K_EQUALS: 0x0D, pg.K_UP: 0x48, pg.K_DOWN: 0x50,
          pg.K_LEFT: 0x4B, pg.K_RIGHT: 0x4D,
          pg.K_LSHIFT: 0x2A, pg.K_RSHIFT: 0x36, pg.K_LCTRL: 0x1D,
@@ -360,11 +362,27 @@ def _play(args) -> int:
 
     rt_shim = SimpleNamespace(cpu=SimpleNamespace(mem=runtime.mem),
                               dos=runtime.dos)
-    display = Display((640 * args.scale // 2, 400 * args.scale // 2),
-                      title="lemmings -- CPUless standalone")
+    win_size = (640 * args.scale // 2, 400 * args.scale // 2)
+    display = Display(win_size, title="Lemmings -- CPUless standalone")
+    if args.fullscreen:
+        display.set_fullscreen(True, windowed_size=win_size)
+
+    # observer-only AdLib + PC-speaker audio: reads the device model's
+    # register stream through dos callbacks -- no CPU, no game state writes.
+    sink = None
+    if args.audio == "adlib":
+        from dos_re.audio_sink import AdlibSpeakerSink
+        sink = AdlibSpeakerSink(pygame, rt_shim, args.fps)
+        if sink.available:
+            print(f"[audio] adlib on ({sink.opl_label})", flush=True)
+        else:
+            sink = None
+
     scancodes = _scancode_table()
     clock = pygame.time.Clock()
     mouse_btn = 0
+    fullscreen = bool(args.fullscreen)
+    turbo = False
 
     def mouse_norm(pos):
         w, h = display.get_size()
@@ -375,11 +393,20 @@ def _play(args) -> int:
         return round(u, 4), round(v, 4)
 
     running = True
+    frames = 0
     try:
         while running:
             for ev in pygame.event.get():
                 if ev.type == pygame.QUIT:
                     running = False
+                elif ev.type == pygame.KEYDOWN and ev.key == pygame.K_TAB:
+                    turbo = True                       # hold Tab: fast-forward
+                elif ev.type == pygame.KEYUP and ev.key == pygame.K_TAB:
+                    turbo = False
+                elif (ev.type == pygame.KEYDOWN and ev.key == pygame.K_RETURN
+                      and (ev.mod & pygame.KMOD_ALT)):
+                    fullscreen = not fullscreen        # Alt+Enter
+                    display.set_fullscreen(fullscreen, windowed_size=win_size)
                 elif ev.type == pygame.KEYDOWN and ev.key in scancodes:
                     prog.queue_scancode(scancodes[ev.key])
                 elif ev.type == pygame.KEYUP and ev.key in scancodes:
@@ -395,7 +422,11 @@ def _play(args) -> int:
                         mouse_btn &= ~bit
                     u, v = mouse_norm(ev.pos)
                     runtime.dos.set_mouse_norm(u, v, mouse_btn)
-            if not prog.advance_boundary():
+            for _ in range(4 if turbo else 1):
+                if not prog.advance_boundary():
+                    running = False
+                    break
+            if not running:
                 break
             # graphics modes only: the text-mode decode path lives in the
             # (guarded) VM frontend and never occurs past boot here.
@@ -404,7 +435,17 @@ def _play(args) -> int:
             if frame is not None:
                 display.draw_game(frame)
                 display.flip()
-            clock.tick(args.fps)
+            if sink is not None:
+                sink.pump()
+            frames += 1
+            if frames % 32 == 0:
+                pygame.display.set_caption(
+                    f"Lemmings -- CPUless standalone  "
+                    f"[b{prog.boundaries}  mode "
+                    f"{runtime.dos.video_mode & 0x7F:02X}"
+                    f"{'  TURBO' if turbo else ''}]")
+            if not turbo:
+                clock.tick(args.fps)
     finally:
         prog.stop()
         pygame.quit()
@@ -468,6 +509,10 @@ def main(argv=None) -> int:
     ap.add_argument("--scale", type=int, default=2)
     ap.add_argument("--fps", type=int, default=24,
                     help="boundaries presented per second (default 24)")
+    ap.add_argument("--audio", default="adlib", choices=("adlib", "off"),
+                    help="observer-only OPL3 + PC-speaker audio (default on)")
+    ap.add_argument("--fullscreen", action="store_true",
+                    help="start in borderless fullscreen (Alt+Enter toggles)")
     args = ap.parse_args(argv)
 
     _install_import_guard()
