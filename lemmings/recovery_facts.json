@@ -1,20 +1,23 @@
 {
-  "$schema_note": "Structured, evidence-backed, game-specific recovery facts (dos_re/docs/dos_re_2.0.md §3). The pipeline consumes these; generated output never encodes them by hand-edit. Every fact carries provenance.",
-  "game": "lemmings-vga",
-  "keep_interpreted": [
-    {
-      "entry": "1010:03E7",
-      "kind": "env-wait/scheduler-effect",
-      "why": "Blocks 3-7 are the speed-calibration wait: writes DS:1FCF=0, spins 'cmp [1FCF],FF / jnz' until the timer ISR stores FF, then counts iterations between two tick edges into DS:1FFE/2000. An ISR-fed wait cannot progress inside a lifted body (no IRQ delivery mid-function) nor inside emulate_call (no pending-IRQ source under the boundary clock); the interpreted oracle escapes only via the frame budget + next boundary's IRQ burst. Keep interpreted until the scheduler-adapter capability recognizes tick-edge waits as platform effects.",
-      "evidence": "LiftRuntimeError MAX_ITERATIONS in owner live session 2026-07-16 (gap_snapshot_lemmings-vmless_20260716_013349); disassembly in the emitted module blocks 3-7 (1010:04AA cmp [1FCF],FF / 75F9 jnz); sole caller is 1010:4566 (already boundary-shadow-excluded), confirmed by corpus call-graph scan.",
-      "recorded": "2026-07-17",
-      "dissolves_via": "scheduler-effect recognition: the tick-edge wait becomes an explicit platform.clock yield effect (or IRQ-delivery-at-lifted-loop-boundary runtime capability), after which 03E7 rejoins the VMless graph"
-    }
-  ],
-  "notes": [
-    "THE KEEP-INTERPRETED SET IS A QUEUE OF AUTOMATION GAPS, NOT A RESTING STATE (dos_re_2.0.md §3a): a completed VMless stage may not leave these interpreted. Each entry names the generic capability that dissolves it; when that capability lands, regenerate and remove the entry.",
-    "Boundary-shadowing exclusions (1010:7CBC, 1010:46B9, 1010:4566) and sentinel entries (7CE6/46D7/0171/04AA) are NOT duplicated here: they are COMPUTED (lemmings.tick_clock). Their dissolving capability is the same scheduler-seam recognition: boundary heads become explicit yield effects inside lifted bodies instead of interpreter-dispatched sentinel hooks.",
-    "Retrace-wait functions 1010:1550 and 1010:1644 (3DAh spins) stay INSTALLED deliberately: their waits progress in lifted execution (the status-port model toggles per read headless and follows wall time live) and exit state is identical; examined 2026-07-17, cleared by the corpus env-wait scan.",
-    "Current frontier accounting (2026-07-17): 202 functions auto-promoted VMless; queue = 4 keep-interpreted functions (3 boundary-shadowed + 03E7) — several seams, not hundreds of functions; zero hand-edited generated implementations."
-  ]
+ "$schema_note": "Structured, evidence-backed, game-specific recovery facts (dos_re/docs/dos_re_2.0.md \u00a73). The pipeline consumes these; generated output never encodes them by hand-edit. Every fact carries provenance.",
+ "game": "lemmings-vga",
+ "keep_interpreted": [],
+ "notes": [
+  "QUEUE EMPTY (2026-07-17): every function installs lifted; boundary observation is emitted instrumentation (observers + resume entries), not interpretation.",
+  "THE KEEP-INTERPRETED SET IS A QUEUE OF AUTOMATION GAPS, NOT A RESTING STATE (dos_re_2.0.md \u00a73a): a completed VMless stage may not leave these interpreted. Each entry names the generic capability that dissolves it; when that capability lands, regenerate and remove the entry.",
+  "Boundary-shadowing exclusions (1010:7CBC, 1010:46B9, 1010:4566) and sentinel entries (7CE6/46D7/0171/04AA) are NOT duplicated here: they are COMPUTED (lemmings.tick_clock). Their dissolving capability is the same scheduler-seam recognition: boundary heads become explicit yield effects inside lifted bodies instead of interpreter-dispatched sentinel hooks.",
+  "Retrace-wait functions 1010:1550 and 1010:1644 (3DAh spins) stay INSTALLED deliberately: their waits progress in lifted execution (the status-port model toggles per read headless and follows wall time live) and exit state is identical; examined 2026-07-17, cleared by the corpus env-wait scan.",
+  "Current frontier accounting (2026-07-17): 202 functions auto-promoted VMless; queue = 4 keep-interpreted functions (3 boundary-shadowed + 03E7) \u2014 several seams, not hundreds of functions; zero hand-edited generated implementations."
+ ],
+ "resolved_facts": [
+  {
+   "entry": "1010:03E7",
+   "kind": "env-wait/scheduler-effect",
+   "why": "Blocks 3-7 are the speed-calibration wait: writes DS:1FCF=0, spins 'cmp [1FCF],FF / jnz' until the timer ISR stores FF, then counts iterations between two tick edges into DS:1FFE/2000. An ISR-fed wait cannot progress inside a lifted body (no IRQ delivery mid-function) nor inside emulate_call (no pending-IRQ source under the boundary clock); the interpreted oracle escapes only via the frame budget + next boundary's IRQ burst. Keep interpreted until the scheduler-adapter capability recognizes tick-edge waits as platform effects.",
+   "evidence": "LiftRuntimeError MAX_ITERATIONS in owner live session 2026-07-16 (gap_snapshot_lemmings-vmless_20260716_013349); disassembly in the emitted module blocks 3-7 (1010:04AA cmp [1FCF],FF / 75F9 jnz); sole caller is 1010:4566 (already boundary-shadow-excluded), confirmed by corpus call-graph scan.",
+   "recorded": "2026-07-17",
+   "dissolves_via": "scheduler-effect recognition: the tick-edge wait becomes an explicit platform.clock yield effect (or IRQ-delivery-at-lifted-loop-boundary runtime capability), after which 03E7 rejoins the VMless graph",
+   "resolved": "2026-07-17: DISSOLVED by the boundary-observer capability (dos_re.lift.emit boundary_heads + RESUME entries): the calibration's tick-edge waits are registered heads (1010:04AA, 1010:04BA in input_waits.py), so the lifted body parks and resumes in host code; 03E7 is installed lifted. keep_interpreted queue is now EMPTY."
+  }
+ ]
 }

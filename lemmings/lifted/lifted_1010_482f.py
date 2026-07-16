@@ -18,14 +18,13 @@ SIGNATURE = bytes.fromhex('803e102000742f')
 MAX_ITERATIONS = 145000  # runaway guard: fail loud, never hang
 
 
-def lifted_1010_482f(cpu):
+def lifted_1010_482f(cpu, bb=0):
     """Lifted replacement for 1010:482F."""
     # Fail loud if the entry bytes no longer match what was lifted
     # (self-modifying code / overlay swap): raises rather than running a
     # replacement for code that is no longer there.
     self_disable_if_patched(cpu, 0x482F, SIGNATURE, 'lifted_1010_482f')
     s, mem = cpu.s, cpu.mem
-    bb = 0
     # A lifted function runs SYNCHRONOUSLY to completion — unlike the
     # interpreter, no external I/O/timing advances between its blocks. A
     # loop that waits on hardware state (retrace/timer polls) would spin
@@ -74,7 +73,6 @@ def lifted_1010_482f(cpu):
             # 1010:484A  fec0         grp4
             _old = cpu.get_reg8(0)
             _r = (_old + 1) & 0xFF
-            cpu.set_incdec_flags(_old, _r, 8, dec=False)
             cpu.set_reg8(0, _r)
             # 1010:484C  3c11         cmp
             _a = cpu.get_reg8(0)
@@ -89,7 +87,6 @@ def lifted_1010_482f(cpu):
             _a = cpu.get_reg8(0)
             _b = cpu.get_reg8(0)
             _r = _a ^ _b
-            cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(0, _r & 0xFF)
             cpu.instruction_count += 1
             bb = 6
@@ -103,7 +100,6 @@ def lifted_1010_482f(cpu):
             _a = cpu.get_reg8(4)
             _b = cpu.get_reg8(4)
             _r = _a ^ _b
-            cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(4, _r & 0xFF)
             # 1010:4857  50           push r16
             cpu.push(s.ax)
@@ -134,13 +130,11 @@ def lifted_1010_482f(cpu):
             # 1010:4866  fec8         grp4
             _old = cpu.get_reg8(0)
             _r = (_old - 1) & 0xFF
-            cpu.set_incdec_flags(_old, _r, 8, dec=True)
             cpu.set_reg8(0, _r)
             # 1010:4868  32e4         xor
             _a = cpu.get_reg8(4)
             _b = cpu.get_reg8(4)
             _r = _a ^ _b
-            cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(4, _r & 0xFF)
             # 1010:486A  8d1e8848     lea
             _o = 0x4888

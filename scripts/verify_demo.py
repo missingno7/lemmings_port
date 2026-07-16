@@ -63,7 +63,14 @@ def _boot(playback: InputDemoPlayback, vmless: bool):
         rt = load_lemmings_snapshot(str(EXE), playback.snapshot_path(),
                                     game_root=str(GAME_ROOT))
     if vmless:
-        install_vmless_graph(rt.cpu, LIFT_DIR, skip=vmless_skip_set(LIFT_DIR))
+        skip = vmless_skip_set(LIFT_DIR)
+        if skip:
+            raise SystemExit("verify_demo: keep-interpreted queue not empty: "
+                             + ", ".join(sorted(skip)))
+        install_vmless_graph(rt.cpu, LIFT_DIR)
+        # Boundary observation via emitted observers — no interpreter
+        # sentinels on the candidate (the VMless wall).
+        rt._vmless_boundary_observers = True
     return rt
 
 

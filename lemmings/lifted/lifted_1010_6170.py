@@ -18,14 +18,13 @@ SIGNATURE = bytes.fromhex('1ebac403b8020f36a30800efbace0333')
 MAX_ITERATIONS = 2390000  # runaway guard: fail loud, never hang
 
 
-def lifted_1010_6170(cpu):
+def lifted_1010_6170(cpu, bb=0):
     """Lifted replacement for 1010:6170."""
     # Fail loud if the entry bytes no longer match what was lifted
     # (self-modifying code / overlay swap): raises rather than running a
     # replacement for code that is no longer there.
     self_disable_if_patched(cpu, 0x6170, SIGNATURE, 'lifted_1010_6170')
     s, mem = cpu.s, cpu.mem
-    bb = 0
     # A lifted function runs SYNCHRONOUSLY to completion — unlike the
     # interpreter, no external I/O/timing advances between its blocks. A
     # loop that waits on hardware state (retrace/timer polls) would spin
@@ -95,10 +94,7 @@ def lifted_1010_6170(cpu):
             _o = (s.bx) & 0xFFFF
             s.cx = (mem.rw(s.ds, _o)) & 0xFFFF
             # 1010:61A9  43           inc r16
-            _old = s.bx
-            _r = (_old + 1) & 0xFFFF
-            cpu.set_incdec_flags(_old, _r, 16, dec=False)
-            s.bx = _r
+            s.bx = (s.bx + 1) & 0xFFFF
             # 1010:61AA  43           inc r16
             _old = s.bx
             _r = (_old + 1) & 0xFFFF
@@ -186,10 +182,7 @@ def lifted_1010_6170(cpu):
             _o = (s.bx) & 0xFFFF
             s.cx = (mem.rw(s.ds, _o)) & 0xFFFF
             # 1010:61E2  43           inc r16
-            _old = s.bx
-            _r = (_old + 1) & 0xFFFF
-            cpu.set_incdec_flags(_old, _r, 16, dec=False)
-            s.bx = _r
+            s.bx = (s.bx + 1) & 0xFFFF
             # 1010:61E3  43           inc r16
             _old = s.bx
             _r = (_old + 1) & 0xFFFF
@@ -277,10 +270,7 @@ def lifted_1010_6170(cpu):
             _o = (s.bx) & 0xFFFF
             s.cx = (mem.rw(s.ds, _o)) & 0xFFFF
             # 1010:621B  43           inc r16
-            _old = s.bx
-            _r = (_old + 1) & 0xFFFF
-            cpu.set_incdec_flags(_old, _r, 16, dec=False)
-            s.bx = _r
+            s.bx = (s.bx + 1) & 0xFFFF
             # 1010:621C  43           inc r16
             _old = s.bx
             _r = (_old + 1) & 0xFFFF
@@ -368,10 +358,7 @@ def lifted_1010_6170(cpu):
             _o = (s.bx) & 0xFFFF
             s.cx = (mem.rw(s.ds, _o)) & 0xFFFF
             # 1010:6254  43           inc r16
-            _old = s.bx
-            _r = (_old + 1) & 0xFFFF
-            cpu.set_incdec_flags(_old, _r, 16, dec=False)
-            s.bx = _r
+            s.bx = (s.bx + 1) & 0xFFFF
             # 1010:6255  43           inc r16
             _old = s.bx
             _r = (_old + 1) & 0xFFFF
@@ -459,10 +446,7 @@ def lifted_1010_6170(cpu):
             _o = (s.bx) & 0xFFFF
             s.cx = (mem.rw(s.ds, _o)) & 0xFFFF
             # 1010:628D  43           inc r16
-            _old = s.bx
-            _r = (_old + 1) & 0xFFFF
-            cpu.set_incdec_flags(_old, _r, 16, dec=False)
-            s.bx = _r
+            s.bx = (s.bx + 1) & 0xFFFF
             # 1010:628E  43           inc r16
             _old = s.bx
             _r = (_old + 1) & 0xFFFF
@@ -550,10 +534,7 @@ def lifted_1010_6170(cpu):
             _o = (s.bx) & 0xFFFF
             s.cx = (mem.rw(s.ds, _o)) & 0xFFFF
             # 1010:62C6  43           inc r16
-            _old = s.bx
-            _r = (_old + 1) & 0xFFFF
-            cpu.set_incdec_flags(_old, _r, 16, dec=False)
-            s.bx = _r
+            s.bx = (s.bx + 1) & 0xFFFF
             # 1010:62C7  43           inc r16
             _old = s.bx
             _r = (_old + 1) & 0xFFFF
@@ -641,10 +622,7 @@ def lifted_1010_6170(cpu):
             _o = (s.bx) & 0xFFFF
             s.cx = (mem.rw(s.ds, _o)) & 0xFFFF
             # 1010:62FF  43           inc r16
-            _old = s.bx
-            _r = (_old + 1) & 0xFFFF
-            cpu.set_incdec_flags(_old, _r, 16, dec=False)
-            s.bx = _r
+            s.bx = (s.bx + 1) & 0xFFFF
             # 1010:6300  43           inc r16
             _old = s.bx
             _r = (_old + 1) & 0xFFFF
@@ -732,10 +710,7 @@ def lifted_1010_6170(cpu):
             _o = (s.bx) & 0xFFFF
             s.cx = (mem.rw(s.ds, _o)) & 0xFFFF
             # 1010:6338  43           inc r16
-            _old = s.bx
-            _r = (_old + 1) & 0xFFFF
-            cpu.set_incdec_flags(_old, _r, 16, dec=False)
-            s.bx = _r
+            s.bx = (s.bx + 1) & 0xFFFF
             # 1010:6339  43           inc r16
             _old = s.bx
             _r = (_old + 1) & 0xFFFF
@@ -823,10 +798,7 @@ def lifted_1010_6170(cpu):
             _o = (s.bx) & 0xFFFF
             s.cx = (mem.rw(s.ds, _o)) & 0xFFFF
             # 1010:6371  43           inc r16
-            _old = s.bx
-            _r = (_old + 1) & 0xFFFF
-            cpu.set_incdec_flags(_old, _r, 16, dec=False)
-            s.bx = _r
+            s.bx = (s.bx + 1) & 0xFFFF
             # 1010:6372  43           inc r16
             _old = s.bx
             _r = (_old + 1) & 0xFFFF
@@ -914,10 +886,7 @@ def lifted_1010_6170(cpu):
             _o = (s.bx) & 0xFFFF
             s.cx = (mem.rw(s.ds, _o)) & 0xFFFF
             # 1010:63AA  43           inc r16
-            _old = s.bx
-            _r = (_old + 1) & 0xFFFF
-            cpu.set_incdec_flags(_old, _r, 16, dec=False)
-            s.bx = _r
+            s.bx = (s.bx + 1) & 0xFFFF
             # 1010:63AB  43           inc r16
             _old = s.bx
             _r = (_old + 1) & 0xFFFF

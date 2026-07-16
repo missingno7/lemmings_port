@@ -18,14 +18,13 @@ SIGNATURE = bytes.fromhex('1e5032e403c08bf881c72c21033e761f')
 MAX_ITERATIONS = 525000  # runaway guard: fail loud, never hang
 
 
-def lifted_1010_762a(cpu):
+def lifted_1010_762a(cpu, bb=0):
     """Lifted replacement for 1010:762A."""
     # Fail loud if the entry bytes no longer match what was lifted
     # (self-modifying code / overlay swap): raises rather than running a
     # replacement for code that is no longer there.
     self_disable_if_patched(cpu, 0x762A, SIGNATURE, 'lifted_1010_762a')
     s, mem = cpu.s, cpu.mem
-    bb = 0
     # A lifted function runs SYNCHRONOUSLY to completion — unlike the
     # interpreter, no external I/O/timing advances between its blocks. A
     # loop that waits on hardware state (retrace/timer polls) would spin
@@ -41,13 +40,11 @@ def lifted_1010_762a(cpu):
             _a = cpu.get_reg8(4)
             _b = cpu.get_reg8(4)
             _r = _a ^ _b
-            cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(4, _r & 0xFF)
             # 1010:762E  03c0         add
             _a = s.ax
             _b = s.ax
             _r = _a + _b
-            cpu.set_add_flags(_a, _b, _r, 16)
             s.ax = (_r & 0xFFFF) & 0xFFFF
             # 1010:7630  8bf8         mov
             s.di = (s.ax) & 0xFFFF
@@ -55,14 +52,12 @@ def lifted_1010_762a(cpu):
             _a = s.di
             _b = 0x212C
             _r = _a + _b
-            cpu.set_add_flags(_a, _b, _r, 16)
             s.di = (_r & 0xFFFF) & 0xFFFF
             # 1010:7636  033e761f     add
             _o = 0x1F76
             _a = s.di
             _b = mem.rw(s.ds, _o)
             _r = _a + _b
-            cpu.set_add_flags(_a, _b, _r, 16)
             s.di = (_r & 0xFFFF) & 0xFFFF
             # 1010:763A  83c702       grp1 rm16,imm8sx
             _a = s.di
@@ -146,7 +141,6 @@ def lifted_1010_762a(cpu):
             _a = cpu.get_reg8(0)
             _b = cpu.get_reg8(0)
             _r = _a ^ _b
-            cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(0, _r & 0xFF)
             cpu.instruction_count += 1
             bb = 2
@@ -154,7 +148,6 @@ def lifted_1010_762a(cpu):
             # 1010:767E  fec0         grp4
             _old = cpu.get_reg8(0)
             _r = (_old + 1) & 0xFF
-            cpu.set_incdec_flags(_old, _r, 8, dec=False)
             cpu.set_reg8(0, _r)
             # 1010:7680  80ec0a       grp1 rm8,imm8
             _a = cpu.get_reg8(4)
@@ -169,13 +162,11 @@ def lifted_1010_762a(cpu):
             # 1010:7685  fec8         grp4
             _old = cpu.get_reg8(0)
             _r = (_old - 1) & 0xFF
-            cpu.set_incdec_flags(_old, _r, 8, dec=True)
             cpu.set_reg8(0, _r)
             # 1010:7687  80c40a       grp1 rm8,imm8
             _a = cpu.get_reg8(4)
             _b = 0xA
             _r = _a + _b
-            cpu.set_add_flags(_a, _b, _r, 8)
             cpu.set_reg8(4, _r & 0xFF)
             # 1010:768A  50           push r16
             cpu.push(s.ax)
@@ -183,31 +174,26 @@ def lifted_1010_762a(cpu):
             _a = cpu.get_reg8(4)
             _b = cpu.get_reg8(4)
             _r = _a ^ _b
-            cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(4, _r & 0xFF)
             # 1010:768D  03c0         add
             _a = s.ax
             _b = s.ax
             _r = _a + _b
-            cpu.set_add_flags(_a, _b, _r, 16)
             s.ax = (_r & 0xFFFF) & 0xFFFF
             # 1010:768F  03c0         add
             _a = s.ax
             _b = s.ax
             _r = _a + _b
-            cpu.set_add_flags(_a, _b, _r, 16)
             s.ax = (_r & 0xFFFF) & 0xFFFF
             # 1010:7691  03c0         add
             _a = s.ax
             _b = s.ax
             _r = _a + _b
-            cpu.set_add_flags(_a, _b, _r, 16)
             s.ax = (_r & 0xFFFF) & 0xFFFF
             # 1010:7693  03c0         add
             _a = s.ax
             _b = s.ax
             _r = _a + _b
-            cpu.set_add_flags(_a, _b, _r, 16)
             s.ax = (_r & 0xFFFF) & 0xFFFF
             # 1010:7695  050000       add
             _a = s.ax
@@ -252,10 +238,7 @@ def lifted_1010_762a(cpu):
             # 1010:76AE  5f           pop r16
             s.di = cpu.pop()
             # 1010:76AF  47           inc r16
-            _old = s.di
-            _r = (_old + 1) & 0xFFFF
-            cpu.set_incdec_flags(_old, _r, 16, dec=False)
-            s.di = _r
+            s.di = (s.di + 1) & 0xFFFF
             # 1010:76B0  58           pop r16
             s.ax = cpu.pop()
             # 1010:76B1  8ac4         mov
@@ -264,31 +247,26 @@ def lifted_1010_762a(cpu):
             _a = cpu.get_reg8(4)
             _b = cpu.get_reg8(4)
             _r = _a ^ _b
-            cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(4, _r & 0xFF)
             # 1010:76B5  03c0         add
             _a = s.ax
             _b = s.ax
             _r = _a + _b
-            cpu.set_add_flags(_a, _b, _r, 16)
             s.ax = (_r & 0xFFFF) & 0xFFFF
             # 1010:76B7  03c0         add
             _a = s.ax
             _b = s.ax
             _r = _a + _b
-            cpu.set_add_flags(_a, _b, _r, 16)
             s.ax = (_r & 0xFFFF) & 0xFFFF
             # 1010:76B9  03c0         add
             _a = s.ax
             _b = s.ax
             _r = _a + _b
-            cpu.set_add_flags(_a, _b, _r, 16)
             s.ax = (_r & 0xFFFF) & 0xFFFF
             # 1010:76BB  03c0         add
             _a = s.ax
             _b = s.ax
             _r = _a + _b
-            cpu.set_add_flags(_a, _b, _r, 16)
             s.ax = (_r & 0xFFFF) & 0xFFFF
             # 1010:76BD  050800       add
             _a = s.ax

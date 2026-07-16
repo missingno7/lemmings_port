@@ -18,14 +18,13 @@ SIGNATURE = bytes.fromhex('565755505351522d10007902')
 MAX_ITERATIONS = 315000  # runaway guard: fail loud, never hang
 
 
-def lifted_1010_9a15(cpu):
+def lifted_1010_9a15(cpu, bb=0):
     """Lifted replacement for 1010:9A15."""
     # Fail loud if the entry bytes no longer match what was lifted
     # (self-modifying code / overlay swap): raises rather than running a
     # replacement for code that is no longer there.
     self_disable_if_patched(cpu, 0x9A15, SIGNATURE, 'lifted_1010_9a15')
     s, mem = cpu.s, cpu.mem
-    bb = 0
     # A lifted function runs SYNCHRONOUSLY to completion — unlike the
     # interpreter, no external I/O/timing advances between its blocks. A
     # loop that waits on hardware state (retrace/timer polls) would spin
@@ -61,7 +60,6 @@ def lifted_1010_9a15(cpu):
             _a = s.ax
             _b = s.ax
             _r = _a ^ _b
-            cpu.set_logic_flags(_r, 16)
             s.ax = (_r & 0xFFFF) & 0xFFFF
             cpu.instruction_count += 1
             bb = 2
@@ -75,7 +73,6 @@ def lifted_1010_9a15(cpu):
             _a = s.bp
             _b = 0x321
             _r = _a + _b
-            cpu.set_add_flags(_a, _b, _r, 16)
             s.bp = (_r & 0xFFFF) & 0xFFFF
             # 1010:9A2D  46           inc r16
             _old = s.si
@@ -123,7 +120,6 @@ def lifted_1010_9a15(cpu):
             _a = cpu.get_reg8(1)
             _b = 0x8
             _r = _a + _b
-            cpu.set_add_flags(_a, _b, _r, 8)
             cpu.set_reg8(1, _r & 0xFF)
             cpu.instruction_count += 1
             bb = 6
@@ -132,7 +128,6 @@ def lifted_1010_9a15(cpu):
             _a = s.bx
             _b = 0xFFF8
             _r = _a & _b
-            cpu.set_logic_flags(_r, 16)
             s.bx = (_r & 0xFFFF) & 0xFFFF
             # 1010:9A4A  03f3         add
             _a = s.si
@@ -224,10 +219,7 @@ def lifted_1010_9a15(cpu):
             _o = (s.si) & 0xFFFF
             mem.wb(s.ss, _o, cpu.get_reg8(0))
             # 1010:9A78  46           inc r16
-            _old = s.si
-            _r = (_old + 1) & 0xFFFF
-            cpu.set_incdec_flags(_old, _r, 16, dec=False)
-            s.si = _r
+            s.si = (s.si + 1) & 0xFFFF
             # 1010:9A79  4a           dec r16
             _old = s.dx
             _r = (_old - 1) & 0xFFFF
@@ -245,7 +237,6 @@ def lifted_1010_9a15(cpu):
             _a = s.si
             _b = 0x28
             _r = _a + _b
-            cpu.set_add_flags(_a, _b, _r, 16)
             s.si = (_r & 0xFFFF) & 0xFFFF
             # 1010:9A81  3bf5         cmp
             _a = s.si

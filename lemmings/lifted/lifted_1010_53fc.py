@@ -18,14 +18,13 @@ SIGNATURE = bytes.fromhex('b002b9100032e403c0833e7c1f04740c')
 MAX_ITERATIONS = 375000  # runaway guard: fail loud, never hang
 
 
-def lifted_1010_53fc(cpu):
+def lifted_1010_53fc(cpu, bb=0):
     """Lifted replacement for 1010:53FC."""
     # Fail loud if the entry bytes no longer match what was lifted
     # (self-modifying code / overlay swap): raises rather than running a
     # replacement for code that is no longer there.
     self_disable_if_patched(cpu, 0x53FC, SIGNATURE, 'lifted_1010_53fc')
     s, mem = cpu.s, cpu.mem
-    bb = 0
     # A lifted function runs SYNCHRONOUSLY to completion — unlike the
     # interpreter, no external I/O/timing advances between its blocks. A
     # loop that waits on hardware state (retrace/timer polls) would spin
@@ -41,13 +40,11 @@ def lifted_1010_53fc(cpu):
             _a = cpu.get_reg8(4)
             _b = cpu.get_reg8(4)
             _r = _a ^ _b
-            cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(4, _r & 0xFF)
             # 1010:5403  03c0         add
             _a = s.ax
             _b = s.ax
             _r = _a + _b
-            cpu.set_add_flags(_a, _b, _r, 16)
             s.ax = (_r & 0xFFFF) & 0xFFFF
             # 1010:5405  833e7c1f04   grp1 rm16,imm8sx
             _o = 0x1F7C
@@ -99,7 +96,6 @@ def lifted_1010_53fc(cpu):
             _a = cpu.get_reg8(5)
             _b = cpu.get_reg8(5)
             _r = _a ^ _b
-            cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(5, _r & 0xFF)
             # 1010:542A  8b16da1f     mov
             _o = 0x1FDA
@@ -217,7 +213,6 @@ def lifted_1010_53fc(cpu):
             _a = cpu.get_reg8(4)
             _b = cpu.get_reg8(4)
             _r = _a ^ _b
-            cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(4, _r & 0xFF)
             # 1010:54E1  8d3e0755     lea
             _o = 0x5507
@@ -226,7 +221,6 @@ def lifted_1010_53fc(cpu):
             _a = s.di
             _b = s.ax
             _r = _a + _b
-            cpu.set_add_flags(_a, _b, _r, 16)
             s.di = (_r & 0xFFFF) & 0xFFFF
             # 1010:54E7  32ed         xor
             _a = cpu.get_reg8(5)
@@ -273,10 +267,7 @@ def lifted_1010_53fc(cpu):
             if cpu.port_writer:
                 cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 8)
             # 1010:54F5  4a           dec r16
-            _old = s.dx
-            _r = (_old - 1) & 0xFFFF
-            cpu.set_incdec_flags(_old, _r, 16, dec=True)
-            s.dx = _r
+            s.dx = (s.dx - 1) & 0xFFFF
             # 1010:54F6  e2f1         loop
             cpu.instruction_count += 12
             s.cx = (s.cx - 1) & 0xFFFF

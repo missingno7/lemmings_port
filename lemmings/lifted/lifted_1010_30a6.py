@@ -18,14 +18,13 @@ SIGNATURE = bytes.fromhex('803e2b00ff7503')
 MAX_ITERATIONS = 270000  # runaway guard: fail loud, never hang
 
 
-def lifted_1010_30a6(cpu):
+def lifted_1010_30a6(cpu, bb=0):
     """Lifted replacement for 1010:30A6."""
     # Fail loud if the entry bytes no longer match what was lifted
     # (self-modifying code / overlay swap): raises rather than running a
     # replacement for code that is no longer there.
     self_disable_if_patched(cpu, 0x30A6, SIGNATURE, 'lifted_1010_30a6')
     s, mem = cpu.s, cpu.mem
-    bb = 0
     # A lifted function runs SYNCHRONOUSLY to completion — unlike the
     # interpreter, no external I/O/timing advances between its blocks. A
     # loop that waits on hardware state (retrace/timer polls) would spin
@@ -101,7 +100,6 @@ def lifted_1010_30a6(cpu):
             _a = cpu.get_reg8(7)
             _b = cpu.get_reg8(7)
             _r = _a ^ _b
-            cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(7, _r & 0xFF)
             # 1010:30DB  83e303       grp1 rm16,imm8sx
             _a = s.bx
@@ -136,7 +134,6 @@ def lifted_1010_30a6(cpu):
             _a = s.si
             _b = s.ax
             _r = _a + _b
-            cpu.set_add_flags(_a, _b, _r, 16)
             s.si = (_r & 0xFFFF) & 0xFFFF
             # 1010:30EE  b92d00       mov r16,imm16
             s.cx = 0x002D
@@ -149,10 +146,7 @@ def lifted_1010_30a6(cpu):
             _o = (s.di) & 0xFFFF
             mem.wb(s.ds, _o, 0x0)
             # 1010:30F6  47           inc r16
-            _old = s.di
-            _r = (_old + 1) & 0xFFFF
-            cpu.set_incdec_flags(_old, _r, 16, dec=False)
-            s.di = _r
+            s.di = (s.di + 1) & 0xFFFF
             # 1010:30F7  e2fa         loop
             cpu.instruction_count += 3
             s.cx = (s.cx - 1) & 0xFFFF
@@ -181,14 +175,12 @@ def lifted_1010_30a6(cpu):
             _a = mem.rb(s.ds, _o)
             _b = 0x1
             _r = _a & _b
-            cpu.set_logic_flags(_r, 8)
             mem.wb(s.ds, _o, _r & 0xFF)
             # 1010:310F  834c0804     grp1 rm16,imm8sx
             _o = (s.si + 0x8) & 0xFFFF
             _a = mem.rw(s.ds, _o)
             _b = 0x4
             _r = _a | _b
-            cpu.set_logic_flags(_r, 16)
             mem.ww(s.ds, _o, _r & 0xFFFF)
             # 1010:3113  c7440a0000   mov rm16,imm16
             _o = (s.si + 0xA) & 0xFFFF

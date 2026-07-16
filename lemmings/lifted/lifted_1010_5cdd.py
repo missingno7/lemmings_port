@@ -18,14 +18,13 @@ SIGNATURE = bytes.fromhex('32f6525356535151ad32d222f6740c')
 MAX_ITERATIONS = 180000  # runaway guard: fail loud, never hang
 
 
-def lifted_1010_5cdd(cpu):
+def lifted_1010_5cdd(cpu, bb=0):
     """Lifted replacement for 1010:5CDD."""
     # Fail loud if the entry bytes no longer match what was lifted
     # (self-modifying code / overlay swap): raises rather than running a
     # replacement for code that is no longer there.
     self_disable_if_patched(cpu, 0x5CDD, SIGNATURE, 'lifted_1010_5cdd')
     s, mem = cpu.s, cpu.mem
-    bb = 0
     # A lifted function runs SYNCHRONOUSLY to completion — unlike the
     # interpreter, no external I/O/timing advances between its blocks. A
     # loop that waits on hardware state (retrace/timer polls) would spin
@@ -66,7 +65,6 @@ def lifted_1010_5cdd(cpu):
             _a = cpu.get_reg8(2)
             _b = cpu.get_reg8(2)
             _r = _a ^ _b
-            cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(2, _r & 0xFF)
             # 1010:5CE8  22f6         and
             _a = cpu.get_reg8(6)
@@ -105,18 +103,12 @@ def lifted_1010_5cdd(cpu):
             _o = (s.di) & 0xFFFF
             mem.wb(s.es, _o, cpu.get_reg8(0))
             # 1010:5CFB  47           inc r16
-            _old = s.di
-            _r = (_old + 1) & 0xFFFF
-            cpu.set_incdec_flags(_old, _r, 16, dec=False)
-            s.di = _r
+            s.di = (s.di + 1) & 0xFFFF
             # 1010:5CFC  268825       mov
             _o = (s.di) & 0xFFFF
             mem.wb(s.es, _o, cpu.get_reg8(4))
             # 1010:5CFF  47           inc r16
-            _old = s.di
-            _r = (_old + 1) & 0xFFFF
-            cpu.set_incdec_flags(_old, _r, 16, dec=False)
-            s.di = _r
+            s.di = (s.di + 1) & 0xFFFF
             # 1010:5D00  268815       mov
             _o = (s.di) & 0xFFFF
             mem.wb(s.es, _o, cpu.get_reg8(2))
@@ -154,7 +146,6 @@ def lifted_1010_5cdd(cpu):
             # 1010:5D10  fec6         grp4
             _old = cpu.get_reg8(6)
             _r = (_old + 1) & 0xFF
-            cpu.set_incdec_flags(_old, _r, 8, dec=False)
             cpu.set_reg8(6, _r)
             # 1010:5D12  80fe08       grp1 rm8,imm8
             _a = cpu.get_reg8(6)

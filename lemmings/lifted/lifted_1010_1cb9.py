@@ -16,16 +16,19 @@ from dos_re.lift.runtime import (LiftRuntimeError, emulate_call, emulate_far_cal
 ENTRY = (0x1010, 0x1CB9)
 SIGNATURE = bytes.fromhex('1e5206575156803e931fff7507')
 MAX_ITERATIONS = 95000  # runaway guard: fail loud, never hang
+#: boundary-park resume entries (head successors + every call-site
+#: continuation — the unwind re-entry rule): address -> dispatch
+#: block index; the installer registers re-entry hooks at each.
+RESUME_ENTRIES = {"1010:1CD2": 3}
 
 
-def lifted_1010_1cb9(cpu):
+def lifted_1010_1cb9(cpu, bb=0):
     """Lifted replacement for 1010:1CB9."""
     # Fail loud if the entry bytes no longer match what was lifted
     # (self-modifying code / overlay swap): raises rather than running a
     # replacement for code that is no longer there.
     self_disable_if_patched(cpu, 0x1CB9, SIGNATURE, 'lifted_1010_1cb9')
     s, mem = cpu.s, cpu.mem
-    bb = 0
     # A lifted function runs SYNCHRONOUSLY to completion — unlike the
     # interpreter, no external I/O/timing advances between its blocks. A
     # loop that waits on hardware state (retrace/timer polls) would spin

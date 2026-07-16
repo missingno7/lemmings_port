@@ -132,6 +132,10 @@ def ensure_boundary_sentinels(rt) -> None:
             if passes_left[0] <= 0:
                 raise _BoundaryReached
 
+        # owns_time: the inner step() already counted the head instruction;
+        # step()'s dispatch +1 would make an oracle pass cost 2 while a
+        # VMless emitted-observer pass costs 1 — a virtual-time asymmetry.
+        sentinel.owns_time = True
         rt.cpu.replacement_hooks[key] = sentinel
         rt.cpu.hook_names.setdefault(key, "boundary_sentinel_%04X" % key[1])
 
@@ -139,6 +143,34 @@ def ensure_boundary_sentinels(rt) -> None:
 #: head passes per boundary: the pacing knob of the clock (a GAME event count,
 #: identical on every runtime).  128 ≈ the validated v1 chunk pacing.
 PASSES_PER_BOUNDARY = 128
+
+
+def ensure_boundary_observer_hook(rt) -> None:
+    """Arm the VMless boundary observer (idempotent).
+
+    Lifted functions emitted with ``boundary_heads`` call
+    ``cpu.boundary_hook(cpu, cs, next_ip)`` after each observed head
+    instruction (dos_re.lift.emit).  This hook shares the SAME pass counter
+    as the interpreter sentinels — one clock definition — and parks exactly:
+    on quota it re-points CS:IP at the RESUME entry (the address after the
+    head, where the installer registered a lifted re-entry hook) and raises,
+    so the park AND the resume both execute as host code.  On the oracle
+    runtime no lifted code runs, so the hook is inert there."""
+    if getattr(rt, "_lem_observer_armed", False):
+        return
+    rt._lem_observer_armed = True
+    if not hasattr(rt, "_lem_passes_left"):
+        rt._lem_passes_left = [1]
+    passes_left = rt._lem_passes_left
+
+    def boundary_hook(cpu, resume_cs, resume_ip):
+        passes_left[0] -= 1
+        if passes_left[0] <= 0:
+            cpu.s.cs = resume_cs & 0xFFFF
+            cpu.s.ip = resume_ip & 0xFFFF
+            raise _BoundaryReached
+
+    rt.cpu.boundary_hook = boundary_hook
 
 
 def advance_boundary(rt, *, timer_irqs_per_frame: int = 3,
@@ -151,12 +183,25 @@ def advance_boundary(rt, *, timer_irqs_per_frame: int = 3,
     (or, in steady state, stops on a video-mode change).  ``steps_per_frame``
     is only the safety budget; a real boundary exits earlier.
     """
+    cpu = rt.cpu
+    # A runtime carrying the VMless graph observes boundaries through the
+    # EMITTED observers (host code); interpreter sentinels would require the
+    # head-owning routines to stay interpreted — the exact wall violation.
+    # The oracle (no lifted graph) keeps the interpreter sentinels.
+    if getattr(rt, "_vmless_boundary_observers", False):
+        ensure_boundary_observer_hook(rt)
+        if not hasattr(rt, "_lem_passes_left"):
+            rt._lem_passes_left = [1]
+    else:
+        ensure_boundary_sentinels(rt)
+        ensure_boundary_observer_hook(rt)
+    # Reset the pass quota BEFORE delivering IRQs: the counter still holds
+    # the previous boundary's exhausted value, and an ISR that passed a head
+    # would otherwise park during delivery — outside the park handler.
+    rt._lem_passes_left[0] = max(1, passes_per_boundary)
     from dos_re.interrupts import deliver_interrupt
     for _ in range(max(0, timer_irqs_per_frame)):
         deliver_interrupt(rt, 0x08)
-    cpu = rt.cpu
-    ensure_boundary_sentinels(rt)
-    rt._lem_passes_left[0] = max(1, passes_per_boundary)
     # EVERY boundary ends at an exact pass-counted park — there is no
     # mode-change break: a break at a run-chunk edge is step-count-based and
     # step counts are HOST-ASYMMETRIC (a lifted call is one step), so it

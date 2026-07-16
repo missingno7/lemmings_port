@@ -18,16 +18,19 @@ LINKS = {"1010:4386": None}  # linked callees; bound by dos_re.lift.install.reso
 ENTRY = (0x1010, 0x4334)
 SIGNATURE = bytes.fromhex('c60651000380faff7403')
 MAX_ITERATIONS = 85000  # runaway guard: fail loud, never hang
+#: boundary-park resume entries (head successors + every call-site
+#: continuation — the unwind re-entry rule): address -> dispatch
+#: block index; the installer registers re-entry hooks at each.
+RESUME_ENTRIES = {"1010:4341": 2}
 
 
-def lifted_1010_4334(cpu):
+def lifted_1010_4334(cpu, bb=0):
     """Lifted replacement for 1010:4334."""
     # Fail loud if the entry bytes no longer match what was lifted
     # (self-modifying code / overlay swap): raises rather than running a
     # replacement for code that is no longer there.
     self_disable_if_patched(cpu, 0x4334, SIGNATURE, 'lifted_1010_4334')
     s, mem = cpu.s, cpu.mem
-    bb = 0
     # A lifted function runs SYNCHRONOUSLY to completion — unlike the
     # interpreter, no external I/O/timing advances between its blocks. A
     # loop that waits on hardware state (retrace/timer polls) would spin
@@ -80,7 +83,6 @@ def lifted_1010_4334(cpu):
             _a = cpu.get_reg8(0)
             _b = 0x3
             _r = _a & _b
-            cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(0, _r & 0xFF)
             # 1010:4353  32e4         xor
             _a = cpu.get_reg8(4)

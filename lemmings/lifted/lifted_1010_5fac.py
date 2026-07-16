@@ -18,14 +18,13 @@ SIGNATURE = bytes.fromhex('d1e0d1e0d1e0d1e08bd0d1e0d1e0d1e0')
 MAX_ITERATIONS = 440000  # runaway guard: fail loud, never hang
 
 
-def lifted_1010_5fac(cpu):
+def lifted_1010_5fac(cpu, bb=0):
     """Lifted replacement for 1010:5FAC."""
     # Fail loud if the entry bytes no longer match what was lifted
     # (self-modifying code / overlay swap): raises rather than running a
     # replacement for code that is no longer there.
     self_disable_if_patched(cpu, 0x5FAC, SIGNATURE, 'lifted_1010_5fac')
     s, mem = cpu.s, cpu.mem
-    bb = 0
     # A lifted function runs SYNCHRONOUSLY to completion — unlike the
     # interpreter, no external I/O/timing advances between its blocks. A
     # loop that waits on hardware state (retrace/timer polls) would spin
@@ -109,7 +108,6 @@ def lifted_1010_5fac(cpu):
             _a = s.di
             _b = mem.rw(s.ds, _o)
             _r = _a + _b
-            cpu.set_add_flags(_a, _b, _r, 16)
             s.di = (_r & 0xFFFF) & 0xFFFF
             # 1010:5FE6  83ef10       grp1 rm16,imm8sx
             _a = s.di
@@ -156,13 +154,11 @@ def lifted_1010_5fac(cpu):
             _a = s.di
             _b = s.cx
             _r = _a + _b
-            cpu.set_add_flags(_a, _b, _r, 16)
             s.di = (_r & 0xFFFF) & 0xFFFF
             # 1010:5FFF  81c7404a     grp1 rm16,imm16
             _a = s.di
             _b = 0x4A40
             _r = _a + _b
-            cpu.set_add_flags(_a, _b, _r, 16)
             s.di = (_r & 0xFFFF) & 0xFFFF
             # 1010:6003  5b           pop r16
             s.bx = cpu.pop()
@@ -182,7 +178,6 @@ def lifted_1010_5fac(cpu):
             _a = s.bx
             _b = 0x3C0
             _r = _a + _b
-            cpu.set_add_flags(_a, _b, _r, 16)
             s.bx = (_r & 0xFFFF) & 0xFFFF
             cpu.instruction_count += 1
             bb = 2
@@ -224,7 +219,6 @@ def lifted_1010_5fac(cpu):
             _a = s.si
             _b = s.ax
             _r = _a - _b
-            cpu.set_sub_flags(_a, _b, _r, 16)
             s.si = (_r & 0xFFFF) & 0xFFFF
             # 1010:6025  03f3         add
             _a = s.si

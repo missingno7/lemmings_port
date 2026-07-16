@@ -63,15 +63,23 @@ LIFT_DIR = ROOT / "lemmings" / "lifted"
 def _install_vmless(rt) -> dict:
     from dos_re.lift.install import install_vmless_graph
     from lemmings.facts import vmless_skip_set
-    # The keep-interpreted set: computed boundary-shadowing entries (a lifted
-    # body would skip its interior tick sentinel) + declared recovery facts
-    # (env-waits that need the interpreter's IRQ/pacing machinery — e.g. the
-    # 1010:03E7 calibration wait).  The SAME set must be passed to liftlink as
-    # --exclude-callees when relinking: a linked edge binds the callee's
-    # lifted body directly and would bypass this install-time skip.
+    # THE HARD WALL GATE (dos_re_2.0.md §1a): VMless means interpretation is
+    # IMPOSSIBLE on the declared corpus, not merely uncommon.  Any declared
+    # keep-interpreted exception disqualifies this runner — use
+    # play_hybrid.py for transitional/diagnostic runs.
     skip = vmless_skip_set(LIFT_DIR)
-    installed = install_vmless_graph(rt.cpu, LIFT_DIR, skip=skip)
-    rt._vmless_skip = skip
+    if skip:
+        raise SystemExit(
+            "play_vmless: the VMless wall is not satisfied — "
+            f"{len(skip)} routine(s) are configured for interpreted "
+            f"execution ({', '.join(sorted(skip))}).  Dissolve them "
+            "(capability or recovery fact) and regenerate, or run "
+            "scripts/play_hybrid.py for a transitional session.")
+    installed = install_vmless_graph(rt.cpu, LIFT_DIR)
+    rt._vmless_skip = set()
+    # Boundary observation runs INSIDE lifted bodies (emitted observers +
+    # resume entries); the clock must not install interpreter sentinels.
+    rt._vmless_boundary_observers = True
     return installed
 
 
@@ -99,13 +107,12 @@ class VMlessFrontend(player.GameFrontend):
                   "(--no-replacements, interpreted oracle)")
         else:
             installed = _install_vmless(rt)
-            skip = getattr(rt, "_vmless_skip", set())
-            print(f"full VMless lifted graph: {len(installed)} lifted routines "
-                  f"installed (whole reachable corpus, CPU carrier still "
-                  f"present); interpreter is the fail-loud backstop")
-            if skip:
-                print(f"  ({len(skip)} boundary-shadowing routines kept interpreted: "
-                      f"{', '.join(sorted(skip))})")
+            print(f"Full VMless lifted graph: all {len(installed)} reachable "
+                  f"corpus routines execute as host code.")
+            print("Interpreted routines: 0.")
+            print("Interpreter fallback: forbidden "
+                  "(0 interp_one sites — wall-checked at build; boundary "
+                  "parks resume in host code via emitted observers).")
         return rt
 
     def load_snapshot_runtime(self, args, snapshot_dir):

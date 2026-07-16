@@ -18,14 +18,13 @@ SIGNATURE = bytes.fromhex('8a166b1f8a361d498a0e40008d361349')
 MAX_ITERATIONS = 730000  # runaway guard: fail loud, never hang
 
 
-def lifted_1010_5042(cpu):
+def lifted_1010_5042(cpu, bb=0):
     """Lifted replacement for 1010:5042."""
     # Fail loud if the entry bytes no longer match what was lifted
     # (self-modifying code / overlay swap): raises rather than running a
     # replacement for code that is no longer there.
     self_disable_if_patched(cpu, 0x5042, SIGNATURE, 'lifted_1010_5042')
     s, mem = cpu.s, cpu.mem
-    bb = 0
     # A lifted function runs SYNCHRONOUSLY to completion — unlike the
     # interpreter, no external I/O/timing advances between its blocks. A
     # loop that waits on hardware state (retrace/timer polls) would spin
@@ -56,7 +55,6 @@ def lifted_1010_5042(cpu):
             _a = s.ax
             _b = 0x101
             _r = _a & _b
-            cpu.set_logic_flags(_r, 16)
             s.ax = (_r & 0xFFFF) & 0xFFFF
             # 1010:505D  80e501       grp1 rm8,imm8
             _a = cpu.get_reg8(5)
@@ -87,19 +85,16 @@ def lifted_1010_5042(cpu):
             _a = cpu.get_reg8(0)
             _b = mem.rb(s.ds, _o)
             _r = _a | _b
-            cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(0, _r & 0xFF)
             # 1010:506E  0ac4         or
             _a = cpu.get_reg8(0)
             _b = cpu.get_reg8(4)
             _r = _a | _b
-            cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(0, _r & 0xFF)
             # 1010:5070  0ac5         or
             _a = cpu.get_reg8(0)
             _b = cpu.get_reg8(5)
             _r = _a | _b
-            cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(0, _r & 0xFF)
             # 1010:5072  8805         mov
             _o = (s.di) & 0xFFFF
@@ -112,7 +107,6 @@ def lifted_1010_5042(cpu):
             _a = cpu.get_reg8(0)
             _b = 0x2
             _r = _a & _b
-            cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(0, _r & 0xFF)
             # 1010:507A  80e502       grp1 rm8,imm8
             _a = cpu.get_reg8(5)
@@ -131,13 +125,11 @@ def lifted_1010_5042(cpu):
             _a = cpu.get_reg8(0)
             _b = mem.rb(s.ds, _o)
             _r = _a | _b
-            cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(0, _r & 0xFF)
             # 1010:5084  0ac5         or
             _a = cpu.get_reg8(0)
             _b = cpu.get_reg8(5)
             _r = _a | _b
-            cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(0, _r & 0xFF)
             # 1010:5086  884501       mov
             _o = (s.di + 0x1) & 0xFFFF
@@ -150,7 +142,6 @@ def lifted_1010_5042(cpu):
             _a = s.ax
             _b = 0x204
             _r = _a & _b
-            cpu.set_logic_flags(_r, 16)
             s.ax = (_r & 0xFFFF) & 0xFFFF
             # 1010:5090  80e504       grp1 rm8,imm8
             _a = cpu.get_reg8(5)
@@ -169,19 +160,16 @@ def lifted_1010_5042(cpu):
             _a = cpu.get_reg8(0)
             _b = mem.rb(s.ds, _o)
             _r = _a | _b
-            cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(0, _r & 0xFF)
             # 1010:509A  0ac4         or
             _a = cpu.get_reg8(0)
             _b = cpu.get_reg8(4)
             _r = _a | _b
-            cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(0, _r & 0xFF)
             # 1010:509C  0ac5         or
             _a = cpu.get_reg8(0)
             _b = cpu.get_reg8(5)
             _r = _a | _b
-            cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(0, _r & 0xFF)
             # 1010:509E  884502       mov
             _o = (s.di + 0x2) & 0xFFFF
@@ -194,7 +182,6 @@ def lifted_1010_5042(cpu):
             _a = cpu.get_reg8(0)
             _b = 0x8
             _r = _a & _b
-            cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(0, _r & 0xFF)
             # 1010:50A7  80e508       grp1 rm8,imm8
             _a = cpu.get_reg8(5)
@@ -222,13 +209,11 @@ def lifted_1010_5042(cpu):
             _a = cpu.get_reg8(0)
             _b = mem.rb(s.ds, _o)
             _r = _a | _b
-            cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(0, _r & 0xFF)
             # 1010:50B7  0ac5         or
             _a = cpu.get_reg8(0)
             _b = cpu.get_reg8(5)
             _r = _a | _b
-            cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(0, _r & 0xFF)
             # 1010:50B9  884503       mov
             _o = (s.di + 0x3) & 0xFFFF
@@ -241,7 +226,6 @@ def lifted_1010_5042(cpu):
             _a = s.ax
             _b = 0x410
             _r = _a & _b
-            cpu.set_logic_flags(_r, 16)
             s.ax = (_r & 0xFFFF) & 0xFFFF
             # 1010:50C3  80e510       grp1 rm8,imm8
             _a = cpu.get_reg8(5)
@@ -272,19 +256,16 @@ def lifted_1010_5042(cpu):
             _a = cpu.get_reg8(0)
             _b = mem.rb(s.ds, _o)
             _r = _a | _b
-            cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(0, _r & 0xFF)
             # 1010:50D5  0ac4         or
             _a = cpu.get_reg8(0)
             _b = cpu.get_reg8(4)
             _r = _a | _b
-            cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(0, _r & 0xFF)
             # 1010:50D7  0ac5         or
             _a = cpu.get_reg8(0)
             _b = cpu.get_reg8(5)
             _r = _a | _b
-            cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(0, _r & 0xFF)
             # 1010:50D9  884504       mov
             _o = (s.di + 0x4) & 0xFFFF
@@ -297,13 +278,11 @@ def lifted_1010_5042(cpu):
             _a = cpu.get_reg8(0)
             _b = 0x20
             _r = _a & _b
-            cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(0, _r & 0xFF)
             # 1010:50E2  80e408       grp1 rm8,imm8
             _a = cpu.get_reg8(4)
             _b = 0x8
             _r = _a & _b
-            cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(4, _r & 0xFF)
             # 1010:50E5  80e520       grp1 rm8,imm8
             _a = cpu.get_reg8(5)
@@ -346,19 +325,16 @@ def lifted_1010_5042(cpu):
             _a = cpu.get_reg8(0)
             _b = mem.rb(s.ds, _o)
             _r = _a | _b
-            cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(0, _r & 0xFF)
             # 1010:50FF  0ac4         or
             _a = cpu.get_reg8(0)
             _b = cpu.get_reg8(4)
             _r = _a | _b
-            cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(0, _r & 0xFF)
             # 1010:5101  0ac5         or
             _a = cpu.get_reg8(0)
             _b = cpu.get_reg8(5)
             _r = _a | _b
-            cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(0, _r & 0xFF)
             # 1010:5103  884505       mov
             _o = (s.di + 0x5) & 0xFFFF
@@ -371,7 +347,6 @@ def lifted_1010_5042(cpu):
             _a = cpu.get_reg8(0)
             _b = 0xC0
             _r = _a & _b
-            cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(0, _r & 0xFF)
             # 1010:510C  80e540       grp1 rm8,imm8
             _a = cpu.get_reg8(5)
@@ -414,13 +389,11 @@ def lifted_1010_5042(cpu):
             _a = cpu.get_reg8(0)
             _b = mem.rb(s.ds, _o)
             _r = _a | _b
-            cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(0, _r & 0xFF)
             # 1010:5126  0ac5         or
             _a = cpu.get_reg8(0)
             _b = cpu.get_reg8(5)
             _r = _a | _b
-            cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(0, _r & 0xFF)
             # 1010:5128  884506       mov
             _o = (s.di + 0x6) & 0xFFFF
@@ -431,7 +404,6 @@ def lifted_1010_5042(cpu):
             _a = cpu.get_reg8(0)
             _b = 0xF
             _r = _a & _b
-            cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(0, _r & 0xFF)
             # 1010:512F  024407       add
             _o = (s.si + 0x7) & 0xFFFF
@@ -468,7 +440,6 @@ def lifted_1010_5042(cpu):
             _a = cpu.get_reg8(0)
             _b = mem.rb(s.ds, _o)
             _r = _a + _b
-            cpu.set_add_flags(_a, _b, _r, 8)
             cpu.set_reg8(0, _r & 0xFF)
             # 1010:5144  884508       mov
             _o = (s.di + 0x8) & 0xFFFF
@@ -477,83 +448,71 @@ def lifted_1010_5042(cpu):
             _a = cpu.get_reg8(0)
             _b = cpu.get_reg8(0)
             _r = _a ^ _b
-            cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(0, _r & 0xFF)
             # 1010:5149  0205         add
             _o = (s.di) & 0xFFFF
             _a = cpu.get_reg8(0)
             _b = mem.rb(s.ds, _o)
             _r = _a + _b
-            cpu.set_add_flags(_a, _b, _r, 8)
             cpu.set_reg8(0, _r & 0xFF)
             # 1010:514B  024501       add
             _o = (s.di + 0x1) & 0xFFFF
             _a = cpu.get_reg8(0)
             _b = mem.rb(s.ds, _o)
             _r = _a + _b
-            cpu.set_add_flags(_a, _b, _r, 8)
             cpu.set_reg8(0, _r & 0xFF)
             # 1010:514E  024502       add
             _o = (s.di + 0x2) & 0xFFFF
             _a = cpu.get_reg8(0)
             _b = mem.rb(s.ds, _o)
             _r = _a + _b
-            cpu.set_add_flags(_a, _b, _r, 8)
             cpu.set_reg8(0, _r & 0xFF)
             # 1010:5151  024503       add
             _o = (s.di + 0x3) & 0xFFFF
             _a = cpu.get_reg8(0)
             _b = mem.rb(s.ds, _o)
             _r = _a + _b
-            cpu.set_add_flags(_a, _b, _r, 8)
             cpu.set_reg8(0, _r & 0xFF)
             # 1010:5154  024504       add
             _o = (s.di + 0x4) & 0xFFFF
             _a = cpu.get_reg8(0)
             _b = mem.rb(s.ds, _o)
             _r = _a + _b
-            cpu.set_add_flags(_a, _b, _r, 8)
             cpu.set_reg8(0, _r & 0xFF)
             # 1010:5157  024505       add
             _o = (s.di + 0x5) & 0xFFFF
             _a = cpu.get_reg8(0)
             _b = mem.rb(s.ds, _o)
             _r = _a + _b
-            cpu.set_add_flags(_a, _b, _r, 8)
             cpu.set_reg8(0, _r & 0xFF)
             # 1010:515A  024506       add
             _o = (s.di + 0x6) & 0xFFFF
             _a = cpu.get_reg8(0)
             _b = mem.rb(s.ds, _o)
             _r = _a + _b
-            cpu.set_add_flags(_a, _b, _r, 8)
             cpu.set_reg8(0, _r & 0xFF)
             # 1010:515D  024507       add
             _o = (s.di + 0x7) & 0xFFFF
             _a = cpu.get_reg8(0)
             _b = mem.rb(s.ds, _o)
             _r = _a + _b
-            cpu.set_add_flags(_a, _b, _r, 8)
             cpu.set_reg8(0, _r & 0xFF)
             # 1010:5160  024508       add
             _o = (s.di + 0x8) & 0xFFFF
             _a = cpu.get_reg8(0)
             _b = mem.rb(s.ds, _o)
             _r = _a + _b
-            cpu.set_add_flags(_a, _b, _r, 8)
             cpu.set_reg8(0, _r & 0xFF)
             # 1010:5163  240f         and
             _a = cpu.get_reg8(0)
             _b = 0xF
             _r = _a & _b
-            cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(0, _r & 0xFF)
             # 1010:5165  024409       add
             _o = (s.si + 0x9) & 0xFFFF
             _a = cpu.get_reg8(0)
             _b = mem.rb(s.ds, _o)
             _r = _a + _b
-            cpu.set_add_flags(_a, _b, _r, 8)
             cpu.set_reg8(0, _r & 0xFF)
             # 1010:5168  884509       mov
             _o = (s.di + 0x9) & 0xFFFF
@@ -564,7 +523,6 @@ def lifted_1010_5042(cpu):
             _a = cpu.get_reg8(2)
             _b = cpu.get_reg8(6)
             _r = _a & _b
-            cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(2, _r & 0xFF)
             # 1010:516F  2af2         sub
             _a = cpu.get_reg8(6)

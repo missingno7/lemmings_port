@@ -18,14 +18,13 @@ SIGNATURE = bytes.fromhex('a0d01f3c2c7503')
 MAX_ITERATIONS = 455000  # runaway guard: fail loud, never hang
 
 
-def lifted_1010_4085(cpu):
+def lifted_1010_4085(cpu, bb=0):
     """Lifted replacement for 1010:4085."""
     # Fail loud if the entry bytes no longer match what was lifted
     # (self-modifying code / overlay swap): raises rather than running a
     # replacement for code that is no longer there.
     self_disable_if_patched(cpu, 0x4085, SIGNATURE, 'lifted_1010_4085')
     s, mem = cpu.s, cpu.mem
-    bb = 0
     # A lifted function runs SYNCHRONOUSLY to completion — unlike the
     # interpreter, no external I/O/timing advances between its blocks. A
     # loop that waits on hardware state (retrace/timer polls) would spin
@@ -67,7 +66,6 @@ def lifted_1010_4085(cpu):
             _a = s.ax
             _b = 0x8
             _r = _a + _b
-            cpu.set_add_flags(_a, _b, _r, 16)
             s.ax = (_r & 0xFFFF) & 0xFFFF
             # 1010:409C  3dc000       cmp
             _a = s.ax
@@ -125,7 +123,6 @@ def lifted_1010_4085(cpu):
             _o = 0x0082
             _old = mem.rb(s.ds, _o)
             _r = (_old - 1) & 0xFF
-            cpu.set_incdec_flags(_old, _r, 8, dec=True)
             mem.wb(s.ds, _o, _r)
             # 1010:40C0  803e820001   grp1 rm8,imm8
             _o = 0x0082
@@ -162,7 +159,6 @@ def lifted_1010_4085(cpu):
             _o = 0x0082
             _old = mem.rb(s.ds, _o)
             _r = (_old + 1) & 0xFF
-            cpu.set_incdec_flags(_old, _r, 8, dec=False)
             mem.wb(s.ds, _o, _r)
             # 1010:40D8  803e82000a   grp1 rm8,imm8
             _o = 0x0082
@@ -273,15 +269,9 @@ def lifted_1010_4085(cpu):
             _r = cpu.shift(5, s.di, 1, 16)
             s.di = (_r) & 0xFFFF
             # 1010:4125  4f           dec r16
-            _old = s.di
-            _r = (_old - 1) & 0xFFFF
-            cpu.set_incdec_flags(_old, _r, 16, dec=True)
-            s.di = _r
+            s.di = (s.di - 1) & 0xFFFF
             # 1010:4126  4f           dec r16
-            _old = s.di
-            _r = (_old - 1) & 0xFFFF
-            cpu.set_incdec_flags(_old, _r, 16, dec=True)
-            s.di = _r
+            s.di = (s.di - 1) & 0xFFFF
             # 1010:4127  81c7a80e     grp1 rm16,imm16
             _a = s.di
             _b = 0xEA8

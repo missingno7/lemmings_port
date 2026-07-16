@@ -18,14 +18,13 @@ SIGNATURE = bytes.fromhex('8a44282c01b3a0f6e38d1e882703d8ba')
 MAX_ITERATIONS = 550000  # runaway guard: fail loud, never hang
 
 
-def lifted_1010_6e83(cpu):
+def lifted_1010_6e83(cpu, bb=0):
     """Lifted replacement for 1010:6E83."""
     # Fail loud if the entry bytes no longer match what was lifted
     # (self-modifying code / overlay swap): raises rather than running a
     # replacement for code that is no longer there.
     self_disable_if_patched(cpu, 0x6E83, SIGNATURE, 'lifted_1010_6e83')
     s, mem = cpu.s, cpu.mem
-    bb = 0
     # A lifted function runs SYNCHRONOUSLY to completion — unlike the
     # interpreter, no external I/O/timing advances between its blocks. A
     # loop that waits on hardware state (retrace/timer polls) would spin
@@ -108,13 +107,11 @@ def lifted_1010_6e83(cpu):
             _a = s.bp
             _b = mem.rw(s.ds, _o)
             _r = _a - _b
-            cpu.set_sub_flags(_a, _b, _r, 16)
             s.bp = (_r & 0xFFFF) & 0xFFFF
             # 1010:6EC3  83c510       grp1 rm16,imm8sx
             _a = s.bp
             _b = 0x10
             _r = _a + _b
-            cpu.set_add_flags(_a, _b, _r, 16)
             s.bp = (_r & 0xFFFF) & 0xFFFF
             # 1010:6EC6  8b5402       mov
             _o = (s.si + 0x2) & 0xFFFF
@@ -123,7 +120,6 @@ def lifted_1010_6e83(cpu):
             _a = s.dx
             _b = 0x10
             _r = _a - _b
-            cpu.set_sub_flags(_a, _b, _r, 16)
             s.dx = (_r & 0xFFFF) & 0xFFFF
             # 1010:6ECC  8a0e4d00     mov
             _o = 0x004D
@@ -132,7 +128,6 @@ def lifted_1010_6e83(cpu):
             _a = cpu.get_reg8(5)
             _b = cpu.get_reg8(5)
             _r = _a ^ _b
-            cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(5, _r & 0xFF)
             cpu.instruction_count += 29
             bb = 1
@@ -144,7 +139,6 @@ def lifted_1010_6e83(cpu):
             _a = s.bx
             _b = 0x2
             _r = _a + _b
-            cpu.set_add_flags(_a, _b, _r, 16)
             s.bx = (_r & 0xFFFF) & 0xFFFF
             # 1010:6ED7  3c80         cmp
             _a = cpu.get_reg8(0)
@@ -232,10 +226,7 @@ def lifted_1010_6e83(cpu):
             _o = 0x0026
             s.si = (mem.rw(s.ds, _o)) & 0xFFFF
             # 1010:6F05  46           inc r16
-            _old = s.si
-            _r = (_old + 1) & 0xFFFF
-            cpu.set_incdec_flags(_old, _r, 16, dec=False)
-            s.si = _r
+            s.si = (s.si + 1) & 0xFFFF
             # 1010:6F06  83ed10       grp1 rm16,imm8sx
             _a = s.bp
             _b = 0x10
@@ -268,13 +259,11 @@ def lifted_1010_6e83(cpu):
             _a = s.si
             _b = s.bp
             _r = _a + _b
-            cpu.set_add_flags(_a, _b, _r, 16)
             s.si = (_r & 0xFFFF) & 0xFFFF
             # 1010:6F15  83e2f8       grp1 rm16,imm8sx
             _a = s.dx
             _b = 0xFFF8
             _r = _a & _b
-            cpu.set_logic_flags(_r, 16)
             s.dx = (_r & 0xFFFF) & 0xFFFF
             # 1010:6F18  03f2         add
             _a = s.si
@@ -330,27 +319,23 @@ def lifted_1010_6e83(cpu):
             _a = s.di
             _b = s.bp
             _r = _a + _b
-            cpu.set_add_flags(_a, _b, _r, 16)
             s.di = (_r & 0xFFFF) & 0xFFFF
             # 1010:6F38  033e761f     add
             _o = 0x1F76
             _a = s.di
             _b = mem.rw(s.ds, _o)
             _r = _a + _b
-            cpu.set_add_flags(_a, _b, _r, 16)
             s.di = (_r & 0xFFFF) & 0xFFFF
             # 1010:6F3C  033e7a1f     add
             _o = 0x1F7A
             _a = s.di
             _b = mem.rw(s.ds, _o)
             _r = _a + _b
-            cpu.set_add_flags(_a, _b, _r, 16)
             s.di = (_r & 0xFFFF) & 0xFFFF
             # 1010:6F40  250700       and
             _a = s.ax
             _b = 0x7
             _r = _a & _b
-            cpu.set_logic_flags(_r, 16)
             s.ax = (_r & 0xFFFF) & 0xFFFF
             # 1010:6F43  8d1e7c54     lea
             _o = 0x547C
@@ -382,7 +367,6 @@ def lifted_1010_6e83(cpu):
             _a = s.bx
             _b = 0xF
             _r = _a & _b
-            cpu.set_logic_flags(_r, 16)
             s.bx = (_r & 0xFFFF) & 0xFFFF
             # 1010:6F5B  81c37827     grp1 rm16,imm16
             _a = s.bx

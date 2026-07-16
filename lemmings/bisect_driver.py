@@ -75,10 +75,14 @@ class Driver:
         # Re-emit only if empty (deterministic bytes, so reuse is safe).
         if not any(scratch.glob("lifted_*.py")):
             import subprocess
+            from lemmings.facts import write_heads_file
+            heads = write_heads_file(scratch / "_boundary_heads.txt")
             subprocess.run(
                 [sys.executable, str(ROOT / "dos_re" / "tools" / "liftemit.py"),
                  "--exe", str(EXE), "--game-root", str(GAME_ROOT),
                  "--snapshot", str(SNAPSHOT), "--entries-file", str(_entries_file()),
+                 "--boundary-heads", f"@{heads}",
+                 "--drop-dead-flags",
                  "--emit-dir", str(scratch)],
                 check=True)
         return scratch
@@ -118,8 +122,20 @@ class Driver:
         rt = create_lemmings_runtime(str(EXE), game_root=str(GAME_ROOT),
                                      install_replacements=False, feed_boot_menu=True)
         for (cs, ip) in install:
-            rt.cpu.replacement_hooks[(cs, ip)] = self._load(cs, ip)
+            fn = self._load(cs, ip)
+            rt.cpu.replacement_hooks[(cs, ip)] = fn
             rt.cpu.hook_names[(cs, ip)] = f"lifted_{cs:04x}_{ip:04x}"
+            mod = sys.modules.get(f"lifted_{cs:04x}_{ip:04x}")
+            for entry_key, bb in getattr(mod, "RESUME_ENTRIES", {}).items() if mod else ():
+                r_cs, r_ip = (int(x, 16) for x in entry_key.split(":"))
+
+                def _resume(cpu2, _fn=fn, _bb=bb):
+                    _fn(cpu2, bb=_bb)
+
+                _resume.owns_time = getattr(fn, "owns_time", False)
+                rt.cpu.replacement_hooks[(r_cs, r_ip)] = _resume
+        if install:
+            rt._vmless_boundary_observers = True
         return rt
 
     def advance(self, rt):

@@ -18,14 +18,13 @@ SIGNATURE = bytes.fromhex('32e4fec42c6473fa')
 MAX_ITERATIONS = 95000  # runaway guard: fail loud, never hang
 
 
-def lifted_1010_4bc2(cpu):
+def lifted_1010_4bc2(cpu, bb=0):
     """Lifted replacement for 1010:4BC2."""
     # Fail loud if the entry bytes no longer match what was lifted
     # (self-modifying code / overlay swap): raises rather than running a
     # replacement for code that is no longer there.
     self_disable_if_patched(cpu, 0x4BC2, SIGNATURE, 'lifted_1010_4bc2')
     s, mem = cpu.s, cpu.mem
-    bb = 0
     # A lifted function runs SYNCHRONOUSLY to completion — unlike the
     # interpreter, no external I/O/timing advances between its blocks. A
     # loop that waits on hardware state (retrace/timer polls) would spin
@@ -37,7 +36,6 @@ def lifted_1010_4bc2(cpu):
             _a = cpu.get_reg8(4)
             _b = cpu.get_reg8(4)
             _r = _a ^ _b
-            cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(4, _r & 0xFF)
             cpu.instruction_count += 1
             bb = 1
@@ -45,7 +43,6 @@ def lifted_1010_4bc2(cpu):
             # 1010:4BC4  fec4         grp4
             _old = cpu.get_reg8(4)
             _r = (_old + 1) & 0xFF
-            cpu.set_incdec_flags(_old, _r, 8, dec=False)
             cpu.set_reg8(4, _r)
             # 1010:4BC6  2c64         sub
             _a = cpu.get_reg8(0)
@@ -61,27 +58,21 @@ def lifted_1010_4bc2(cpu):
             _a = cpu.get_reg8(0)
             _b = 0x64
             _r = _a + _b
-            cpu.set_add_flags(_a, _b, _r, 8)
             cpu.set_reg8(0, _r & 0xFF)
             # 1010:4BCC  80c42f       grp1 rm8,imm8
             _a = cpu.get_reg8(4)
             _b = 0x2F
             _r = _a + _b
-            cpu.set_add_flags(_a, _b, _r, 8)
             cpu.set_reg8(4, _r & 0xFF)
             # 1010:4BCF  8824         mov
             _o = (s.si) & 0xFFFF
             mem.wb(s.ds, _o, cpu.get_reg8(4))
             # 1010:4BD1  46           inc r16
-            _old = s.si
-            _r = (_old + 1) & 0xFFFF
-            cpu.set_incdec_flags(_old, _r, 16, dec=False)
-            s.si = _r
+            s.si = (s.si + 1) & 0xFFFF
             # 1010:4BD2  32e4         xor
             _a = cpu.get_reg8(4)
             _b = cpu.get_reg8(4)
             _r = _a ^ _b
-            cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(4, _r & 0xFF)
             cpu.instruction_count += 5
             bb = 3
@@ -89,7 +80,6 @@ def lifted_1010_4bc2(cpu):
             # 1010:4BD4  fec4         grp4
             _old = cpu.get_reg8(4)
             _r = (_old + 1) & 0xFF
-            cpu.set_incdec_flags(_old, _r, 8, dec=False)
             cpu.set_reg8(4, _r)
             # 1010:4BD6  2c0a         sub
             _a = cpu.get_reg8(0)
@@ -105,22 +95,17 @@ def lifted_1010_4bc2(cpu):
             _a = cpu.get_reg8(0)
             _b = 0xA
             _r = _a + _b
-            cpu.set_add_flags(_a, _b, _r, 8)
             cpu.set_reg8(0, _r & 0xFF)
             # 1010:4BDC  80c42f       grp1 rm8,imm8
             _a = cpu.get_reg8(4)
             _b = 0x2F
             _r = _a + _b
-            cpu.set_add_flags(_a, _b, _r, 8)
             cpu.set_reg8(4, _r & 0xFF)
             # 1010:4BDF  8824         mov
             _o = (s.si) & 0xFFFF
             mem.wb(s.ds, _o, cpu.get_reg8(4))
             # 1010:4BE1  46           inc r16
-            _old = s.si
-            _r = (_old + 1) & 0xFFFF
-            cpu.set_incdec_flags(_old, _r, 16, dec=False)
-            s.si = _r
+            s.si = (s.si + 1) & 0xFFFF
             # 1010:4BE2  0430         add
             _a = cpu.get_reg8(0)
             _b = 0x30

@@ -18,14 +18,13 @@ SIGNATURE = bytes.fromhex('51b11ea06b1ffec032e4f6f18ae8f6e1')
 MAX_ITERATIONS = 90000  # runaway guard: fail loud, never hang
 
 
-def lifted_1010_488c(cpu):
+def lifted_1010_488c(cpu, bb=0):
     """Lifted replacement for 1010:488C."""
     # Fail loud if the entry bytes no longer match what was lifted
     # (self-modifying code / overlay swap): raises rather than running a
     # replacement for code that is no longer there.
     self_disable_if_patched(cpu, 0x488C, SIGNATURE, 'lifted_1010_488c')
     s, mem = cpu.s, cpu.mem
-    bb = 0
     # A lifted function runs SYNCHRONOUSLY to completion — unlike the
     # interpreter, no external I/O/timing advances between its blocks. A
     # loop that waits on hardware state (retrace/timer polls) would spin
@@ -73,7 +72,6 @@ def lifted_1010_488c(cpu):
             # 1010:48A0  fec1         grp4
             _old = cpu.get_reg8(1)
             _r = (_old + 1) & 0xFF
-            cpu.set_incdec_flags(_old, _r, 8, dec=False)
             cpu.set_reg8(1, _r)
             # 1010:48A2  2ac8         sub
             _a = cpu.get_reg8(1)

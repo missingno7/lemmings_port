@@ -18,14 +18,13 @@ SIGNATURE = bytes.fromhex('8d3eeb0fb9100033ed8a65048a4505ba')
 MAX_ITERATIONS = 270000  # runaway guard: fail loud, never hang
 
 
-def lifted_1010_37c2(cpu):
+def lifted_1010_37c2(cpu, bb=0):
     """Lifted replacement for 1010:37C2."""
     # Fail loud if the entry bytes no longer match what was lifted
     # (self-modifying code / overlay swap): raises rather than running a
     # replacement for code that is no longer there.
     self_disable_if_patched(cpu, 0x37C2, SIGNATURE, 'lifted_1010_37c2')
     s, mem = cpu.s, cpu.mem
-    bb = 0
     # A lifted function runs SYNCHRONOUSLY to completion — unlike the
     # interpreter, no external I/O/timing advances between its blocks. A
     # loop that waits on hardware state (retrace/timer polls) would spin
@@ -145,7 +144,6 @@ def lifted_1010_37c2(cpu):
             _a = s.bx
             _b = s.ax
             _r = _a + _b
-            cpu.set_add_flags(_a, _b, _r, 16)
             s.bx = (_r & 0xFFFF) & 0xFFFF
             # 1010:3805  83c312       grp1 rm16,imm8sx
             _a = s.bx
@@ -172,7 +170,6 @@ def lifted_1010_37c2(cpu):
             _a = cpu.get_reg8(0)
             _b = mem.rb(s.ds, _o)
             _r = _a | _b
-            cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(0, _r & 0xFF)
             # 1010:3815  8a7412       mov
             _o = (s.si + 0x12) & 0xFFFF
@@ -194,10 +191,7 @@ def lifted_1010_37c2(cpu):
             _o = (s.bx) & 0xFFFF
             mem.wb(s.ss, _o, cpu.get_reg8(0))
             # 1010:3820  43           inc r16
-            _old = s.bx
-            _r = (_old + 1) & 0xFFFF
-            cpu.set_incdec_flags(_old, _r, 16, dec=False)
-            s.bx = _r
+            s.bx = (s.bx + 1) & 0xFFFF
             # 1010:3821  fece         grp4
             _old = cpu.get_reg8(6)
             _r = (_old - 1) & 0xFF
@@ -215,7 +209,6 @@ def lifted_1010_37c2(cpu):
             _a = s.bx
             _b = 0x1A0
             _r = _a + _b
-            cpu.set_add_flags(_a, _b, _r, 16)
             s.bx = (_r & 0xFFFF) & 0xFFFF
             # 1010:382B  feca         grp4
             _old = cpu.get_reg8(2)
@@ -233,10 +226,7 @@ def lifted_1010_37c2(cpu):
             cpu.set_add_flags(_a, _b, _r, 16)
             s.di = (_r & 0xFFFF) & 0xFFFF
             # 1010:3832  45           inc r16
-            _old = s.bp
-            _r = (_old + 1) & 0xFFFF
-            cpu.set_incdec_flags(_old, _r, 16, dec=False)
-            s.bp = _r
+            s.bp = (s.bp + 1) & 0xFFFF
             # 1010:3833  49           dec r16
             _old = s.cx
             _r = (_old - 1) & 0xFFFF

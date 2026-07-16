@@ -18,14 +18,13 @@ SIGNATURE = bytes.fromhex('240980e3098ae0d0e8d0e8d0e8d0e480')
 MAX_ITERATIONS = 175000  # runaway guard: fail loud, never hang
 
 
-def lifted_1010_5696(cpu):
+def lifted_1010_5696(cpu, bb=0):
     """Lifted replacement for 1010:5696."""
     # Fail loud if the entry bytes no longer match what was lifted
     # (self-modifying code / overlay swap): raises rather than running a
     # replacement for code that is no longer there.
     self_disable_if_patched(cpu, 0x5696, SIGNATURE, 'lifted_1010_5696')
     s, mem = cpu.s, cpu.mem
-    bb = 0
     # A lifted function runs SYNCHRONOUSLY to completion — unlike the
     # interpreter, no external I/O/timing advances between its blocks. A
     # loop that waits on hardware state (retrace/timer polls) would spin
@@ -37,7 +36,6 @@ def lifted_1010_5696(cpu):
             _a = cpu.get_reg8(0)
             _b = 0x9
             _r = _a & _b
-            cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(0, _r & 0xFF)
             # 1010:5698  80e309       grp1 rm8,imm8
             _a = cpu.get_reg8(3)
@@ -63,13 +61,11 @@ def lifted_1010_5696(cpu):
             _a = cpu.get_reg8(4)
             _b = 0x2
             _r = _a & _b
-            cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(4, _r & 0xFF)
             # 1010:56A8  2401         and
             _a = cpu.get_reg8(0)
             _b = 0x1
             _r = _a & _b
-            cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(0, _r & 0xFF)
             # 1010:56AA  0ac4         or
             _a = cpu.get_reg8(0)
@@ -95,19 +91,16 @@ def lifted_1010_5696(cpu):
             _a = cpu.get_reg8(7)
             _b = 0x2
             _r = _a & _b
-            cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(7, _r & 0xFF)
             # 1010:56B9  80e301       grp1 rm8,imm8
             _a = cpu.get_reg8(3)
             _b = 0x1
             _r = _a & _b
-            cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(3, _r & 0xFF)
             # 1010:56BC  0adf         or
             _a = cpu.get_reg8(3)
             _b = cpu.get_reg8(7)
             _r = _a | _b
-            cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(3, _r & 0xFF)
             # 1010:56BE  3ac3         cmp
             _a = cpu.get_reg8(0)
@@ -161,13 +154,11 @@ def lifted_1010_5696(cpu):
             _a = cpu.get_reg8(0)
             _b = 0x8
             _r = _a & _b
-            cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(0, _r & 0xFF)
             # 1010:56DC  80e401       grp1 rm8,imm8
             _a = cpu.get_reg8(4)
             _b = 0x1
             _r = _a & _b
-            cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(4, _r & 0xFF)
             # 1010:56DF  0ac4         or
             _a = cpu.get_reg8(0)

@@ -18,14 +18,13 @@ SIGNATURE = bytes.fromhex('568bef8aee518aca32edf3a559fecd75')
 MAX_ITERATIONS = 225000  # runaway guard: fail loud, never hang
 
 
-def lifted_1010_5bb0(cpu):
+def lifted_1010_5bb0(cpu, bb=0):
     """Lifted replacement for 1010:5BB0."""
     # Fail loud if the entry bytes no longer match what was lifted
     # (self-modifying code / overlay swap): raises rather than running a
     # replacement for code that is no longer there.
     self_disable_if_patched(cpu, 0x5BB0, SIGNATURE, 'lifted_1010_5bb0')
     s, mem = cpu.s, cpu.mem
-    bb = 0
     # A lifted function runs SYNCHRONOUSLY to completion — unlike the
     # interpreter, no external I/O/timing advances between its blocks. A
     # loop that waits on hardware state (retrace/timer polls) would spin
@@ -95,13 +94,11 @@ def lifted_1010_5bb0(cpu):
             _a = s.ax
             _b = s.ax
             _r = _a ^ _b
-            cpu.set_logic_flags(_r, 16)
             s.ax = (_r & 0xFFFF) & 0xFFFF
             # 1010:5BD3  32db         xor
             _a = cpu.get_reg8(3)
             _b = cpu.get_reg8(3)
             _r = _a ^ _b
-            cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(3, _r & 0xFF)
             cpu.instruction_count += 9
             bb = 4
@@ -111,14 +108,12 @@ def lifted_1010_5bb0(cpu):
             _a = cpu.get_reg8(0)
             _b = mem.rb(s.es, _o)
             _r = _a | _b
-            cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(0, _r & 0xFF)
             # 1010:5BD8  260a6401     or
             _o = (s.si + 0x1) & 0xFFFF
             _a = cpu.get_reg8(4)
             _b = mem.rb(s.es, _o)
             _r = _a | _b
-            cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(4, _r & 0xFF)
             # 1010:5BDC  03f5         add
             _a = s.si
@@ -145,7 +140,6 @@ def lifted_1010_5bb0(cpu):
             _a = s.si
             _b = 0x2
             _r = _a + _b
-            cpu.set_add_flags(_a, _b, _r, 16)
             s.si = (_r & 0xFFFF) & 0xFFFF
             # 1010:5BE8  fecd         grp4
             _old = cpu.get_reg8(5)

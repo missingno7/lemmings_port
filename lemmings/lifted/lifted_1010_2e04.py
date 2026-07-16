@@ -16,16 +16,19 @@ from dos_re.lift.runtime import (LiftRuntimeError, emulate_call, emulate_far_cal
 ENTRY = (0x1010, 0x2E04)
 SIGNATURE = bytes.fromhex('b001fe4c207555')
 MAX_ITERATIONS = 260000  # runaway guard: fail loud, never hang
+#: boundary-park resume entries (head successors + every call-site
+#: continuation — the unwind re-entry rule): address -> dispatch
+#: block index; the installer registers re-entry hooks at each.
+RESUME_ENTRIES = {"1010:2E5E": 5, "1010:2EB2": 10}
 
 
-def lifted_1010_2e04(cpu):
+def lifted_1010_2e04(cpu, bb=0):
     """Lifted replacement for 1010:2E04."""
     # Fail loud if the entry bytes no longer match what was lifted
     # (self-modifying code / overlay swap): raises rather than running a
     # replacement for code that is no longer there.
     self_disable_if_patched(cpu, 0x2E04, SIGNATURE, 'lifted_1010_2e04')
     s, mem = cpu.s, cpu.mem
-    bb = 0
     # A lifted function runs SYNCHRONOUSLY to completion — unlike the
     # interpreter, no external I/O/timing advances between its blocks. A
     # loop that waits on hardware state (retrace/timer polls) would spin
@@ -58,7 +61,6 @@ def lifted_1010_2e04(cpu):
             _a = mem.rw(s.ds, _o)
             _b = 0x8000
             _r = _a | _b
-            cpu.set_logic_flags(_r, 16)
             mem.ww(s.ds, _o, _r & 0xFFFF)
             # 1010:2E17  c7440a0800   mov rm16,imm16
             _o = (s.si + 0xA) & 0xFFFF
@@ -97,7 +99,6 @@ def lifted_1010_2e04(cpu):
             _a = mem.rb(s.ds, _o)
             _b = 0x1
             _r = _a & _b
-            cpu.set_logic_flags(_r, 8)
             mem.wb(s.ds, _o, _r & 0xFF)
             # 1010:2E4B  803e1020ff   grp1 rm8,imm8
             _o = 0x2010
@@ -128,7 +129,6 @@ def lifted_1010_2e04(cpu):
             _a = cpu.get_reg8(0)
             _b = cpu.get_reg8(0)
             _r = _a ^ _b
-            cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(0, _r & 0xFF)
             cpu.instruction_count += 1
             bb = 6
@@ -149,7 +149,6 @@ def lifted_1010_2e04(cpu):
             _a = mem.rw(s.ds, _o)
             _b = 0x2
             _r = _a | _b
-            cpu.set_logic_flags(_r, 16)
             mem.ww(s.ds, _o, _r & 0xFFFF)
             # 1010:2E67  c7440a0800   mov rm16,imm16
             _o = (s.si + 0xA) & 0xFFFF
@@ -191,7 +190,6 @@ def lifted_1010_2e04(cpu):
             _a = mem.rb(s.ds, _o)
             _b = 0x1
             _r = _a & _b
-            cpu.set_logic_flags(_r, 8)
             mem.wb(s.ds, _o, _r & 0xFF)
             # 1010:2E9F  803e1020ff   grp1 rm8,imm8
             _o = 0x2010

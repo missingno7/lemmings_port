@@ -18,14 +18,13 @@ SIGNATURE = bytes.fromhex('8d36eb0f8d1e980eb9200033ed8a6404')
 MAX_ITERATIONS = 315000  # runaway guard: fail loud, never hang
 
 
-def lifted_1010_389f(cpu):
+def lifted_1010_389f(cpu, bb=0):
     """Lifted replacement for 1010:389F."""
     # Fail loud if the entry bytes no longer match what was lifted
     # (self-modifying code / overlay swap): raises rather than running a
     # replacement for code that is no longer there.
     self_disable_if_patched(cpu, 0x389F, SIGNATURE, 'lifted_1010_389f')
     s, mem = cpu.s, cpu.mem
-    bb = 0
     # A lifted function runs SYNCHRONOUSLY to completion — unlike the
     # interpreter, no external I/O/timing advances between its blocks. A
     # loop that waits on hardware state (retrace/timer polls) would spin
@@ -45,7 +44,6 @@ def lifted_1010_389f(cpu):
             _a = s.bp
             _b = s.bp
             _r = _a ^ _b
-            cpu.set_logic_flags(_r, 16)
             s.bp = (_r & 0xFFFF) & 0xFFFF
             cpu.instruction_count += 4
             bb = 1
@@ -75,7 +73,6 @@ def lifted_1010_389f(cpu):
             _a = s.ax
             _b = 0x18
             _r = _a + _b
-            cpu.set_add_flags(_a, _b, _r, 16)
             s.ax = (_r & 0xFFFF) & 0xFFFF
             # 1010:38BF  8907         mov
             _o = (s.bx) & 0xFFFF
@@ -90,7 +87,6 @@ def lifted_1010_389f(cpu):
             _a = s.ax
             _b = 0x1E
             _r = _a + _b
-            cpu.set_add_flags(_a, _b, _r, 16)
             s.ax = (_r & 0xFFFF) & 0xFFFF
             # 1010:38CA  894702       mov
             _o = (s.bx + 0x2) & 0xFFFF
@@ -99,13 +95,9 @@ def lifted_1010_389f(cpu):
             _a = s.bx
             _b = 0x4
             _r = _a + _b
-            cpu.set_add_flags(_a, _b, _r, 16)
             s.bx = (_r & 0xFFFF) & 0xFFFF
             # 1010:38D0  45           inc r16
-            _old = s.bp
-            _r = (_old + 1) & 0xFFFF
-            cpu.set_incdec_flags(_old, _r, 16, dec=False)
-            s.bp = _r
+            s.bp = (s.bp + 1) & 0xFFFF
             cpu.instruction_count += 10
             bb = 3
         elif bb == 3:
