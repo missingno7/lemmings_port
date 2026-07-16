@@ -13,7 +13,6 @@ mygame/
   runtime.py        boot / snapshot-load wiring (EXE path, command tail, hooks install)
   hooks.py          replacement hooks: @registry.replace(cs, ip, name) thin adapters
   verification.py   per-hook continuation metadata (HookStop) for the verifier
-  frame_verify.py   frame boundaries + sample builder + reference env hooks
   input_waits.py    boundary-less input-poll loop detectors (shared by ALL drivers)
   recovered/        pure recovered game logic — NEVER imports dos_re/cpu/memory;
                     every function tagged @oracle_link (dos_re.islands)

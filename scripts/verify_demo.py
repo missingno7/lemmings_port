@@ -127,7 +127,7 @@ def main(argv=None) -> int:
     reached_gameplay = 0x0D in modes_seen
     tag = "DEMO REPLAY ORACLE-CLEAN" if cand is not None else "oracle replay"
     verdict = ("gameplay REACHED" if reached_gameplay else
-               "gameplay NOT reached — demo stale under this clock: "
+               "gameplay NOT reached -- demo stale under this clock: "
                "migrate or re-record once")
     print(f"{tag}: {total} boundaries, modes "
           f"{sorted('%02X' % x for x in modes_seen)} ({verdict})")

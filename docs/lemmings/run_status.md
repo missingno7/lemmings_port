@@ -1,7 +1,9 @@
 # Lemmings (DOS, VGA) — recovery status
 
 > **Active campaign:** the native-recovery pilot — automatic extraction of a
-> VM-less `play_native.py` — is underway; its ledger is
+> VM-less runtime — is COMPLETE at the strict-VMless stage: the runner is
+> `scripts/play_vmless.py` (EXE-independent, named per the wall it satisfies;
+> `play_native` stays reserved). Its ledger is
 > [native_pilot.md](native_pilot.md). Headline so far: **100% of the observed
 > program (163 functions, 14,027 instructions) is mechanically liftable**, and
 > every lifted function that has been exercised verifies byte-exact against
@@ -17,7 +19,9 @@ The original DOS Lemmings **boots, plays into an actual level, and renders
 correctly** (menu, briefing, and gameplay all match real-hardware references),
 with **mouse control and Adlib sound** now working. You can run it:
 
-    python scripts/play.py                    # live viewer, mouse + sound
+    python scripts/build_vmless_boot_image.py # once: EXE -> data-only boot image
+    python scripts/play_vmless.py             # strict VMless, EXE-free (recommended)
+    python scripts/play.py                    # legacy hybrid viewer (diagnostics)
     python scripts/play.py --audio off        # silent
 
 Two real emulator bugs were found and fixed to get here, both in the framework's

@@ -161,9 +161,9 @@ def main(argv=None) -> int:
         frames(200)
         log("post-ESC mode=%02X" % dos.video_mode)
     except HaltExecution:
-        log("HALT (game exited) — keeping what we collected")
+        log("HALT (game exited) -- keeping what we collected")
     except Exception as e:  # noqa: BLE001 — a collector must never lose its data
-        log("DRIVE FAILED (%s: %s) — dumping what we collected anyway"
+        log("DRIVE FAILED (%s: %s) -- dumping what we collected anyway"
             % (type(e).__name__, str(e)[:120]))
     finally:
         cpu.step = base_step

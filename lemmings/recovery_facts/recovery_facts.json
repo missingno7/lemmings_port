@@ -2,6 +2,17 @@
  "$schema_note": "Structured, evidence-backed, game-specific recovery facts (dos_re/docs/dos_re_2.0.md \u00a73). The pipeline consumes these; generated output never encodes them by hand-edit. Every fact carries provenance.",
  "game": "lemmings-vga",
  "keep_interpreted": [],
+ "code_as_data": [
+  {
+   "entry": "1010:8343",
+   "linear": "0x1198F",
+   "length": 10,
+   "kind": "code_as_data/self-checksum",
+   "why": "1010:8343 is a self-integrity routine: DS:=CS, then XOR AL over the 10 bytes at CS:188F (loop 'xor al,[cs:bx]' from bx=188F, cx=10) and store the checksum at CS:83B8/83BD via mov moffs. Those 10 bytes are recovered CODE decoded elsewhere, so the EXE-independence poison would ZERO them and the checksum would come out 00 instead of the original 3F, diverging every downstream consumer. The range is read AS DATA, so the data-only boot image must PRESERVE it rather than poison it.",
+   "evidence": "Masked oracle-vs-boot-image differential (interpreted EXE oracle vs data-only poisoned image, poison ranges masked): with the range poisoned, CS:83B8 and CS:83BD diverge at boundary 0 (oracle 3F, candidate 00); with the range declared code_as_data and preserved, the full cold2 demo is masked-clean over 932 boundaries to gameplay (mode 0Dh). Recorded 2026-07-16 (demo_l1_dig_nuke_cold2_20260715_181148).",
+   "recorded": "2026-07-16"
+  }
+ ],
  "notes": [
   "QUEUE EMPTY (2026-07-17): every function installs lifted; boundary observation is emitted instrumentation (observers + resume entries), not interpretation.",
   "THE KEEP-INTERPRETED SET IS A QUEUE OF AUTOMATION GAPS, NOT A RESTING STATE (dos_re_2.0.md \u00a73a): a completed VMless stage may not leave these interpreted. Each entry names the generic capability that dissolves it; when that capability lands, regenerate and remove the entry.",

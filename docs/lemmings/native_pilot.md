@@ -1,6 +1,10 @@
 # Native-recovery pilot — Lemmings as the first automatic-extraction target
 
-*Campaign ledger. Started 2026-07-15. Resume from here + git; see
+*Campaign ledger — APPEND-ONLY and CHRONOLOGICAL: the LATEST entry is the
+truth; earlier entries (e.g. the "native shell"/`play_native.py` naming and the
+"VM-on-the-backstop" tier) describe superseded states and were re-baselined by
+the DOS_RE 2.0 vocabulary (dos_re/docs/dos_re_2.0.md). Started 2026-07-15.
+Resume from here + git; see
 [north_star_assessment.md](../north_star_assessment.md) for the full analysis
 this pilot tests.*
 
@@ -837,3 +841,82 @@ palette on half the screen — the KNOWN deferred mid-frame palette-switch
 artifact (display-only; guest state stays byte-exact, both demo differentials
 pass through it).  Proper fix is per-scanline palette at the VIDEO ADAPTER
 stage, not the reverted raster prototype.
+
+## EXE-INDEPENDENCE WALL — M2 accepted, EXE-free strict VMless (2026-07-16)
+
+The strict-VMless runner is now PHYSICALLY independent of `vgalemmi.exe`: the
+executable goes into the recovery pipeline at build time and the runtime never
+sees it again (dos_re/docs/dos_re_2.0.md §1a′).
+
+Pipeline / artifacts:
+- `scripts/build_vmless_boot_image.py` runs the loader (PKLITE self-extractor +
+  machine-type menu, interpreted) from the EXE to the canonical
+  post-decompression entry (CS 1010:0000, game stack; 408558 loader
+  instructions), captures memory + machine state, and POISONS the recovered
+  code — every IR-decoded instruction byte is zeroed (34,711 bytes over 121
+  runs; 0 recovered code bytes remain).  Output: `generated/vmless_boot/`
+  (`memory_1mb.bin`, `state.json`, `manifest.json`).  `generated/` is
+  git-ignored (carries original-game memory).
+- One `code_as_data` range preserves the self-checksum at CS:188F (10 bytes):
+  1010:8343 XORs those bytes and stores the checksum at CS:83B8/83BD; zeroing
+  them made the checksum 00 vs the original 3F.  Declared in
+  `recovery_facts.json` (`code_as_data`), consumed by the builder — not a
+  hand-edit.
+
+EXE-free runtime:
+- `dos_re.runtime_core.create_runtime_from_image` + `dos_re.snapshot_headless.
+  load_snapshot_headless` build the runtime from the image alone
+  (`program.exe is None`).  The EXE loader (`create_runtime`/`load_mz_program`)
+  was split into modules the VMless graph never imports (runtime.py,
+  snapshot.py); `player.py` imports the loader lazily so an override keeps it
+  off the graph.
+- `lemmings/vmless_boot.py`: `load_vmless_boot` arms the interpreter poison
+  (`cpu.interp_forbidden`) from step 0 and disables the entry-signature guard
+  for the poisoned image (`cpu.code_poisoned`); `exe_access_guard` refuses the
+  EXE by name AND content hash.
+- `scripts/play_vmless.py` now consumes ONLY the boot image (no `--exe`), runs
+  the whole session inside the file-access guard, and prints the derived
+  `EXE-independence wall: HOLDS` banner.
+
+Guards / acceptance (all green):
+- `scripts/lint_vmless_independence.py` — static import-graph proof (14 modules,
+  no loader edge; lazy/deferred loader imports reported but off the load-time
+  graph).
+- `scripts/audit_vmless_boot_image.py` — no bundled executable; every recovered
+  code byte poisoned or declared `code_as_data`.
+- `scripts/acceptance_vmless.py` — M2 gate: interpreted EXE oracle vs the EXE-free
+  poisoned candidate, MASKED on the poison ranges, replaying the cold2 demo:
+  **932 boundaries masked-clean to gameplay (mode 0Dh); poison armed from step 0
+  never tripped; guard never fired.**
+- `tests/test_vmless_cleanroom.py` — boots + runs to gameplay in a temp dir with
+  the EXE physically absent; guard blocks the EXE by name and by hash; lint +
+  audit pass.  460 dos_re + 14 parent tests still green.
+
+BOTH VMless-stage walls now hold (execution + EXE-independence); M2 is accepted.
+Next: CPUless (M3) de-carrier passes on the shared recovery IR.
+
+## DOS_RE 2.0 CONSOLIDATION -- ownership cleanup between M2 and M3 (2026-07-16)
+
+Milestone re-verified with fresh runs, then consolidated (full detail:
+docs/lemmings/vmless_consolidation_audit.md):
+
+- Promoted to dos_re: EXE-independence runtime enforcement (dos_re/independence.py),
+  boot-image build core (dos_re/bootimage.py), generic independence lint +
+  boot-image audit (dos_re/tools/), EXE-free runtime core split
+  (runtime_core.py / snapshot_headless.py), ASCII-console-output lint,
+  2.0 starter scaffold (tools/new_project.py), getting_started + migration docs.
+- lemmings_port slimmed to game-specific material: inherited 1.0 method docs /
+  prompts/ / examples/ removed; pitfalls/cookbook/enhancements/post_endgame
+  promoted to dos_re/docs; dead template stubs (frame_verify, verification,
+  pilot_drive) deleted; README/START_HERE/AGENTS rewritten as 2.0 pointers.
+- template_dos_port RETIRED (README notice + banners; zero unique knowledge --
+  it is a byte-identical older subset of this repo).
+- pynuked_opl3 submodule removed from dos_re: opl3_fast is the default backend;
+  the external package is an opt-in accuracy upgrade (DOSRE_OPL3_BACKEND=nuked).
+- Mojibake fix: all runtime-printed strings ASCII-ified (em-dash rendered as
+  "ÔÇö" under legacy console codepages); regression lints in both repos.
+- DISPOSABILITY PROVEN: lifted corpus deleted and regenerated from the IR --
+  247/247 byte-identical (modulo the intended ASCII banner fix); acceptance
+  re-PASSED on the regenerated corpus (932 boundaries to gameplay).
+- Deferred extractions (demo-gated, at M3 start): the exact-park boundary
+  clock mechanism (tick_clock) and the closure-loop driver (close_corpus).

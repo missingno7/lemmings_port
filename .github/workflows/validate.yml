@@ -1,10 +1,11 @@
-# Validate the template: the docs an agent boots from, the skeleton it copies, and the pinned
-# framework it builds on. No game assets exist in CI — everything here is game-free by construction.
+# Validate the DOS_RE 2.0 reference implementation. No game assets exist in CI --
+# everything here is game-free by construction (asset-dependent tests skip
+# themselves; the clean-room acceptance needs a locally built boot image).
 name: validate
 
 on:
   push:
-    branches: [main]
+    branches: [main, dos-re-2.0]
   pull_request:
 
 jobs:
@@ -19,13 +20,11 @@ jobs:
           python-version: "3.11"
       - name: Doc links resolve (the boot sequence must not strand an agent)
         run: python dos_re/tools/check_doc_links.py . --exclude dos_re
-      - name: Adapter skeleton compiles
-        run: python -m compileall -q examples/adapter_skeleton
-      - name: Adapter skeleton passes the pure-layer audit (as shipped)
-        run: python dos_re/tools/audit_layers.py examples/adapter_skeleton/recovered
-      - name: Framework suite resolves through this repo's pythonpath wiring
+      - name: Port guardrails (layer dependencies, ASCII console output, clean-room when image present)
         run: |
           pip install pytest pytest-xdist
-          python -m pytest dos_re/tests -q -n auto
-      - name: Full-lifecycle integration (tiny_frame_game against the pinned submodule)
-        run: python dos_re/examples/tiny_frame_game/walkthrough.py
+          python -m pytest tests -q
+      - name: EXE-independence lint (static import-graph proof)
+        run: python scripts/lint_vmless_independence.py
+      - name: Framework suite resolves through this repo's pythonpath wiring
+        run: python -m pytest dos_re/tests -q -n auto

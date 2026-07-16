@@ -68,7 +68,7 @@ class HybridFrontend(player.GameFrontend):
             print(f"TRANSITIONAL HYBRID runtime: {len(installed)} lifted "
                   f"routines + {len(skip)} interpreted exception(s)"
                   f"{': ' + ', '.join(sorted(skip)) if skip else ''}.")
-            print("This is NOT a VMless runtime (dos_re_2.0.md §1a); the "
+            print("This is NOT a VMless runtime (dos_re_2.0.md section 1a); the "
                   "wall-gated runner is scripts/play_vmless.py.")
         return rt
 

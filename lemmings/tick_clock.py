@@ -245,6 +245,6 @@ def advance_boundary(rt, *, timer_irqs_per_frame: int = 3,
                 f"{cpu.s.cs & 0xFFFF:04X}:{cpu.s.ip & 0xFFFF:04X} "
                 f"(mode {rt.dos.video_mode & 0x7F:02X}).  Sample the spin, "
                 f"add the head to lemmings/input_waits.py with evidence, and "
-                f"regenerate — do not raise the budget.")
+                f"regenerate -- do not raise the budget.")
     except _BoundaryReached:
         pass

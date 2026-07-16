@@ -74,7 +74,7 @@ INPUT_WAIT_HEADS: dict[tuple[int, int], str] = {
                       "wait can begin with no edges left and only ends at a "
                       "head park; without this head it exhausts the step "
                       "budget whenever level-load phase lands badly (demo "
-                      "replay fail-loud at 1010:04B6, 2026-07-17 — the drive "
+                      "replay fail-loud at 1010:04B6, 2026-07-17 -- the drive "
                       "run had merely been phase-lucky)",
     (0x1010, 0x47B1): "DEBRIEF/results-screen press-wait cycle head (47B1: mov "
                       "ax,[0014] / test 1 / test 2 / test [1FC7] flags / jz "
@@ -86,10 +86,10 @@ INPUT_WAIT_HEADS: dict[tuple[int, int], str] = {
                       "held before the 47B1 press-wait arms; corpus env-wait "
                       "scan block 142 of 1010:4566",
     (0x1010, 0x4453): "front-end press/release wait self-loop (4453: mov "
-                      "ax,[0014] / test 7 / jnz self) — twin of 47A9 on "
+                      "ax,[0014] / test 7 / jnz self) -- twin of 47A9 on "
                       "another front-end screen; corpus env-wait scan block "
                       "72 of 1010:4566",
-    (0x1010, 0x4660): "front-end press/release wait self-loop (4660) — twin "
+    (0x1010, 0x4660): "front-end press/release wait self-loop (4660) -- twin "
                       "of 47A9; corpus env-wait scan block 119 of 1010:4566",
 }
 

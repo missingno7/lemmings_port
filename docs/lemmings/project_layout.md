@@ -51,13 +51,13 @@ level until their stage is real:
 | `lifted/functions/*.py` | generated VMless corpus | ✔ `lifted/functions/` |
 | `recovery_facts/recovery_facts.json` | authored recovery facts | ✔ `recovery_facts/` |
 | `runtime.py` | boot + snapshot + post-decompression seam | native startup / loader |
+| `vmless_boot.py` | EXE-free strict-VMless boot (data-only image, poison, file guard) | native startup (EXE-independent) |
 | `tick_clock.py` | boundary clock (scheduler seam) | native scheduler adapter |
 | `render.py` | mode 10h/0Dh decoders | native video adapter |
 | `input_waits.py` | boundary-head registry + `HEAD_KINDS` | recovery facts + scheduler |
 | `facts.py` | recovery-facts loader | stays (facts glue) |
 | `close_corpus.py`, `bisect_driver.py` | pipeline / diagnostic tooling | dev tooling |
-| `pilot_drive.py` | synthetic drive (retired from verification) | dev tooling |
-| `hooks.py`, `frame_verify.py`, `verification.py` | inherited TEMPLATE stubs (legacy hybrid tier) | prune when the hybrid tier retires |
+| `hooks.py` | legacy hybrid-tier hook registrations (imported by `runtime.py` when replacements are on) | prune when the hybrid tier retires |
 
 **Ambiguous / deferred (NOT moved arbitrarily):** `runtime.py`, `tick_clock.py`,
 `render.py`, `input_waits.py` are native-adapter candidates but still VM-bound;
@@ -69,7 +69,7 @@ They migrate when the CPUless/native stages give them a real, VM-free home.
 | Runner | Wall | Status |
 |---|---|---|
 | `scripts/play_hybrid.py` | transitional (lifted + declared interpreted exceptions) | present |
-| `scripts/play_vmless.py` | strict VMless (interpreter forbidden, from the post-decompression entry) | present |
+| `scripts/play_vmless.py` | strict VMless (interpreter forbidden) + EXE-independent (data-only boot image, no `--exe`) | present |
 | `scripts/play_cpuless.py` | strict CPUless (interpreter + CPU carrier forbidden) | RESERVED — do not create until its wall is enforced |
 | `native/play.py` | release true-native (interpreter + CPU carrier + DOS layout forbidden) | RESERVED |
 

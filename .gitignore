@@ -25,6 +25,11 @@ assets/
 # (see dos_re/docs/demos_and_snapshots.md "Where evidence lives").
 artifacts/
 
+# Generated, data-only VMless boot image: derived from the original binary at
+# build time (scripts/build_vmless_boot_image.py) and carries original-game
+# memory — same rights-conservative rule as artifacts/. Regenerate locally.
+generated/
+
 # Scratch traces, dumps, and rendered probes
 tmp_*.bin
 tmp_*.png
