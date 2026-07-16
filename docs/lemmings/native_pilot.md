@@ -1265,3 +1265,60 @@ demo-only (random inputs can't supply valid DOS state); full cold2 acceptance
 PASS (932 boundaries masked-clean, poison silent, all 76 live) -- the
 authoritative gate for the 14 INT functions.  Re-promotion deterministic;
 standalone + layer + ABI tests pass; dos_re suite 477.
+
+## M3 TIER 9 -- indirect control flow becomes recovered dispatch: 76 -> 127 (2026-07-16)
+
+The indirect-control-flow census bucket (29 fns) decomposed under EVIDENCE
+(lemmings/probe_indirect.py: oracle demo replay with probes at every
+FF-indirect site -> artifacts/lift/indirect_sites.json):
+
+- 14 fns: DIRECT FAR CALLS 9A to static 1010:8808/8822 -- no dynamism.
+  t9a: CALL FAR composes like a near call (4-byte far frame written
+  literally, static CS), retf = legal exit (uniform ret-kind; adapter far
+  variant pops IP then CS; verify_cpuless arms a far sentinel frame).
+- jmp far [1FBE] (3 fns) -> F000:FF53, the BIOS dummy-IRET: an ISR chaining
+  to the saved vector.  Honestly refused as far-vector-chain (isr tail) --
+  the interrupt-frame tier's business.
+- call ax @715B -> {6170, 6957, 6BDB} (real callbacks); jmp [si] @2911:01EA
+  -> 7 in-segment jump-table targets; 4 sites never execute in the demo.
+
+t9b: the dispatch pipeline (owner-directed shape): recovered caller ->
+generated DISPATCH registry -> direct recovered target.
+- recovered/_dyncall.py + dispatch.py (generated; no dos_re import, lazy
+  importlib resolution): dyn_exec resolves a runtime CS:IP selector; an
+  intra-function jump-table landing is a direct block transfer (_LOCAL);
+  an UNKNOWN selector raises UnknownDispatchTarget (structured witness) --
+  NEVER a CPU/lifted/interpreter fallback.
+- Dispatch entries (recovery facts; probe evidence folded 2911:01B3 in via
+  close_corpus, corpus regenerated DRY) become generated ALTERNATE ENTRIES:
+  forced block leaders, _entry_ip compat channel, RESUME_ENTRIES on the
+  adapter (installer-compatible), conservative full-bundle contract,
+  dynamic-arrival seeding (no flags defined, stack depth 0).
+- Promote driver: EVIDENCE GATE (a dyn-containing fn promotes only when
+  every observed target is dispatchable) + ATOMIC promotion of mutually
+  recursive dispatch clusters -- the seven-function 2911 sound-driver
+  threaded interpreter promoted as one unit.
+- DF-LIVE-IN DISSOLVED (49-fn bucket): DF undefined at a string op / dyn
+  site / df-livein callee makes DF a hidden _df compat input; the adapter
+  passes machine DF, composed callers pass their live df local --
+  machine-correct along every chain (owner corrections respected: flags
+  ride compat channels, never the semantic API).
+- Demo acceptance caught a real dropped contract input: lodsb writes AL
+  only, so the word-granularity write READS entry ax.  Fixed in
+  register_effects; the failing acceptance is exactly the gate working.
+
+Gates: dos_re 477 + port 21; differential 52/127 byte-exact, 0 fail; FULL
+cold2 acceptance PASS with all 127 live (sound driver through recovered
+dispatch); deterministic; play_cpuless --run-root stops at the root with a
+structured witness; closure (follows far + dyn edges): 197 reachable, 107
+promoted, 90 frontier.
+
+## M3 TIER 10 -- op-coverage tail: 127 -> 179 (2026-07-16)
+
+Exact interpreter-mirrored semantics for the last frequent-op refusals:
+xchg (86/87 rm form incl. aliased halves, 91-97 ax forms), rcl/rcr
+(the interpreter's (bits+1)-wide rotation through CF; CF-only flags, OF at
+count 1; READING caller CF refuses as flag-live-in), xlat (D7), les/lds
+(C4/C5), cmps/scas (A6/A7/AE/AF: per-iteration sub flags via a runtime
+_fmask -- a repe/repne with cx=0 touches nothing; termination on ZF; a REP
+instruction stays ONE instruction of virtual time).
