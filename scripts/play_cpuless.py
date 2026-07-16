@@ -70,8 +70,16 @@ class CpuStandaloneWitness(RuntimeError):
     Carries the witness (the frontier item); the runner NEVER falls back."""
 
 
+#: the real ``__import__`` the guard wraps -- exposed so a host-side debug
+#: action (a snapshot save that needs CPUState) can momentarily use it without
+#: tearing down the wall for the recovered runtime.
+_REAL_IMPORT = None
+
+
 def _install_import_guard() -> None:
+    global _REAL_IMPORT
     real_import = builtins.__import__
+    _REAL_IMPORT = real_import
 
     def guarded(name, *a, **k):
         base = name.split(".")
@@ -485,6 +493,10 @@ def _play(args) -> int:
                       and (ev.mod & pygame.KMOD_ALT)):
                     fullscreen = not fullscreen        # Alt+Enter
                     display.set_fullscreen(fullscreen, windowed_size=win_size)
+                elif ev.type == pygame.KEYDOWN and ev.key == pygame.K_F12:
+                    if prog.park_state is not None:     # F12: native snapshot
+                        p = _save_cpuless_snapshot(runtime, prog.park_state)
+                        print(f"snapshot saved: {p}", flush=True)
                 elif ev.type == pygame.KEYDOWN and ev.key in scancodes:
                     prog.queue_scancode(scancodes[ev.key])
                 elif ev.type == pygame.KEYUP and ev.key in scancodes:
@@ -572,6 +584,43 @@ def _write_crash_snapshot(runtime, prog) -> str:
                 if isinstance(v, dict) else v)
     (out / "crash.json").write_text(json.dumps(info, indent=1),
                                     encoding="utf-8")
+    return str(out)
+
+
+def _save_cpuless_snapshot(runtime, park_state) -> str:
+    """Write a NATIVE snapshot (memory_1mb.bin + state.json, the same format
+    play_vmless / the interpreted oracle load) from the standalone runtime's
+    current park.  The CPUless runtime has no CPU carrier, so the register
+    file comes from the boundary park_state; memory + device state come from
+    the runtime.  Lets a CPUless screen be captured and re-loaded elsewhere
+    for debugging."""
+    import time as _time
+    from types import SimpleNamespace
+    # host-side debug save: momentarily use the real import (CPUState /
+    # write_snapshot live under dos_re.cpu, which the runtime wall forbids).
+    _guard = builtins.__import__
+    if _REAL_IMPORT is not None:
+        builtins.__import__ = _REAL_IMPORT
+    try:
+        from dos_re.cpu import CPUState
+        from dos_re.snapshot import write_snapshot
+    finally:
+        builtins.__import__ = _guard
+    regs, fl, head_cs, resume_ip, _cost = park_state
+    s = CPUState(ax=regs["ax"], bx=regs["bx"], cx=regs["cx"], dx=regs["dx"],
+                 sp=regs["sp"], bp=regs["bp"], si=regs["si"], di=regs["di"],
+                 cs=head_cs & 0xFFFF, ds=regs["ds"], es=regs["es"],
+                 ss=regs["ss"], ip=resume_ip & 0xFFFF, flags=fl & 0xFFFF)
+    prog = SimpleNamespace(memory=runtime.mem, exe=None, psp_segment=0,
+                           load_segment=0, entry_cs=head_cs & 0xFFFF,
+                           entry_ip=resume_ip & 0xFFFF,
+                           initial_ss=regs["ss"], initial_sp=regs["sp"],
+                           overlay=b"")
+    shim = SimpleNamespace(cpu=SimpleNamespace(s=s, hook_names={}),
+                           program=prog, dos=runtime.dos)
+    out = ROOT / "artifacts" / ("snapshot_cpuless_%s"
+                                % _time.strftime("%Y%m%d_%H%M%S"))
+    write_snapshot(shim, out, status="cpuless-live", steps=0)
     return str(out)
 
 
