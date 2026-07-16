@@ -1,0 +1,140 @@
+"""Vectored-interrupt evidence probe (M3 interrupt-frame tier).
+
+Replays the canonical demo on the INTERPRETED ORACLE and records, at every
+game-vectored INT site (INT 60/61) execution, the IVT vector it dispatches
+through -- plus the INT 08 (timer) vector once per boundary.  This is the
+evidence that turns "vectored-int-call" refusals into composed recovered
+calls: the handler set must be promoted (IRET contract) before a containing
+function may promote.
+
+Output: artifacts/lift/vector_sites.json (evidence-backed; regenerate by
+re-running -- do not hand-edit).
+
+Usage:
+    pypy lemmings/probe_vectors.py [--demo DIR] [--boundaries N]
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+import os
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "dos_re"))
+os.environ.setdefault("DOSRE_OPL3_BACKEND", "fast")
+
+from dos_re.input_demo import InputDemoPlayback                     # noqa: E402
+from dos_re.hooks import interpret_current_instruction_without_hook  # noqa: E402
+
+from lemmings.runtime import create_lemmings_runtime, load_lemmings_snapshot  # noqa: E402
+from lemmings import tick_clock                                     # noqa: E402
+
+EXE = ROOT / "assets" / "vgalemmi.exe"
+GAME_ROOT = ROOT / "assets"
+IR = ROOT / "artifacts" / "lift" / "recovery_ir.json"
+OUT = ROOT / "artifacts" / "lift" / "vector_sites.json"
+DEFAULT_DEMO = sorted((ROOT / "artifacts" / "demos").glob("demo_l1_dig_nuke_cold2_*"))
+
+#: INT numbers owned by the game (installed vectors), not the platform.
+GAME_INTS = (0x60, 0x61)
+
+
+def _collect_sites() -> dict[tuple[int, int], dict]:
+    ir = json.loads(IR.read_text(encoding="utf-8"))
+    sites: dict[tuple[int, int], dict] = {}
+    for key, rec in ir["functions"].items():
+        cs = int(key.split(":")[0], 16)
+        for blk in rec["blocks"]:
+            for inst in blk["instructions"]:
+                by = bytes.fromhex(inst["bytes"])
+                if inst.get("kind") == "int" and len(by) >= 2 \
+                        and by[0] == 0xCD and by[1] in GAME_INTS:
+                    addr = (cs, int(inst["ip"], 16))
+                    s = sites.setdefault(addr, {
+                        "site": "%04X:%04X" % addr, "int_no": by[1],
+                        "in_functions": []})
+                    if key not in s["in_functions"]:
+                        s["in_functions"].append(key)
+    return sites
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--demo", default=str(DEFAULT_DEMO[-1]) if DEFAULT_DEMO else None)
+    ap.add_argument("--boundaries", type=int, default=None)
+    args = ap.parse_args(argv)
+
+    playback = InputDemoPlayback.load(args.demo)
+    end = int(playback.manifest.get("end_boundary") or 0)
+    total = args.boundaries if args.boundaries is not None else end + 64
+
+    if playback.is_cold_start:
+        rt = create_lemmings_runtime(str(EXE), game_root=str(GAME_ROOT),
+                                     install_replacements=False,
+                                     feed_boot_menu=True)
+    else:
+        rt = load_lemmings_snapshot(str(EXE), playback.snapshot_path(),
+                                    game_root=str(GAME_ROOT))
+
+    sites = _collect_sites()
+    observed: dict[str, dict] = {s["site"]: {} for s in sites.values()}
+    timer_vectors: dict[str, int] = {}
+    boundary = [0]
+    mem = rt.cpu.mem
+
+    def vec(n: int) -> str:
+        off = mem.rw(0, n * 4)
+        seg = mem.rw(0, n * 4 + 2)
+        return "%04X:%04X" % (seg & 0xFFFF, off & 0xFFFF)
+
+    for addr, meta in sites.items():
+        def probe(cpu, _n=meta["int_no"], _key=meta["site"]):
+            tgt = vec(_n)
+            rec = observed[_key].setdefault(
+                tgt, {"count": 0, "first_boundary": boundary[0]})
+            rec["count"] += 1
+            interpret_current_instruction_without_hook(cpu)
+
+        probe.owns_time = True
+        rt.cpu.replacement_hooks[addr] = probe
+        rt.cpu.hook_names.setdefault(addr, "probe_vec_%04X" % addr[1])
+
+    print(f"probing {len(sites)} vectored-INT sites over {total} boundaries",
+          flush=True)
+    for b in range(total):
+        boundary[0] = b
+        playback.apply_to_runtimes(b, (rt,))
+        tick_clock.advance_boundary(rt)
+        v8 = vec(8)
+        timer_vectors.setdefault(v8, b)
+        if b and b % 200 == 0:
+            print(f"  b{b}: int8={v8}", flush=True)
+
+    report = []
+    for addr in sorted(sites):
+        meta = sites[addr]
+        tgts = observed[meta["site"]]
+        report.append({**meta, "vectors": {k: tgts[k] for k in sorted(tgts)}})
+        print(f"{meta['site']} int{meta['int_no']:02X} -> "
+              f"{sorted(tgts) if tgts else 'NEVER EXECUTED'}")
+    print("INT 08 vectors over the run:",
+          {k: f"first at b{v}" for k, v in timer_vectors.items()})
+    OUT.write_text(json.dumps(
+        {"_notice": "GENERATED by lemmings/probe_vectors.py -- vectored-INT "
+                    "dispatch evidence from the canonical demo on the "
+                    "interpreted oracle.  Regenerate; do not hand-edit.",
+         "demo": Path(args.demo).name, "boundaries": total,
+         "sites": report,
+         "timer_vectors": {k: {"first_boundary": v}
+                           for k, v in timer_vectors.items()}},
+        indent=1) + "\n", encoding="utf-8")
+    print(f"wrote {OUT}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

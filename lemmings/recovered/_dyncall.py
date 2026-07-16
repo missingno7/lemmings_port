@@ -9,7 +9,7 @@ fallback path: not to a CPU, not to a lifted graph, not to an interpreter.
 DO NOT hand-edit; regenerate."""
 import importlib
 
-from .dispatch import DISPATCH
+from .dispatch import DISPATCH, HANDLERS
 
 
 class UnknownDispatchTarget(RuntimeError):
@@ -29,24 +29,24 @@ class UnknownDispatchTarget(RuntimeError):
 _cache = {}
 
 
-def dyn_exec(key, mem, plat, base, regs):
-    """Dispatch one dynamic transfer: full register bundle in, merged bundle
-    out (unwritten registers pass through), plus the callee compat channel."""
-    ent = DISPATCH.get(key)
+def _exec(table, kind, key, mem, plat, base, regs):
+    ent = table.get(key)
     if ent is None:
-        raise UnknownDispatchTarget(key, regs, base)
-    fn = _cache.get(key)
+        raise UnknownDispatchTarget(kind + " " + key, regs, base)
+    fn = _cache.get((kind, key))
     if fn is None:
-        modname, fname, entry_ip, inputs, needs_plat, df_livein = ent
+        modname, fname, entry_ip, inputs, needs_plat, df_livein, fl_livein = ent
         f = getattr(importlib.import_module(modname), fname)
 
         def fn(mem, plat, base, regs, _f=f, _e=entry_ip, _ins=inputs,
-               _np=needs_plat, _dfl=df_livein):
+               _np=needs_plat, _dfl=df_livein, _fl=fl_livein):
             kw = {r: regs[r] for r in _ins}
             if _e is not None:
                 kw["_entry_ip"] = _e
             if _dfl:
                 kw["_df"] = regs.get("_df", 0)
+            if _fl:
+                kw["_flags_in"] = regs.get("_flags_in", 2)
             if _np:
                 out, c = _f(mem, plat, _base=base, **kw)
             else:
@@ -55,5 +55,19 @@ def dyn_exec(key, mem, plat, base, regs):
             merged.update(out)
             return merged, c
 
-        _cache[key] = fn
+        _cache[(kind, key)] = fn
     return fn(mem, plat, base, regs)
+
+
+def dyn_exec(key, mem, plat, base, regs):
+    """Dispatch one dynamic near transfer: full register bundle in, merged
+    bundle out (unwritten registers pass through), plus the compat channel."""
+    return _exec(DISPATCH, "dyn", key, mem, plat, base, regs)
+
+
+def ivec_exec(key, mem, plat, base, regs):
+    """Dispatch one game-vectored interrupt (tier 12) to its recovered
+    IRET-contract handler.  The CALLER owns the interrupt frame (already
+    pushed; popped after); the handler is an ordinary recovered function
+    whose iret exits are plain returns."""
+    return _exec(HANDLERS, "ivec", key, mem, plat, base, regs)

@@ -1353,3 +1353,27 @@ boundary-or-dispatch 4, far/interrupt-return 3, isr far-vector-chain 3,
 pushf/popf 2 -- the whole frontier is the INTERRUPT-FRAME family plus
 BOUNDARY-YIELD.  Root blockers enumerated: 031E/3150 (vectored INT),
 7CBC (boundary heads), plus their contains-call shadow.
+
+## M3 TIER 12 -- the interrupt frame: 214 -> 224 (2026-07-16)
+
+Game-installed vectors are CALLS INTO GAME CODE (standing owner rule).
+Evidence first (lemmings/probe_vectors.py on the oracle demo): every
+executed INT 61 dispatches to 2911:0000 -- the sound-driver AH-service
+handler; INT 60 never fires; the INT 08 timer vector is 1010:4C47 (menu)
+then 1010:17C7 (gameplay) -- the boundary/IRQ tier's facts.
+
+- An INT 60/61 site composes the literal interrupt frame: the full FLAGS
+  word (_flags_in compat input merged over runtime-defined bits by the
+  live fmask), static CS, return offset -- then reads the RUNTIME IVT,
+  dispatches through the generated HANDLERS registry (ivec_exec) to the
+  recovered IRET-contract handler, and pops the frame with flags reloaded
+  from the possibly-handler-modified stacked word.  Unknown vector =
+  UnknownDispatchTarget witness.
+- IRET is a legal exit kind: uniform, depth-0 gated, adapter variant pops
+  IP/CS/FLAGS|0x0002 (interpreter-exact).  2911:0000, 16D4 (timer ISR)
+  and F000:FF53 (the one-instruction BIOS dummy-IRET stub) promoted.
+- _flags_in propagates transitively like _df; flags_livein functions are
+  excluded from the near-dyn registry.
+
+Remaining refusals (24 of 248): far-vector-chain 9 (ISR-tail family),
+contains-call 8, boundary-or-dispatch 4, pushf/popf 2, other-vector 1.
