@@ -920,3 +920,34 @@ docs/lemmings/vmless_consolidation_audit.md):
   re-PASSED on the regenerated corpus (932 boundaries to gameplay).
 - Deferred extractions (demo-gated, at M3 start): the exact-park boundary
   clock mechanism (tick_clock) and the closure-loop driver (close_corpus).
+
+## M3 CPULESS -- kickoff on m3-cpuless (2026-07-16)
+
+Phase 1 -- boundary-clock extraction (the deferred consolidation item):
+the exact-park mechanism (raise-unwound parks, pass-counted quotas,
+frame_gate/pacing_spin costs, sentinel/observer symmetry, budget backstop)
+moved to dos_re/boundary_clock.py (generic BoundaryClock); lemmings/
+tick_clock.py is now pure port configuration (heads from input_waits, the
+128-pass knob, the fail-loud hint).  DEMO-GATED: acceptance re-run on the
+extracted clock -- 932 boundaries masked-clean to gameplay, PASS.
+
+Phase 2 -- the de-carrier analysis foundation (dos_re/lift/cpuless.py):
+per-instruction register read/write + memory + stack effects for the 16-bit
+subset (fail-loud refusal taxonomy for the rest), per-function CPU-ABI
+inference (register INPUTS by backward may-liveness over the CFG; OUTPUTS =
+all written registers, since the boundary differential observes the full
+register file; stack-depth walk), and the corpus-wide promotion census
+(tools/cpuless_census.py -> artifacts/m3/abi_census.json).
+
+First census over the 247-function corpus:
+  leaf (fully analyzable, emitter-ready today)   53
+  calls-only (need near-call ABI composition)    46
+  blocked (named missing capabilities)          148
+  capability ranking: call-abi-composition 1014 sites,
+  port-io-platform-effect 770, int-platform-effect 187,
+  indirect-or-far-transfer 46.
+
+Next: the pilot CPUless emitter over the leaf tier -- recovered/ projections
+(no cpu.s, flags-as-values only where live, virtual-time count returned as a
+platform effect) with generated CPU-ABI adapters in the lifted slots, judged
+by the same demo differential.  Locked by dos_re/tests/test_cpuless_abi.py.
