@@ -1149,3 +1149,40 @@ instead of failing (unbounded-under-random is not a correctness verdict --
 the demo acceptance covers real behavior).  RESULT: 42 functions x 12 trials
 byte-exact (13 skips); re-promotion deterministic; suites 475 + 16; full
 cold2 acceptance recorded below.
+
+## M3 TIER 6 -- port I/O as a PLATFORM EFFECT: promotions 42 -> 62 (2026-07-16)
+
+The first platform-effect tier (dos_re_2.0.md section 4: DOS services and
+hardware become reusable adapters, not CPU state).  A recovered function that
+must reach the machine now computes over (mem, plat, *regs) and calls the
+abstract `plat` interface -- it imports NOTHING, receives no CPU object, stays
+CPU-carrier-free.
+
+- dos_re/lift/platform.py: CpuPlatform binds `plat` to the interpreter's own
+  port_reader/port_writer.  Virtual time is threaded EXACTLY: the recovered
+  body passes each effect's instruction offset (block-static: _cost + the
+  count of prior in-block instructions), and the platform sets
+  cpu.instruction_count so a time-dependent read (PIT, VGA retrace latch)
+  returns the interpreter's value.
+- emit_cpuless: IN/OUT emit plat.inp/plat.outp; port from dx or the imm8; the
+  adapter builds make_cpu_platform(cpu) and settles instruction_count at the
+  absolute total.  CalleeContract.needs_plat threads plat through composition.
+- cpuless.register_effects: IN/OUT become real dataflow (in writes ax + reads
+  dx; out reads ax/dx) with a port_io flag; no longer a refusal.
+
+Promotions 42 -> 62 (the fixpoint's 6 rounds now clear port leaves and the
+calls above them).  Refusal tail is now the remaining structural work:
+contains-call 50, df-live-in 47, contains-interrupt 29, indirect 27,
+stack-underflow 19, far-return 4.
+
+VERIFICATION BOUNDARY (important): a hardware-port function reads its port
+address and buffer pointers FROM GAME STATE; random inputs give garbage ports
+whose interpreter side effects (a stray OUT can corrupt the stack, redirecting
+RET into hundreds of unrelated instructions) the static recovery cannot and
+must not model.  So the function-level random differential verifies the 41
+pure-compute promotions byte-exact and marks the 21 port/effect functions
+DEMO-ONLY: their authoritative gate is the demo acceptance, which exercises
+real port values and full-machine state.  RESULT: full cold2 acceptance PASS
+(932 boundaries masked-clean, poison silent, all 62 live); 41/62 differential
+byte-exact; re-promotion deterministic; suites 476 + 16; layer wall holds
+(recovered/ imports no dos_re; only the adapter binds the platform).
