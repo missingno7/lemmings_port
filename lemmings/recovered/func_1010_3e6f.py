@@ -17,6 +17,14 @@ _PARITY = tuple((1 - bin(v).count('1') % 2) == 1 for v in range(256))
 def func_1010_3e6f(mem, plat, *, _base=0, _df=0, _flags_in=2, ax=0, bp=0, bx=0, cx=0, di=0, ds=0, dx=0, es=0, si=0, sp=0, ss=0):
     _cost = 0
     cf = pf = af = zf = sf = of = df = intf = False
+    af = (_flags_in & 0x10) != 0
+    cf = (_flags_in & 0x1) != 0
+    df = (_flags_in & 0x400) != 0
+    intf = (_flags_in & 0x200) != 0
+    of = (_flags_in & 0x800) != 0
+    pf = (_flags_in & 0x4) != 0
+    sf = (_flags_in & 0x80) != 0
+    zf = (_flags_in & 0x40) != 0
     df = _df != 0    # caller DF (hidden compat input, tier 9)
     _fmask = 0
     bb = 0

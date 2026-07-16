@@ -1388,3 +1388,39 @@ failures + acceptance PASS all 225 live).  ROOT CLOSURE: 197 reachable,
 (03E7/46B9/7CBC/7CE6 + the root's shadow), ret-kind-mismatch 1.  The
 standalone demo now hangs on exactly one wall: BOUNDARY-YIELD (plus the
 ISR far-vector family for IRQ delivery in the CPUless scheduler).
+
+## M3 TIER 13 -- the last wall falls: 244 -> 268/268, ROOT CLOSURE COMPLETE (2026-07-16)
+
+Every remaining structural construct dissolved in one tier:
+
+- BOUNDARY OBSERVERS: a boundary head inside a recovered body emits a
+  plat.boundary call AFTER the head instruction -- full live bundle +
+  composed flags word + absolute virtual time in; possibly parked-and-
+  resumed bundle, flags, and delivered-ISR cost out.  The standalone
+  backend parks IN-LINE through a pluggable scheduler callback (composed
+  callers keep their Python frames -- no unwind).  Parking functions (the
+  10 root-chain functions) are STANDALONE-ONLY: recovered modules emitted,
+  original lifted modules kept in the demo graph; the clean-room replay is
+  their gate -- which is the milestone's own definition.
+- ISR CHAINS: jmp far [saved-vector] dispatches the vector's recovered
+  handler (HANDLERS) on the invoker's frame; the chained iret ends the
+  interrupt.  IRET/chain exits accept any static depth (frame pops happen
+  at the merged RUNTIME sp; alt-entry seeds make mid-ISR depths artifacts).
+- MSC push-cs idiom: near CALL into a retf callee pops 4 (offset + the
+  explicitly pushed CS); depth shifts by -2.  (Same idiom the Win16 batch
+  taught liftlink.)
+- adc/sbb: carry-inclusive results through the existing interpreter-exact
+  formulas; FLAG LIVE-INS generally dissolved -- any flag read while
+  undefined makes the full word the _flags_in input and every flag local
+  initializes machine-correct from it.
+- DIRECT SELF-RECURSION (root-region 4566): conservative full-bundle self
+  contract, module-level self-call, no self-import.
+- close_corpus STATIC CALL CLOSURE: every near-call target in the IR must
+  be a census entry (found 1010:5473, the gameplay timer ISR's subroutine).
+
+CENSUS: 268 functions, 268 promotable, ZERO refusals.
+RUNTIME CLOSURE from root 1010:0000: 197 reachable, 197 promoted,
+frontier 0 -- COMPLETE.  Registry: 207 selectors, 20 alternate entries.
+Remaining for the clean-room milestone: the standalone demo scheduler in
+play_cpuless (boundary callback: inputs + timer-IRQ delivery through
+HANDLERS + per-boundary digest) and the oracle-digest acceptance script.

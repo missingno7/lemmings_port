@@ -334,6 +334,25 @@ def main() -> int:
         _write_lines(DISPATCH, dispatch_keys)
         regenerate()
 
+    # STATIC CALL CLOSURE: every direct near-call target in the IR must be a
+    # census entry (a gap here is a function the arrival discovery never saw
+    # because its only caller was itself outside the graph -- e.g. an ISR's
+    # subroutine).  Purely static, no evidence needed.
+    if IR.is_file():
+        irdoc = json.loads(IR.read_text(encoding="utf-8"))
+        have = _census()
+        missing = sorted({
+            "%s:%04X" % (key.split(":")[0], int(i["target"], 16))
+            for key, rec in irdoc["functions"].items()
+            for b in rec["blocks"] for i in b["instructions"]
+            if i.get("kind") == "call" and "target" in i
+        } - have)
+        if missing:
+            print(f"static call closure: +{len(missing)} census entries "
+                  f"{missing}", flush=True)
+            ENTRIES.write_text("\n".join(sorted(have | set(missing))) + "\n")
+            regenerate()
+
     for rnd in range(24):
         frontier = collect_frontier()
         have = _census()

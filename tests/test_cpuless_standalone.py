@@ -126,7 +126,16 @@ def test_play_cpuless_runs_promoted_function_standalone():
     assert "cost" in compat and isinstance(out, dict)
 
 
-def test_play_cpuless_unpromoted_root_is_a_witness():
+def test_play_cpuless_root_is_promoted():
+    # M3 tier 13: the game ROOT itself is a recovered CPUless function (the
+    # runtime closure from 1010:0000 is COMPLETE); loading it must succeed
+    # and its contract must speak the boundary-observer protocol (plat).
+    import inspect
     import scripts.play_cpuless as pc
+    fn = pc._load_recovered("1010:0000")
+    params = set(inspect.signature(fn).parameters)
+    assert "plat" in params and "mem" in params
+
+    # an address that is genuinely NOT a function stays a loud witness
     with pytest.raises(pc.CpuStandaloneWitness):
-        pc._load_recovered("1010:0000")   # the game root: not promoted (INT)
+        pc._load_recovered("1010:FFFF")

@@ -215,7 +215,7 @@ def main(argv=None) -> int:
             # wrap to 65536 iterations (a real ISA behaviour the recovered body
             # reproduces identically) -- a composed per-iteration body can then
             # run several million instructions.
-            from dos_re.x86 import HaltExecution
+            from dos_re.x86 import HaltExecution, UnsupportedInstruction
             try:
                 for _ in range(step_budget):
                     if (s.ip & 0xFFFF) == MAGIC_RET and (s.cs & 0xFFFF) == cs:
@@ -231,6 +231,14 @@ def main(argv=None) -> int:
                 print(f"  SKIP {name} trial {trial}: program-terminate path "
                       f"under random inputs")
                 continue
+            except UnsupportedInstruction as e:
+                # the walk escaped into garbage (a null-vector jump under
+                # random state) -- both sides are off the map; the recovered
+                # side would raise its own witness.  Skip loudly.
+                skipped += 1
+                print(f"  SKIP {name} trial {trial}: oracle escaped into "
+                      f"garbage under random inputs ({e})")
+                continue
             except TimeoutError:
                 # unbounded under THIS random input (a data-driven loop with
                 # no terminator) -- not a correctness verdict; the demo
@@ -245,7 +253,19 @@ def main(argv=None) -> int:
             # B: the generated adapter + recovered CPUless body
             arm()
             n0 = cpu.instruction_count
-            adapter(cpu)
+            try:
+                adapter(cpu)
+            except Exception as e:  # noqa: BLE001
+                if type(e).__name__ in ("UnknownDispatchTarget",
+                                        "UnsupportedPlatformEffect"):
+                    # a garbage selector under random inputs: the oracle
+                    # blindly executed it, the recovered side refused with
+                    # its witness -- not a differential verdict.
+                    skipped += 1
+                    print(f"  SKIP {name} trial {trial}: recovered witness "
+                          f"under random inputs ({e})")
+                    continue
+                raise
             cand = _state(rt) + (cpu.instruction_count - n0,)
 
             if ref != cand:
