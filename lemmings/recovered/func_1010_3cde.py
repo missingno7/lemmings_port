@@ -14,7 +14,7 @@ _PARITY = tuple((1 - bin(v).count('1') % 2) == 1 for v in range(256))
 
 def func_1010_3cde(mem, *, ax=0, bp=0, bx=0, cx=0, di=0, ds=0, si=0, sp=0, ss=0):
     _cost = 0
-    cf = pf = af = zf = sf = of = False
+    cf = pf = af = zf = sf = of = df = intf = False
     _fmask = 0
     bb = 0
     while True:
@@ -568,6 +568,8 @@ def func_1010_3cde(mem, *, ax=0, bp=0, bx=0, cx=0, di=0, ds=0, si=0, sp=0, ss=0)
                 if _gm & 0x40: zf = (_gf & 0x40) != 0
                 if _gm & 0x80: sf = (_gf & 0x80) != 0
                 if _gm & 0x800: of = (_gf & 0x800) != 0
+                if _gm & 0x200: intf = (_gf & 0x200) != 0
+                if _gm & 0x400: df = (_gf & 0x400) != 0
                 _fmask |= _gm
             _cost += _c['cost']
             sp = (sp + 2) & 0xFFFF
@@ -773,6 +775,6 @@ def func_1010_3cde(mem, *, ax=0, bp=0, bx=0, cx=0, di=0, ds=0, si=0, sp=0, ss=0)
             bb = 48
             continue
         raise AssertionError('unreachable dispatch')
-    _flags = ((0x1 if cf else 0) | (0x4 if pf else 0) | (0x10 if af else 0) | (0x40 if zf else 0) | (0x80 if sf else 0) | (0x800 if of else 0)) & _fmask
+    _flags = ((0x1 if cf else 0) | (0x4 if pf else 0) | (0x10 if af else 0) | (0x40 if zf else 0) | (0x80 if sf else 0) | (0x800 if of else 0) | (0x400 if df else 0) | (0x200 if intf else 0)) & _fmask
     return {'ax': ax & 0xFFFF, 'bp': bp & 0xFFFF, 'bx': bx & 0xFFFF, 'cx': cx & 0xFFFF, 'di': di & 0xFFFF, 'si': si & 0xFFFF}, {'flags': _flags, 'fmask': _fmask, 'cost': _cost}
 

@@ -12,7 +12,7 @@ _PARITY = tuple((1 - bin(v).count('1') % 2) == 1 for v in range(256))
 
 def func_1010_8343(mem, *, ax=0, cs=0, ds=0, sp=0, ss=0):
     _cost = 0
-    cf = pf = af = zf = sf = of = False
+    cf = pf = af = zf = sf = of = df = intf = False
     _fmask = 0
     bb = 0
     while True:
@@ -71,6 +71,6 @@ def func_1010_8343(mem, *, ax=0, cs=0, ds=0, sp=0, ss=0):
             _cost += 2
             break
         raise AssertionError('unreachable dispatch')
-    _flags = ((0x1 if cf else 0) | (0x4 if pf else 0) | (0x10 if af else 0) | (0x40 if zf else 0) | (0x80 if sf else 0) | (0x800 if of else 0)) & _fmask
+    _flags = ((0x1 if cf else 0) | (0x4 if pf else 0) | (0x10 if af else 0) | (0x40 if zf else 0) | (0x80 if sf else 0) | (0x800 if of else 0) | (0x400 if df else 0) | (0x200 if intf else 0)) & _fmask
     return {'ax': ax & 0xFFFF, 'bx': bx & 0xFFFF, 'cx': cx & 0xFFFF, 'ds': ds & 0xFFFF}, {'flags': _flags, 'fmask': _fmask, 'cost': _cost}
 

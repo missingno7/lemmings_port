@@ -1116,3 +1116,36 @@ functions import each other, never dos_re); independence lint PASS; suites
 475 + 16; full cold2 acceptance recorded below.  Refusal tail now: port-io
 67, contains-interrupt 28, contains-call 78 (further DAG depth needs the
 op-coverage tail: shifts, string ops, mul/div), indirect 18.
+
+## M3 TIER 5 -- shifts, string ops, mul/div: promotions 15 -> 42 (2026-07-16)
+
+Op-coverage tier, every semantic mirrored from the INTERPRETER (the oracle):
+- SHIFTS/ROTATES (shl/shr/sar/rol/ror; by 1, imm, or CL): closed-form with
+  count &= 0x1F; count==0 touches NO flags (flag writes and the fmask update
+  are emitted INSIDE the nonzero guard -- the dynamic mask earns its keep);
+  shl/shr/sar set CF+ZF/SF/PF (AF untouched), rotates CF only; OF only
+  defined at count==1.  The must-defined analysis knows the static cases
+  (imm/1 counts define flags; CL counts define nothing).  rcl/rcr still
+  refuse (CF-through chains).
+- FLAG-CONTROL: clc/stc/cld/std/cli/sti as locals; DF (0x400) and IF (0x200)
+  join the compat mask; composed-call merges propagate them.
+- STRING OPS (lods/stos/movs +- rep): direction from the df local; the gate
+  refuses "df-live-in" unless cld/std defines DF in-body before use.  A REP
+  instruction counts as ONE instruction in the oracle's virtual time (per
+  cpu.step), so the static per-block cost stays exact regardless of CX.
+- MUL/IMUL (CF=OF=carry only, other flags untouched -- as the interpreter),
+  DIV (no flags; fail-loud ZeroDivision/Overflow like the interpreter), NOP.
+
+Composition cascaded: fixpoint now runs 6 rounds; promotions 15 -> 33
+(shifts+strings) -> 42 (+mul/div/nop).  Refusal tail is now structural:
+contains-call 68 (blocked by port-io/INT callees), port-io 67, interrupt 28,
+indirect 18, df-live-in 12 (DF as a contract input -- small future tier),
+stack-underflow 4, far-return 2, pushf/popf 1.
+
+verify_cpuless hardening: the scratch data window is filled with SEEDED
+pseudorandom bytes (a zeroed window starves data-driven scans of their
+terminators); budget-exhaustion under a random input SKIPs the trial loudly
+instead of failing (unbounded-under-random is not a correctness verdict --
+the demo acceptance covers real behavior).  RESULT: 42 functions x 12 trials
+byte-exact (13 skips); re-promotion deterministic; suites 475 + 16; full
+cold2 acceptance recorded below.
