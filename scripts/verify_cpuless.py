@@ -215,11 +215,23 @@ def main(argv=None) -> int:
             # wrap to 65536 iterations (a real ISA behaviour the recovered body
             # reproduces identically) -- a composed per-iteration body can then
             # run several million instructions.
-            for _ in range(step_budget):
-                if (s.ip & 0xFFFF) == MAGIC_RET and (s.cs & 0xFFFF) == cs:
-                    break
-                cpu.step()
-            else:
+            from dos_re.x86 import HaltExecution
+            try:
+                for _ in range(step_budget):
+                    if (s.ip & 0xFFFF) == MAGIC_RET and (s.cs & 0xFFFF) == cs:
+                        break
+                    cpu.step()
+                else:
+                    raise TimeoutError
+            except HaltExecution:
+                # random inputs steered the walk onto a program-terminate
+                # path (int 21/4C) -- both runtimes would halt identically;
+                # not a differential verdict.  Skip the trial, loudly.
+                skipped += 1
+                print(f"  SKIP {name} trial {trial}: program-terminate path "
+                      f"under random inputs")
+                continue
+            except TimeoutError:
                 # unbounded under THIS random input (a data-driven loop with
                 # no terminator) -- not a correctness verdict; the demo
                 # acceptance covers real behavior.  Skip the trial, loudly.

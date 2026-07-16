@@ -35,6 +35,8 @@ def lifted_1010_5017(cpu, bb=0):
     # exit flags: touched bits from the compat channel, rest preserved
     s.flags = (s.flags & ~_compat['fmask']) | _compat['flags'] | 0x0002
     # historical RET ABI + exact virtual time (owns_time contract)
+    # (an unbalanced body already wrote its runtime sp back above,
+    # so the pop reads the return address exactly where it now is)
     s.ip = cpu.pop()
     cpu.instruction_count = _entry + _compat['cost']
 

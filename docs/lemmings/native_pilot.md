@@ -1322,3 +1322,34 @@ count 1; READING caller CF refuses as flag-live-in), xlat (D7), les/lds
 (C4/C5), cmps/scas (A6/A7/AE/AF: per-iteration sub flags via a runtime
 _fmask -- a repe/repne with cx=0 touches nothing; termination on ZF; a REP
 instruction stays ONE instruction of virtual time).
+
+## M3 TIER 11 -- stack-args ABI: 179 -> 214 (2026-07-16)
+
+The tier-2 balance rule generalizes into a real stack-argument contract:
+
+- NEGATIVE depth is legal: pops below the entry depth read the caller's
+  frame -- literal, byte-exact memory (the composed model wrote the
+  return-address bytes there literally, so even ret-addr-as-data idioms
+  reproduce exactly).
+- An unbalanced or varying exit makes sp a REAL CONTRACT OUTPUT: the body
+  returns its runtime sp; the adapter pops the return address exactly
+  where it now is, then applies a uniform ret N.
+- Depth is a SET per address (conditional pops before a join fork the
+  tracker); correlated caller/callee branches that would explode the set
+  WIDEN TO UNKNOWN instead of refusing -- the runtime sp local is exact on
+  every executed path, only the static exit-delta contract degrades.
+- Composition forks on the callee's sp_deltas; unknown-delta callees make
+  downstream depths unknown; the dispatch registry stays restricted to
+  BALANCED near-return functions.
+
+The 19 stack-underflow functions (VGA palette/DAC helpers popping
+caller-pushed values around 53CA/5425/69AA) and their loop-calling parents
+(531E/536C) promoted; callee-sp-escape, unbounded-depth and the
+inconsistent-join buckets all dissolved.  verify_cpuless: a random walk
+onto the int 21/4C program-terminate path now SKIPs loudly.
+
+Remaining refusals (34 of 248): contains-call 14 (cascade), vectored-int 8,
+boundary-or-dispatch 4, far/interrupt-return 3, isr far-vector-chain 3,
+pushf/popf 2 -- the whole frontier is the INTERRUPT-FRAME family plus
+BOUNDARY-YIELD.  Root blockers enumerated: 031E/3150 (vectored INT),
+7CBC (boundary heads), plus their contains-call shadow.
