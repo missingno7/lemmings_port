@@ -15,7 +15,11 @@ def func_f000_ff53(mem, *, sp=0, ss=0):
     cf = pf = af = zf = sf = of = df = intf = False
     _fmask = 0
     bb = 0
+    _iters = 0
     while True:
+        _iters += 1
+        if _iters > 20000000:
+            raise RuntimeError('CPUless dispatch spin in F000:FF53 (block %d, cost %d): loop exceeded 20000000 iterations -- an unbounded wait (interrupt-updated flag, or a wrong port after a state divergence)' % (bb, _cost))
         if bb == 0:  # F000:FF53
             _cost += 1
             break

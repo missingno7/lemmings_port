@@ -15,7 +15,11 @@ def func_1010_5726(mem, *, bp=0, cx=0, di=0, ds=0, dx=0, sp=0, ss=0):
     cf = pf = af = zf = sf = of = df = intf = False
     _fmask = 0
     bb = 0
+    _iters = 0
     while True:
+        _iters += 1
+        if _iters > 20000000:
+            raise RuntimeError('CPUless dispatch spin in 1010:5726 (block %d, cost %d): loop exceeded 20000000 iterations -- an unbounded wait (interrupt-updated flag, or a wrong port after a state divergence)' % (bb, _cost))
         if bb == 0:  # 1010:5726
             bx = mem.rw(ds, ((di) & 0xFFFF))
             _a = bx

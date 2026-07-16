@@ -1446,3 +1446,32 @@ No CPU8086, no interpreter, no lifted graph, no EXE.
 Remaining for the formal milestone close: the demo-replay scheduler
 (playback events instead of host input) + per-boundary oracle-digest
 acceptance (acceptance_cpuless.py).
+
+## M3 -- CLEAN-ROOM MILESTONE COMPLETE: standalone byte-exact (2026-07-16)
+
+play_cpuless replays the canonical cold2 demo BYTE-EXACT against the
+interpreted oracle over all 964 boundaries (boot -> gameplay -> nuke ->
+menu) with no CPU carrier, no interpreter, no lifted graph, no VM.  The
+standalone recovered program IS the game.
+
+The last bug was a STANDALONE-SCHEDULER bug (not a lifter bug -- the VMless
+demo stayed byte-exact throughout, which is exactly how it was diagnosed):
+a recovered ISR using the "pushf; push cs; push resume; jmp far [saved]"
+call-old-handler idiom (menu timer 4C47 -> mouse poll 418C) relies on its
+caller to RE-DISPATCH at the resume address after the chained handler's
+iret.  The VM does this via its fetch/dispatch loop + RESUME hooks; the
+standalone _deliver ran the handler once and stopped, so the mouse never
+updated (glitches -> corrupted selector -> the 6CFC witness).  Fix
+(play_cpuless._deliver): a re-dispatch loop mirroring the VM -- run the
+handler, pop its iret frame, follow the resume (via the DISPATCH registry's
+alternate entries) until control returns to the interrupted point.
+
+Also landed: crash snapshots (generated/cpuless_crash_<ts>/: memory image +
+last-park bundle + witness selector/regs); acceptance_cpuless.py (the
+clean-room lockstep gate that localized the bug); and a generic
+dispatch-loop iteration cap in the CPUless emitter (an unbounded spin fails
+loud with the function + block instead of freezing).
+
+Next: broaden the closure demos (other levels/inputs) through
+acceptance_cpuless; then M4 (DOS-layout-less) -- replace the 1MB byte-image
+with native data structures.

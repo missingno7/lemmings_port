@@ -15,7 +15,11 @@ def func_1010_4ff8(mem, *, ds=0, ss=0):
     cf = pf = af = zf = sf = of = df = intf = False
     _fmask = 0
     bb = 0
+    _iters = 0
     while True:
+        _iters += 1
+        if _iters > 20000000:
+            raise RuntimeError('CPUless dispatch spin in 1010:4FF8 (block %d, cost %d): loop exceeded 20000000 iterations -- an unbounded wait (interrupt-updated flag, or a wrong port after a state divergence)' % (bb, _cost))
         if bb == 0:  # 1010:4FF8
             si = 0x4960 & 0xFFFF
             cx = 0xA

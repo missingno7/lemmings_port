@@ -19,7 +19,11 @@ def func_1010_106e(mem, plat, *, _base=0, bp=0, bx=0, cx=0, di=0, ds=0, dx=0, es
     cf = pf = af = zf = sf = of = df = intf = False
     _fmask = 0
     bb = 0
+    _iters = 0
     while True:
+        _iters += 1
+        if _iters > 20000000:
+            raise RuntimeError('CPUless dispatch spin in 1010:106E (block %d, cost %d): loop exceeded 20000000 iterations -- an unbounded wait (interrupt-updated flag, or a wrong port after a state divergence)' % (bb, _cost))
         if bb == 0:  # 1010:106E
             ax = 0x3
             _ib = {'ax': ax, 'bx': bx, 'cx': cx, 'dx': dx, 'si': si, 'di': di, 'bp': bp, 'ds': ds, 'es': es, '_flags': ((0x1 if cf else 0) | (0x4 if pf else 0) | (0x10 if af else 0) | (0x40 if zf else 0) | (0x80 if sf else 0) | (0x800 if of else 0) | (0x400 if df else 0) | (0x200 if intf else 0))}

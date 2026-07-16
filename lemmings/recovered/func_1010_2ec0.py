@@ -25,7 +25,11 @@ def func_1010_2ec0(mem, plat, *, _base=0, _flags_in=2, bp=0, cx=0, di=0, ds=0, d
     zf = (_flags_in & 0x40) != 0
     _fmask = 0
     bb = 0
+    _iters = 0
     while True:
+        _iters += 1
+        if _iters > 20000000:
+            raise RuntimeError('CPUless dispatch spin in 1010:2EC0 (block %d, cost %d): loop exceeded 20000000 iterations -- an unbounded wait (interrupt-updated flag, or a wrong port after a state divergence)' % (bb, _cost))
         if bb == 0:  # 1010:2EC0
             ax = mem.rw(ds, ((si) & 0xFFFF))
             bx = mem.rw(ds, ((si + 2) & 0xFFFF))

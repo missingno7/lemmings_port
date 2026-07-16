@@ -1,0 +1,224 @@
+"""acceptance_cpuless.py -- the M3 clean-room gate: the STANDALONE CPUless
+program vs the interpreted oracle, in lockstep over the recorded demo.
+
+  * ORACLE     -- the interpreted original, booted from vgalemmi.exe (this
+                  side IS allowed the EXE and the interpreter: it is the
+                  acceptance tool, not the standalone runner);
+  * CANDIDATE  -- the recovered program (StandaloneProgram) booted from the
+                  GENERATED data-only image: no EXE, no CPU carrier, no
+                  interpreter, no lifted graph; demo inputs at parks, timer
+                  IRQs through the game's own recovered ISRs (HANDLERS).
+
+At every tick boundary both sides digest (register file + poison-masked
+memory) and must agree byte-exactly.  On the first divergence the tool
+reports the register diffs, the first differing memory ranges, and writes
+both frames + both memory images to artifacts/cpuless_divergence/.
+
+Usage:
+    pypy scripts/acceptance_cpuless.py [--boundaries N]
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+import os
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "dos_re"))
+os.environ.setdefault("DOSRE_OPL3_BACKEND", "fast")
+
+from dos_re.input_demo import InputDemoPlayback  # noqa: E402
+
+from lemmings.runtime import create_lemmings_runtime  # noqa: E402
+from lemmings.vmless_boot import BOOT_DIR, load_manifest  # noqa: E402
+from lemmings import tick_clock  # noqa: E402
+
+# the standalone engine -- imported WITHOUT arming the import guard (this
+# tool hosts the oracle, so it may not restrict itself; the guard belongs to
+# the standalone runner, not the acceptance harness).
+import scripts.play_cpuless as pc  # noqa: E402
+
+DEMO = sorted((ROOT / "artifacts" / "demos").glob("demo_l1_dig_nuke_cold2_*"))[-1]
+GAME_ROOT = ROOT / "assets"
+EXE = GAME_ROOT / "vgalemmi.exe"
+OUT = ROOT / "artifacts" / "cpuless_divergence"
+
+REGS = ("ax", "bx", "cx", "dx", "si", "di", "bp", "sp", "ds", "es", "ss",
+        "cs", "ip")
+
+
+def _poison_mask(manifest: dict) -> bytearray:
+    mask = bytearray(b"\xff" * 0x100000)
+    for start, length in manifest["poison"]["ranges"]:
+        for i in range(start, start + length):
+            mask[i] = 0
+    return mask
+
+
+def _masked(mem_bytes, mask):
+    return bytes(a & m for a, m in zip(mem_bytes, mask))
+
+
+def _digest(reg_tuple, flags, mem_bytes, mask) -> str:
+    h = hashlib.sha1()
+    h.update(repr(reg_tuple).encode())
+    h.update(("%04X" % (flags & 0x0FFF)).encode())
+    h.update(_masked(mem_bytes, mask))
+    return h.hexdigest()
+
+
+def _oracle_state(rt):
+    s = rt.cpu.s
+    return tuple(getattr(s, r) & 0xFFFF for r in REGS), s.flags & 0xFFFF
+
+
+def _cand_state(prog):
+    regs, fl, head_cs, resume_ip, _cost = prog.park_state
+    vals = []
+    for r in REGS:
+        if r == "cs":
+            vals.append(head_cs & 0xFFFF)
+        elif r == "ip":
+            vals.append(resume_ip & 0xFFFF)
+        else:
+            vals.append(regs[r] & 0xFFFF)
+    return tuple(vals), fl & 0xFFFF
+
+
+def _mem_diff_ranges(a, b, mask, limit=20):
+    out = []
+    i, n = 0, min(len(a), len(b), len(mask))
+    while i < n and len(out) < limit:
+        if mask[i] and a[i] != b[i]:
+            j = i
+            while j < n and (not mask[j] or a[j] != b[j]) and j - i < 4096:
+                j += 1
+            out.append((i, j - i))
+            i = j
+        else:
+            i += 1
+    return out
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--boundaries", type=int, default=None)
+    args = ap.parse_args(argv)
+
+    manifest = load_manifest(BOOT_DIR)
+    mask = _poison_mask(manifest)
+
+    pb_ref = InputDemoPlayback.load(DEMO)
+    pb_cand = InputDemoPlayback.load(DEMO)
+    end = int(pb_ref.manifest.get("end_boundary") or 0)
+    total = args.boundaries if args.boundaries is not None else end + 48
+
+    print(f"M3 clean-room acceptance: standalone CPUless vs interpreted "
+          f"oracle, {total} boundaries, demo {DEMO.name}")
+
+    # ORACLE side.
+    ref = create_lemmings_runtime(str(EXE), game_root=str(GAME_ROOT),
+                                  install_replacements=False,
+                                  feed_boot_menu=True)
+
+    # CANDIDATE side: the standalone engine, demo-driven.
+    runtime = pc._boot_runtime()
+    meta = json.loads((BOOT_DIR / "state.json").read_text(encoding="utf-8"))
+    boot = meta.get("cpu", {})
+    heads = tick_clock._heads()
+    quota = tick_clock.PASSES_PER_BOUNDARY
+    costs = {k: (quota if kind == "frame_gate" else 1)
+             for k, kind in heads.items()}
+    prog = pc.StandaloneProgram(runtime, costs, quota, timer_irqs=3)
+    fn = pc._load_recovered("1010:0000")
+    import inspect
+    params = set(inspect.signature(fn).parameters)
+    regs = {r: boot.get(r, 0)
+            for r in ("ax", "bx", "cx", "dx", "si", "di", "bp", "sp",
+                      "ds", "es", "ss", "cs") if r in params}
+    if "_flags_in" in params:
+        regs["_flags_in"] = boot.get("flags", 2)
+    if "_df" in params:
+        regs["_df"] = (boot.get("flags", 0) >> 10) & 1
+
+    from types import SimpleNamespace
+    cand_shim = SimpleNamespace(dos=runtime.dos)
+
+    def cand_deliver(_rt, sc):
+        prog.queue_scancode(sc)
+
+    # boundary 0: inputs before launch; start() primes the boot-point IRQ
+    # batch (oracle order: IRQs first, then run) and parks at boundary 0.
+    pb_cand.apply_to_runtimes(0, (cand_shim,), deliver=cand_deliver)
+    prog.start(fn, regs)
+
+    clean = 0
+    for b in range(total):
+        pb_ref.apply_to_runtimes(b, (ref,))
+        tick_clock.advance_boundary(ref)
+
+        if b > 0:
+            pb_cand.apply_to_runtimes(b, (cand_shim,), deliver=cand_deliver)
+            if not prog.advance_boundary():
+                print(f"CANDIDATE STOPPED at boundary {b}: {prog.error}")
+                path = pc._write_crash_snapshot(runtime, prog)
+                print(f"crash snapshot: {path}")
+                return 3
+
+        r_regs, r_fl = _oracle_state(ref)
+        c_regs, c_fl = _cand_state(prog)
+        d_ref = _digest(r_regs, r_fl, ref.cpu.mem.data, mask)
+        d_cand = _digest(c_regs, c_fl, runtime.mem.data, mask)
+        if d_ref == d_cand:
+            clean += 1
+            if b and b % 100 == 0:
+                print(f"  b{b}: clean (mode "
+                      f"{ref.dos.video_mode & 0x7F:02X})", flush=True)
+            continue
+
+        print(f"DIVERGENCE at boundary {b} "
+              f"(oracle mode {ref.dos.video_mode & 0x7F:02X}):")
+        cregs, _cfl, chc, crip, _cc = prog.park_state
+        print(f"  candidate park: cs={chc:04X} ip={crip:04X} "
+              f"ds={cregs['ds']:04X} es={cregs['es']:04X} "
+              f"ss={cregs['ss']:04X} sp={cregs['sp']:04X}")
+        print(f"  oracle   park: cs={ref.cpu.s.cs:04X} ip={ref.cpu.s.ip:04X} "
+              f"ds={ref.cpu.s.ds:04X} es={ref.cpu.s.es:04X} "
+              f"ss={ref.cpu.s.ss:04X} sp={ref.cpu.s.sp:04X}")
+        for name, rv, cv in zip(REGS, r_regs, c_regs):
+            if rv != cv:
+                print(f"  {name}: oracle {rv:04X} != cpuless {cv:04X}")
+        if r_fl != c_fl:
+            print(f"  flags: oracle {r_fl:04X} != cpuless {c_fl:04X}")
+        ranges = _mem_diff_ranges(ref.cpu.mem.data, runtime.mem.data, mask)
+        for start, length in ranges:
+            print(f"  mem diff @ {start:06X} ({start >> 4:04X}0-ish seg), "
+                  f"{length} bytes")
+        OUT.mkdir(parents=True, exist_ok=True)
+        (OUT / "oracle_mem.bin").write_bytes(bytes(ref.cpu.mem.data))
+        (OUT / "cpuless_mem.bin").write_bytes(bytes(runtime.mem.data))
+        (OUT / "report.json").write_text(json.dumps({
+            "boundary": b,
+            "reg_diffs": {n: {"oracle": rv, "cpuless": cv}
+                          for n, rv, cv in zip(REGS, r_regs, c_regs)
+                          if rv != cv},
+            "flags": {"oracle": r_fl, "cpuless": c_fl},
+            "mem_ranges": ranges}, indent=1), encoding="utf-8")
+        print(f"  wrote {OUT} (both memory images + report.json)")
+        prog.stop()
+        return 2
+
+    prog.stop()
+    print(f"M3 CLEAN-ROOM ACCEPTANCE PASS: {clean}/{total} boundaries "
+          f"byte-exact (regs+flags+masked memory) -- the standalone "
+          f"recovered program IS the game for this demo.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

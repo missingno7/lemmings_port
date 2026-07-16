@@ -24,7 +24,11 @@ def func_1010_1a7b(mem, plat, *, _base=0, _df=0, ax=0, bp=0, bx=0, cs=0, ds=0, s
     df = _df != 0    # caller DF (hidden compat input, tier 9)
     _fmask = 0
     bb = 0
+    _iters = 0
     while True:
+        _iters += 1
+        if _iters > 20000000:
+            raise RuntimeError('CPUless dispatch spin in 1010:1A7B (block %d, cost %d): loop exceeded 20000000 iterations -- an unbounded wait (interrupt-updated flag, or a wrong port after a state divergence)' % (bb, _cost))
         if bb == 0:  # 1010:1A7B
             sp = (sp - 2) & 0xFFFF
             mem.ww(ss, sp, ds)

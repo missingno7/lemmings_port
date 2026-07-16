@@ -97,7 +97,11 @@ def func_1010_4566(mem, plat, *, _base=0, _entry_ip=None, _df=0, _flags_in=2, ax
     df = _df != 0    # caller DF (hidden compat input, tier 9)
     _fmask = 0
     bb = 109 if _entry_ip is None else _ENTRIES[_entry_ip]
+    _iters = 0
     while True:
+        _iters += 1
+        if _iters > 20000000:
+            raise RuntimeError('CPUless dispatch spin in 1010:4566 (block %d, cost %d): loop exceeded 20000000 iterations -- an unbounded wait (interrupt-updated flag, or a wrong port after a state divergence)' % (bb, _cost))
         if bb == 0:  # 1010:00FB
             sp = (sp - 2) & 0xFFFF
             mem.ww(ss, sp, 0x00FE)

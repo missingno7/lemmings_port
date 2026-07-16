@@ -190,6 +190,10 @@ class StandaloneProgram:
         self.done = False
         self.error = None
         self.boundaries = 0
+        #: state at the CURRENT park: (regs, flags_word, head_cs, resume_ip,
+        #: abs_cost) -- the lockstep differential digests it, and the crash
+        #: dump preserves it.
+        self.park_state = None
         runtime.boundary_cb = self._on_head
         self._thread = None
 
@@ -197,6 +201,37 @@ class StandaloneProgram:
 
     def start(self, fn, regs) -> None:
         import threading
+
+        # BOOT-POINT PRIMING (oracle alignment): the oracle's boundary
+        # sequence is IRQs FIRST, then run to the park.  Deliver any queued
+        # boundary-0 scancodes and the first frame's timer IRQs against the
+        # BOOT register bundle -- the ISR frames land on the boot stack
+        # exactly where deliver_interrupt puts them -- then launch the root
+        # with the (possibly ISR-modified) state and the ISR cost already
+        # on the clock.
+        fl = regs.get("_flags_in", 2)
+        bundle = {r: regs.get(r, 0) for r in self.DYN}
+        boot_cs = regs.get("cs", 0)
+        boot_ip = 0
+        base = 0
+        pending, self._scancodes = self._scancodes, []
+        for sc in pending:
+            self.runtime.dos.current_scancode = sc & 0xFF
+            self.runtime.dos.kbd_output_buffer_full = True
+            self.runtime.dos.note_bios_keystroke(sc & 0xFF)
+            bundle, fl, c = self._deliver(9, bundle, fl, boot_cs, boot_ip,
+                                          base)
+            base += c
+        for _ in range(self.timer_irqs):
+            bundle, fl, c = self._deliver(8, bundle, fl, boot_cs, boot_ip,
+                                          base)
+            base += c
+        self.runtime.clock += base
+        for r in self.DYN:
+            if r in regs:
+                regs[r] = bundle[r]
+        if "_flags_in" in regs:
+            regs["_flags_in"] = fl
 
         def run():
             from dos_re.x86 import HaltExecution
@@ -211,7 +246,7 @@ class StandaloneProgram:
 
         self._thread = threading.Thread(target=run, daemon=True)
         self._thread.start()
-        self._parked.wait()             # run to the FIRST park
+        self._parked.wait()             # run to the FIRST park (boundary 0)
         self._parked.clear()
 
     def _on_head(self, head_cs, head_ip, resume_ip, regs, abs_cost):
@@ -220,6 +255,7 @@ class StandaloneProgram:
         extra = 0
         if self._left <= 0:
             self.boundaries += 1
+            self.park_state = (dict(regs), fl, head_cs, resume_ip, abs_cost)
             self._parked.set()          # hand the world to the shell
             self._resume.wait()
             self._resume.clear()
@@ -231,6 +267,9 @@ class StandaloneProgram:
             for sc in pending:
                 self.runtime.dos.current_scancode = sc & 0xFF
                 self.runtime.dos.kbd_output_buffer_full = True
+                # a game-installed INT 9 may or may not chain to the BIOS:
+                # mirror deliver_scancode and fill the type-ahead buffer too
+                self.runtime.dos.note_bios_keystroke(sc & 0xFF)
                 regs, fl, c = self._deliver(9, regs, fl, head_cs, resume_ip,
                                             abs_cost + extra)
                 extra += c
@@ -241,14 +280,27 @@ class StandaloneProgram:
         return regs, fl, extra
 
     def _deliver(self, num, regs, fl, cs_at, ip_at, base):
-        """Invoke the game's own recovered handler for hardware interrupt
-        ``num`` on the live stack: literal frame push, HANDLERS dispatch,
-        frame pop with the (possibly handler-edited) stacked flags word."""
+        """Deliver hardware interrupt ``num`` exactly as the VM's dispatch
+        loop would -- the RE-DISPATCH that a recovered ISR relies on.
+
+        Push the interrupt frame (return = ``cs_at:ip_at``), then loop:
+        run the recovered handler at the current CS:IP, pop the iret frame
+        it leaves (its own ``iret`` is the caller's ABI, not the body's),
+        and if that returns to a GAME address -- a resume/alternate entry
+        such as a ``pushf; push cs; push resume; jmp far [saved]`` chain's
+        continuation (4C70), or a chained handler -- DISPATCH there too.
+        Stop when control returns to the interrupted ``cs_at:ip_at``.  This
+        is what the VM does implicitly via its fetch/dispatch loop and the
+        installed RESUME hooks; the standalone must do it explicitly."""
+        from lemmings.recovered.dispatch import DISPATCH, HANDLERS
+        from lemmings.recovered._dyncall import dyn_exec, ivec_exec
         mem = self.runtime.mem
         vo = mem.rw(0, num * 4)
         vs = mem.rw(0, num * 4 + 2)
-        sp, ss = regs["sp"], regs["ss"]
-        sp = (sp - 2) & 0xFFFF
+        if vs == 0 and vo == 0:
+            return regs, fl, 0          # unset vector: a hardware no-op
+        ss = regs["ss"]
+        sp = (regs["sp"] - 2) & 0xFFFF
         mem.ww(ss, sp, fl & 0xFFFF)
         sp = (sp - 2) & 0xFFFF
         mem.ww(ss, sp, cs_at & 0xFFFF)
@@ -256,19 +308,43 @@ class StandaloneProgram:
         mem.ww(ss, sp, ip_at & 0xFFFF)
         bundle = {r: regs[r] for r in self.DYN}
         bundle["sp"] = sp
-        bundle["cs"] = vs
         bundle["_df"] = (fl >> 10) & 1
         bundle["_flags_in"] = fl & ~0x0300      # IF/TF cleared for the ISR
-        out, compat = self._ivec("%04X:%04X" % (vs, vo), mem, self.runtime,
-                                 base, bundle)
-        nsp = out["sp"]
-        nfl = mem.rw(ss, (nsp + 4) & 0xFFFF) | 0x0002
+        cs, ip = vs, vo
+        cost = 0
+        for _ in range(256):                     # re-dispatch depth guard
+            key = "%04X:%04X" % (cs & 0xFFFF, ip & 0xFFFF)
+            bundle["cs"] = cs & 0xFFFF
+            if key in HANDLERS:
+                out, compat = ivec_exec(key, mem, self.runtime, base + cost,
+                                        bundle)
+            elif key in DISPATCH:
+                out, compat = dyn_exec(key, mem, self.runtime, base + cost,
+                                       bundle)
+            else:
+                from scripts.play_cpuless import CpuStandaloneWitness
+                raise CpuStandaloneWitness(
+                    "ISR re-dispatch reached %s: no recovered handler / "
+                    "resume entry (register it as a dispatch/resume fact)"
+                    % key)
+            bundle = out
+            cost += compat["cost"]
+            # the recovered handler ended at its iret frame; pop it here
+            nsp = bundle["sp"]
+            rip = mem.rw(ss, nsp)
+            rcs = mem.rw(ss, (nsp + 2) & 0xFFFF)
+            fl = mem.rw(ss, (nsp + 4) & 0xFFFF) | 0x0002
+            bundle["sp"] = (nsp + 6) & 0xFFFF
+            bundle["_flags_in"] = fl
+            bundle["_df"] = (fl >> 10) & 1
+            if (rcs & 0xFFFF, rip & 0xFFFF) == (cs_at & 0xFFFF, ip_at & 0xFFFF):
+                break                            # returned to the interrupt
+            cs, ip = rcs, rip                    # resume / chained handler
         merged = dict(regs)
         for r in self.DYN:
-            merged[r] = out[r]
-        merged["sp"] = (nsp + 6) & 0xFFFF
-        merged["_flags_in"] = nfl
-        return merged, nfl, compat["cost"]
+            merged[r] = bundle[r]
+        merged["_flags_in"] = fl
+        return merged, fl, cost
 
     # -- shell side ----------------------------------------------------------
 
@@ -452,10 +528,49 @@ def _play(args) -> int:
     if prog.error is not None:
         print(f"CPUless standalone STOP: {type(prog.error).__name__}: "
               f"{prog.error}")
+        path = _write_crash_snapshot(runtime, prog)
+        print(f"crash snapshot written: {path}")
+        print("  (memory image + last-park state + error; feed the selector/"
+              "state to the closure loop or diff against the oracle)")
         return 4
     print(f"CPUless standalone session ended after {prog.boundaries} "
           f"boundaries (clock {runtime.clock}).")
     return 0
+
+
+def _write_crash_snapshot(runtime, prog) -> str:
+    """Persist everything needed to debug a standalone stop: the full memory
+    image, the last-park bundle, the boundary count, and the error (with the
+    witness selector/regs when it is an UnknownDispatchTarget)."""
+    import json
+    import time as _time
+    out = ROOT / "generated" / ("cpuless_crash_%s" %
+                                _time.strftime("%Y%m%d_%H%M%S"))
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "memory_1mb.bin").write_bytes(bytes(runtime.mem.data))
+    err = prog.error
+    info = {
+        "error_type": type(err).__name__ if err else None,
+        "error": str(err) if err else None,
+        "boundaries": prog.boundaries,
+        "clock": runtime.clock,
+        "video_mode": runtime.dos.video_mode & 0xFF,
+    }
+    if prog.park_state is not None:
+        regs, fl, head_cs, resume_ip, abs_cost = prog.park_state
+        info["last_park"] = {
+            "regs": {k: v for k, v in regs.items() if isinstance(v, int)},
+            "flags": fl, "head": "%04X" % head_cs,
+            "resume_ip": "%04X" % resume_ip, "abs_cost": abs_cost}
+    for attr in ("key", "regs", "base"):        # UnknownDispatchTarget payload
+        if hasattr(err, attr):
+            v = getattr(err, attr)
+            info.setdefault("witness", {})[attr] = (
+                {k: x for k, x in v.items() if isinstance(x, int)}
+                if isinstance(v, dict) else v)
+    (out / "crash.json").write_text(json.dumps(info, indent=1),
+                                    encoding="utf-8")
+    return str(out)
 
 
 def _run_root(key: str) -> int:
