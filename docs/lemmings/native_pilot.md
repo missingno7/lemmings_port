@@ -784,3 +784,25 @@ Artifacts: artifacts/lift/recovery_ir.json (regeneratable), link_report.json
 (v0 success criterion, drops its private rescans), then the CPUless analyses
 begin on the IR (M3) — and scheduler-effect recognition to dissolve the
 keep-interpreted queue.
+
+## RECOVERY IR v0 COMPLETE — the pipeline is IR-centric end to end (2026-07-17)
+
+The last v0 criterion landed: liftlink takes code identity FROM THE IR
+(dos_re.lift.ir — the shared re-elaborator both tools consume; no snapshot
+rescans).  Equivalence gates on this pilot: the IR-path corpus is
+byte-identical to the snapshot path BOTH unlinked (212/212) and LINKED
+(near+far edges + exclusions).  The canonical pipeline is now:
+
+    irgen (binary + snapshot + entries + facts) -> recovery_ir.json
+    -> liftemit --from-ir   (VMless modules, wall-checked)
+    -> liftlink --from-ir   (structural near+far links, fact exclusions)
+    -> install_vmless_graph (scripts/play_vmless.py)
+    -> verify_demo          (the recorded corpus, lockstep, per-boundary)
+    -> hook_bisect          (auto-localization on divergence)
+
+Owner's steps 2-5 are DONE: M2 residue closed mechanically, IR v0 defined,
+the VMless emitter (and linker) consume it, and the regenerated runtime is
+proven oracle-identical (byte-identity + demo ORACLE-CLEAN).  Step 6 begins:
+the CPUless analyses operate on the IR — register/flag liveness, stack
+effects, call-signature inference — alongside scheduler-effect recognition
+to dissolve the 4-function keep-interpreted queue.
