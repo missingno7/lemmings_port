@@ -20,9 +20,17 @@ _PARITY = tuple((1 - bin(v).count('1') % 2) == 1 for v in range(256))
 _LOCAL = {0x4C7E: 0, 0x4C9A: 1, 0x4CA0: 2, 0x4CB3: 3, 0x4CBE: 4, 0x4CC2: 5, 0x4CC4: 6, 0x4CDA: 7, 0x4CE4: 8, 0x4CE8: 9, 0x4CEC: 10, 0x4CF0: 11, 0x4CF4: 12, 0x4CFD: 13, 0x4D02: 14, 0x4D0B: 15, 0x4D10: 16}
 
 
-def func_1010_4c7e(mem, plat, *, _base=0, _df=0, ax=0, ds=0, es=0, sp=0, ss=0):
+def func_1010_4c7e(mem, plat, *, _base=0, _df=0, _flags_in=2, ax=0, bp=0, bx=0, cx=0, di=0, ds=0, dx=0, es=0, si=0, sp=0, ss=0):
     _cost = 0
     cf = pf = af = zf = sf = of = df = intf = False
+    af = (_flags_in & 0x10) != 0
+    cf = (_flags_in & 0x1) != 0
+    df = (_flags_in & 0x400) != 0
+    intf = (_flags_in & 0x200) != 0
+    of = (_flags_in & 0x800) != 0
+    pf = (_flags_in & 0x4) != 0
+    sf = (_flags_in & 0x80) != 0
+    zf = (_flags_in & 0x40) != 0
     df = _df != 0    # caller DF (hidden compat input, tier 9)
     _fmask = 0
     bb = 0
@@ -73,6 +81,30 @@ def func_1010_4c7e(mem, plat, *, _base=0, _df=0, ax=0, ds=0, es=0, sp=0, ss=0):
         if bb == 2:  # 1010:4CA0
             sp = (sp - 2) & 0xFFFF
             mem.ww(ss, sp, di)
+            _bw = (_flags_in & ~_fmask) | (((0x1 if cf else 0) | (0x4 if pf else 0) | (0x10 if af else 0) | (0x40 if zf else 0) | (0x80 if sf else 0) | (0x800 if of else 0) | (0x400 if df else 0) | (0x200 if intf else 0)) & _fmask)
+            _bo = plat.boundary(0x1010, 0x4CA0, 0x4CA1, {'ax': ax, 'cx': cx, 'dx': dx, 'bx': bx, 'sp': sp, 'bp': bp, 'si': si, 'di': di, 'ds': ds, 'es': es, 'ss': ss, 'cs': 0x1010, '_df': (1 if df else 0), '_flags_in': _bw}, _base + _cost + 1)
+            ax = _bo[0]['ax']
+            cx = _bo[0]['cx']
+            dx = _bo[0]['dx']
+            bx = _bo[0]['bx']
+            sp = _bo[0]['sp']
+            bp = _bo[0]['bp']
+            si = _bo[0]['si']
+            di = _bo[0]['di']
+            ds = _bo[0]['ds']
+            es = _bo[0]['es']
+            ss = _bo[0]['ss']
+            _bf = _bo[1]
+            cf = (_bf & 0x1) != 0
+            pf = (_bf & 0x4) != 0
+            af = (_bf & 0x10) != 0
+            zf = (_bf & 0x40) != 0
+            sf = (_bf & 0x80) != 0
+            of = (_bf & 0x800) != 0
+            intf = (_bf & 0x200) != 0
+            df = (_bf & 0x400) != 0
+            _fmask |= 0xED5
+            _cost += _bo[2]
             sp = (sp - 2) & 0xFFFF
             mem.ww(ss, sp, si)
             sp = (sp - 2) & 0xFFFF

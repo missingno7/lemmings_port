@@ -91,6 +91,20 @@ INPUT_WAIT_HEADS: dict[tuple[int, int], str] = {
                       "72 of 1010:4566",
     (0x1010, 0x4660): "front-end press/release wait self-loop (4660) -- twin "
                       "of 47A9; corpus env-wait scan block 119 of 1010:4566",
+    (0x1010, 0x4CA0): "PASSWORD / level-code entry loop frame head (function "
+                      "1010:4C7E): the per-frame body top, reached exactly once "
+                      "per iteration via BOTH the no-key back-edge (4CD8 je "
+                      "4CA0) and the post-key path (jmp 4C9A -> falls through to "
+                      "4CA0).  Each iteration paces itself with call 1550 (a "
+                      "port-3DAh vertical-retrace wait = one display frame) and "
+                      "reads ONE debounced key via call 4D1A.  4D1A's key-repeat "
+                      "counter (0x14 initial-delay / 0x86 repeat, in the ISR key "
+                      "table at 19B9:0F78) is measured in CALLS = frames, so it "
+                      "presumes one call per frame; without this head the loop "
+                      "is an UNREGISTERED wait and free-runs, calling 4D1A "
+                      "thousands of times per key-hold -- one keypress auto-"
+                      "repeats and fills the whole 10-char buffer at 19B9:4DF2 "
+                      "(F2 code screen, reproduced + fixed 2026-07-17)",
 }
 
 
@@ -119,4 +133,5 @@ HEAD_KINDS: dict[tuple[int, int], str] = {
     (0x1010, 0x4660): "pacing_spin",
     (0x1010, 0x47A9): "pacing_spin",
     (0x1010, 0x47B1): "pacing_spin",
+    (0x1010, 0x4CA0): "frame_gate",     # password entry loop (one pass per frame)
 }

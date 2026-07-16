@@ -177,7 +177,13 @@ class Frontend(player.GameFrontend):
             ran += n
 
     #: boundary addresses: menu scroller pass + front-end park + gameplay park
-    _SENTINEL_KEYS = ((0x1010, 0x7CE6), (0x1010, 0x46D7), (0x1010, 0x0171))
+    #: + password/level-code entry frame head (4CA0 -- the F2 code screen paces
+    #: its own frame via a retrace wait, so it never reaches the other heads;
+    #: without it live play free-runs the loop and one keypress auto-repeats to
+    #: fill the buffer, see lemmings/input_waits.py).  A frame_gate head, so
+    #: this first-hit park matches the shared clock's one-pass-per-frame cadence.
+    _SENTINEL_KEYS = ((0x1010, 0x7CE6), (0x1010, 0x46D7), (0x1010, 0x0171),
+                      (0x1010, 0x4CA0))
 
     def _ensure_sentinels(self, rt):
         if getattr(rt, "_lem_boundary_hit", None) is not None:

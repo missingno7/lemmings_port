@@ -99,7 +99,6 @@ DISPATCH = {
     '1010:4C32': ('lemmings.recovered.func_1010_4c32', 'func_1010_4c32', None, ('ax', 'ds', 'ss'), True, False, False),
     '1010:4C36': ('lemmings.recovered.func_1010_4c36', 'func_1010_4c36', None, ('ax', 'bx', 'ds', 'ss'), True, False, False),
     '1010:4C70': ('lemmings.recovered.func_1010_4c47', 'func_1010_4c47', 0x4C70, ('ax', 'bp', 'bx', 'cs', 'cx', 'di', 'ds', 'dx', 'es', 'si', 'sp', 'ss'), True, True, True),
-    '1010:4C7E': ('lemmings.recovered.func_1010_4c7e', 'func_1010_4c7e', None, ('ax', 'ds', 'es', 'sp', 'ss'), True, True, False),
     '1010:4D1A': ('lemmings.recovered.func_1010_4d1a', 'func_1010_4d1a', None, ('ax', 'bx', 'ds', 'ss'), False, False, False),
     '1010:4D4D': ('lemmings.recovered.func_1010_4d4d', 'func_1010_4d4d', None, ('ax', 'bp', 'bx', 'cx', 'di', 'ds', 'dx', 'es', 'si', 'sp', 'ss'), True, True, False),
     '1010:4D78': ('lemmings.recovered.func_1010_4d78', 'func_1010_4d78', None, ('ax', 'bp', 'bx', 'cx', 'di', 'ds', 'dx', 'es', 'si', 'sp', 'ss'), True, True, False),
