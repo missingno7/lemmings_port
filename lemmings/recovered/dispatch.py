@@ -218,7 +218,17 @@ DISPATCH = {
 
 HANDLERS = {
     '1010:16D4': ('lemmings.recovered.func_1010_16d4', 'func_1010_16d4', None, ('ax', 'bx', 'cx', 'ds', 'sp', 'ss'), True, False, False),
+    '1010:17C7': ('lemmings.recovered.func_1010_17c7', 'func_1010_17c7', None, ('ax', 'bp', 'bx', 'cs', 'cx', 'di', 'ds', 'dx', 'es', 'si', 'sp', 'ss'), True, True, True),
+    '1010:183E': ('lemmings.recovered.func_1010_183e', 'func_1010_183e', None, ('ax', 'bp', 'bx', 'cs', 'cx', 'di', 'ds', 'dx', 'es', 'si', 'sp', 'ss'), True, True, True),
+    '1010:184E': ('lemmings.recovered.func_1010_184e', 'func_1010_184e', None, ('ax', 'bp', 'bx', 'cs', 'cx', 'di', 'ds', 'dx', 'es', 'si', 'sp', 'ss'), True, True, True),
+    '1010:1861': ('lemmings.recovered.func_1010_1861', 'func_1010_1861', None, ('ax', 'bp', 'bx', 'cs', 'cx', 'di', 'ds', 'dx', 'es', 'si', 'sp', 'ss'), True, True, True),
+    '1010:1868': ('lemmings.recovered.func_1010_1868', 'func_1010_1868', None, ('ax', 'bp', 'bx', 'cs', 'cx', 'di', 'ds', 'dx', 'es', 'si', 'sp', 'ss'), True, True, True),
     '1010:186F': ('lemmings.recovered.func_1010_186f', 'func_1010_186f', None, ('bp', 'bx', 'cs', 'cx', 'di', 'ds', 'dx', 'es', 'si', 'sp', 'ss'), True, False, True),
+    '1010:187E': ('lemmings.recovered.func_1010_187e', 'func_1010_187e', None, ('bp', 'bx', 'cs', 'cx', 'di', 'ds', 'es', 'si', 'sp', 'ss'), True, False, True),
+    '1010:188E': ('lemmings.recovered.func_1010_188e', 'func_1010_188e', None, ('ax', 'ds', 'sp', 'ss'), True, False, False),
+    '1010:1893': ('lemmings.recovered.func_1010_1893', 'func_1010_1893', None, ('bp', 'bx', 'cs', 'cx', 'di', 'ds', 'dx', 'es', 'si', 'sp', 'ss'), True, False, True),
+    '1010:189D': ('lemmings.recovered.func_1010_189d', 'func_1010_189d', None, ('ds', 'sp', 'ss'), False, False, False),
+    '1010:4C47': ('lemmings.recovered.func_1010_4c47', 'func_1010_4c47', None, ('ax', 'bp', 'bx', 'cs', 'cx', 'di', 'ds', 'dx', 'es', 'si', 'sp', 'ss'), True, True, True),
     '2911:0000': ('lemmings.recovered.func_2911_0000', 'func_2911_0000', None, ('ax', 'bp', 'bx', 'cs', 'cx', 'di', 'ds', 'dx', 'es', 'si', 'sp', 'ss'), True, True, False),
     'F000:FF53': ('lemmings.recovered.func_f000_ff53', 'func_f000_ff53', None, ('sp', 'ss'), False, False, False),
 }

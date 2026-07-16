@@ -112,7 +112,7 @@ def _boot_runtime():
     meta = json.loads((BOOT_DIR / "state.json").read_text(encoding="utf-8"))
     mem = Memory()
     mem.data[:] = (BOOT_DIR / "memory_1mb.bin").read_bytes()
-    dos = DOSMachine(str(GAME_ROOT))
+    dos = DOSMachine(GAME_ROOT)          # root is a Path (file services join it)
 
     # restore device/DOS state onto a minimal carrier (no CPU): reuse the
     # headless DOS-state restore, which touches only dos + memory.
@@ -152,6 +152,268 @@ def _closure() -> int:
     if not rep["closure_complete"]:
         first = next(iter(rep["frontier"]))
         print(f"  first frontier witness: {first} ({rep['frontier'][first]})")
+    return 0
+
+
+class _StopProgram(Exception):
+    """Shell-requested stop: unwinds the recovered program at a park."""
+
+
+class StandaloneProgram:
+    """The recovered program on a WORKER THREAD, scheduled by the shell.
+
+    ``plat.boundary`` (the emitted observers inside recovered bodies) calls
+    :meth:`_on_head` on every boundary-head pass; when the pass quota is
+    exhausted the worker PARKS (blocks) and the shell thread owns the world
+    -- it renders from the shared memory, feeds host input, then releases
+    exactly one more boundary.  At the release point, queued scancodes are
+    delivered through the game's own recovered INT 9 handler and the frame's
+    timer IRQs through its recovered INT 8 handler -- via the HANDLERS
+    registry, never a VM.  The handoff is strictly serialized (exactly one
+    thread runs at a time), so execution stays deterministic."""
+
+    DYN = ("ax", "cx", "dx", "bx", "sp", "bp", "si", "di", "ds", "es", "ss")
+
+    def __init__(self, runtime, head_costs, quota, *, timer_irqs=3):
+        import threading
+        from lemmings.recovered._dyncall import ivec_exec
+        self._ivec = ivec_exec
+        self.runtime = runtime
+        self.head_costs = head_costs
+        self.quota = quota
+        self.timer_irqs = timer_irqs
+        self._left = quota
+        self._scancodes: list[int] = []
+        self._parked = threading.Event()
+        self._resume = threading.Event()
+        self._stopping = False
+        self.done = False
+        self.error = None
+        self.boundaries = 0
+        runtime.boundary_cb = self._on_head
+        self._thread = None
+
+    # -- worker side -------------------------------------------------------
+
+    def start(self, fn, regs) -> None:
+        import threading
+
+        def run():
+            from dos_re.x86 import HaltExecution
+            try:
+                self.runtime.call(fn, **regs)
+            except (_StopProgram, HaltExecution):
+                pass
+            except BaseException as e:  # noqa: BLE001 -- surfaced to the shell
+                self.error = e
+            self.done = True
+            self._parked.set()
+
+        self._thread = threading.Thread(target=run, daemon=True)
+        self._thread.start()
+        self._parked.wait()             # run to the FIRST park
+        self._parked.clear()
+
+    def _on_head(self, head_cs, head_ip, resume_ip, regs, abs_cost):
+        self._left -= self.head_costs.get((head_cs, head_ip), 1)
+        fl = regs.get("_flags_in", 2)
+        extra = 0
+        if self._left <= 0:
+            self.boundaries += 1
+            self._parked.set()          # hand the world to the shell
+            self._resume.wait()
+            self._resume.clear()
+            if self._stopping:
+                raise _StopProgram()
+            self._left = self.quota
+            # inputs first, then the frame's timer IRQs (the oracle order)
+            pending, self._scancodes = self._scancodes, []
+            for sc in pending:
+                self.runtime.dos.current_scancode = sc & 0xFF
+                self.runtime.dos.kbd_output_buffer_full = True
+                regs, fl, c = self._deliver(9, regs, fl, head_cs, resume_ip,
+                                            abs_cost + extra)
+                extra += c
+            for _ in range(self.timer_irqs):
+                regs, fl, c = self._deliver(8, regs, fl, head_cs, resume_ip,
+                                            abs_cost + extra)
+                extra += c
+        return regs, fl, extra
+
+    def _deliver(self, num, regs, fl, cs_at, ip_at, base):
+        """Invoke the game's own recovered handler for hardware interrupt
+        ``num`` on the live stack: literal frame push, HANDLERS dispatch,
+        frame pop with the (possibly handler-edited) stacked flags word."""
+        mem = self.runtime.mem
+        vo = mem.rw(0, num * 4)
+        vs = mem.rw(0, num * 4 + 2)
+        sp, ss = regs["sp"], regs["ss"]
+        sp = (sp - 2) & 0xFFFF
+        mem.ww(ss, sp, fl & 0xFFFF)
+        sp = (sp - 2) & 0xFFFF
+        mem.ww(ss, sp, cs_at & 0xFFFF)
+        sp = (sp - 2) & 0xFFFF
+        mem.ww(ss, sp, ip_at & 0xFFFF)
+        bundle = {r: regs[r] for r in self.DYN}
+        bundle["sp"] = sp
+        bundle["cs"] = vs
+        bundle["_df"] = (fl >> 10) & 1
+        bundle["_flags_in"] = fl & ~0x0300      # IF/TF cleared for the ISR
+        out, compat = self._ivec("%04X:%04X" % (vs, vo), mem, self.runtime,
+                                 base, bundle)
+        nsp = out["sp"]
+        nfl = mem.rw(ss, (nsp + 4) & 0xFFFF) | 0x0002
+        merged = dict(regs)
+        for r in self.DYN:
+            merged[r] = out[r]
+        merged["sp"] = (nsp + 6) & 0xFFFF
+        merged["_flags_in"] = nfl
+        return merged, nfl, compat["cost"]
+
+    # -- shell side ----------------------------------------------------------
+
+    def queue_scancode(self, sc: int) -> None:
+        self._scancodes.append(sc & 0xFF)
+
+    def advance_boundary(self) -> bool:
+        if self.done:
+            return False
+        self._resume.set()
+        self._parked.wait()
+        self._parked.clear()
+        return not self.done
+
+    def stop(self) -> None:
+        self._stopping = True
+        self._resume.set()
+        if self._thread is not None:
+            self._thread.join(timeout=5)
+
+
+#: pygame key -> XT make scan code (Lemmings: mouse + Esc/F-keys/digits/Enter;
+#: letters included for name entry).  Release = make | 0x80.
+def _scancode_table():
+    import pygame as pg
+    t = {pg.K_ESCAPE: 0x01, pg.K_RETURN: 0x1C, pg.K_SPACE: 0x39,
+         pg.K_BACKSPACE: 0x0E, pg.K_TAB: 0x0F, pg.K_MINUS: 0x0C,
+         pg.K_EQUALS: 0x0D, pg.K_UP: 0x48, pg.K_DOWN: 0x50,
+         pg.K_LEFT: 0x4B, pg.K_RIGHT: 0x4D,
+         pg.K_LSHIFT: 0x2A, pg.K_RSHIFT: 0x36, pg.K_LCTRL: 0x1D,
+         pg.K_p: 0x19}
+    for i, k in enumerate((pg.K_1, pg.K_2, pg.K_3, pg.K_4, pg.K_5, pg.K_6,
+                           pg.K_7, pg.K_8, pg.K_9, pg.K_0)):
+        t[k] = 0x02 + i
+    for i in range(10):                       # F1..F10
+        t[getattr(pg, f"K_F{i + 1}")] = 0x3B + i
+    row = {"q": 0x10, "w": 0x11, "e": 0x12, "r": 0x13, "t": 0x14, "y": 0x15,
+           "u": 0x16, "i": 0x17, "o": 0x18, "a": 0x1E, "s": 0x1F, "d": 0x20,
+           "f": 0x21, "g": 0x22, "h": 0x23, "j": 0x24, "k": 0x25, "l": 0x26,
+           "z": 0x2C, "x": 0x2D, "c": 0x2E, "v": 0x2F, "b": 0x30, "n": 0x31,
+           "m": 0x32}
+    for ch, sc in row.items():
+        t[getattr(pg, "K_" + ch)] = sc
+    return t
+
+
+def _play(args) -> int:
+    """The LIVE standalone shell: the recovered program on a worker thread,
+    a pygame window on this one -- render from the shared memory at each
+    park, host keys through the recovered INT 9, mouse through the INT 33
+    device state.  No CPU, no interpreter, no lifted graph."""
+    import json
+    import pygame
+
+    from types import SimpleNamespace
+    from dos_re.display import Display
+    from lemmings import render as lemmings_render
+    from lemmings import tick_clock
+
+    runtime = _boot_runtime()
+    meta = json.loads((BOOT_DIR / "state.json").read_text(encoding="utf-8"))
+    boot = meta.get("cpu", {})
+
+    heads = tick_clock._heads()
+    quota = tick_clock.PASSES_PER_BOUNDARY
+    costs = {k: (quota if kind == "frame_gate" else 1)
+             for k, kind in heads.items()}
+    prog = StandaloneProgram(runtime, costs, quota, timer_irqs=3)
+
+    key = DECLARED_ROOTS[0]
+    fn = _load_recovered(key)
+    import inspect
+    params = set(inspect.signature(fn).parameters)
+    regs = {r: boot.get(r, 0)
+            for r in ("ax", "bx", "cx", "dx", "si", "di", "bp", "sp",
+                      "ds", "es", "ss", "cs") if r in params}
+    if "_flags_in" in params:
+        regs["_flags_in"] = boot.get("flags", 2)
+    if "_df" in params:
+        regs["_df"] = (boot.get("flags", 0) >> 10) & 1
+
+    n = len(__import__("lemmings.recovered.dispatch",
+                       fromlist=["DISPATCH"]).DISPATCH)
+    print(f"CPUless standalone shell: recovered root {key}, "
+          f"{n} dispatch selectors, no CPU carrier, no interpreter, "
+          f"no lifted graph.", flush=True)
+
+    prog.start(fn, regs)
+
+    rt_shim = SimpleNamespace(cpu=SimpleNamespace(mem=runtime.mem),
+                              dos=runtime.dos)
+    display = Display((640 * args.scale // 2, 400 * args.scale // 2),
+                      title="lemmings -- CPUless standalone")
+    scancodes = _scancode_table()
+    clock = pygame.time.Clock()
+    mouse_btn = 0
+
+    def mouse_norm(pos):
+        w, h = display.get_size()
+        u = pos[0] / max(1, w - 1)
+        v = pos[1] / max(1, h - 1)
+        u = 0.0 if u < 0 else (1.0 if u > 1 else u)
+        v = 0.0 if v < 0 else (1.0 if v > 1 else v)
+        return round(u, 4), round(v, 4)
+
+    running = True
+    try:
+        while running:
+            for ev in pygame.event.get():
+                if ev.type == pygame.QUIT:
+                    running = False
+                elif ev.type == pygame.KEYDOWN and ev.key in scancodes:
+                    prog.queue_scancode(scancodes[ev.key])
+                elif ev.type == pygame.KEYUP and ev.key in scancodes:
+                    prog.queue_scancode(scancodes[ev.key] | 0x80)
+                elif ev.type == pygame.MOUSEMOTION:
+                    u, v = mouse_norm(ev.pos)
+                    runtime.dos.set_mouse_norm(u, v, mouse_btn)
+                elif ev.type in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP):
+                    bit = {1: 1, 3: 2, 2: 4}.get(ev.button, 0)
+                    if ev.type == pygame.MOUSEBUTTONDOWN:
+                        mouse_btn |= bit
+                    else:
+                        mouse_btn &= ~bit
+                    u, v = mouse_norm(ev.pos)
+                    runtime.dos.set_mouse_norm(u, v, mouse_btn)
+            if not prog.advance_boundary():
+                break
+            # graphics modes only: the text-mode decode path lives in the
+            # (guarded) VM frontend and never occurs past boot here.
+            frame = (lemmings_render.decode_frame(rt_shim)
+                     if (runtime.dos.video_mode & 0x7F) != 0x03 else None)
+            if frame is not None:
+                display.draw_game(frame)
+                display.flip()
+            clock.tick(args.fps)
+    finally:
+        prog.stop()
+        pygame.quit()
+    if prog.error is not None:
+        print(f"CPUless standalone STOP: {type(prog.error).__name__}: "
+              f"{prog.error}")
+        return 4
+    print(f"CPUless standalone session ended after {prog.boundaries} "
+          f"boundaries (clock {runtime.clock}).")
     return 0
 
 
@@ -199,9 +461,19 @@ def main(argv=None) -> int:
                     help="launch the program at the declared root with the "
                          "boot-image register file; stops at the first "
                          "unpromoted edge with a structured witness")
+    ap.add_argument("--play", action="store_true",
+                    help="LIVE standalone shell: pygame window + host input, "
+                         "the recovered program scheduled at boundary parks "
+                         "(no CPU, no interpreter, no lifted graph)")
+    ap.add_argument("--scale", type=int, default=2)
+    ap.add_argument("--fps", type=int, default=24,
+                    help="boundaries presented per second (default 24)")
     args = ap.parse_args(argv)
 
     _install_import_guard()
+
+    if args.play:
+        return _play(args)
 
     if args.run_root:
         return _run_root(DECLARED_ROOTS[0])

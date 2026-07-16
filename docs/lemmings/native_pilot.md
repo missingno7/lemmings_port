@@ -1424,3 +1424,25 @@ frontier 0 -- COMPLETE.  Registry: 207 selectors, 20 alternate entries.
 Remaining for the clean-room milestone: the standalone demo scheduler in
 play_cpuless (boundary callback: inputs + timer-IRQ delivery through
 HANDLERS + per-boundary digest) and the oracle-digest acceptance script.
+
+## M3 -- FIRST STANDALONE BOOT: play_cpuless --play (2026-07-16)
+
+The live shell exists.  StandaloneProgram runs the recovered root
+(func_1010_0000) on a worker thread; the emitted plat.boundary observers
+park it at each quota-exhausted boundary head; the shell (dos_re.display,
+numpy+pygame only -- the import guard armed the whole session) renders
+from the shared memory at each park and releases one boundary per frame.
+Host keys are delivered through the game's OWN recovered INT 9 handler
+(16D4), timer IRQs through its recovered INT 8 (4C47 menu / 17C7
+gameplay), the sound driver through recovered INT 61 (2911:0000) -- all
+via HANDLERS with literal frames, popped at the merged runtime sp.
+
+Headless smoke: 201 boundaries from the data-only boot image, title
+screen in mode 10, 640x350 frame decoded, zero witnesses, error None.
+No CPU8086, no interpreter, no lifted graph, no EXE.
+
+    python scripts/play_cpuless.py --play
+
+Remaining for the formal milestone close: the demo-replay scheduler
+(playback events instead of host input) + per-boundary oracle-digest
+acceptance (acceptance_cpuless.py).
