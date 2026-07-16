@@ -1054,3 +1054,19 @@ full cold2 acceptance recorded below.  Remaining refusal tail: sp-as-data 17
 (bp-frames -> tier 3 stack args), shifts/rotates ~12 sites, string ops,
 mul/div, then the big structural tiers (call-ABI composition 83, port-io 67,
 INT effects 27, indirect 18).
+
+## M3 TIER 3a -- pop-seg stack family + far-return taxonomy; 12 promoted (2026-07-16)
+
+The "sp-as-data 17" tail dissolved on inspection: 23 of its 25 offending
+sites were pop ds/pop es -- already emitter-supported but missing from the
+stack-family exemption (their sp read tripped the refusal).  Fixed; the
+remaining two functions exit via retf/iret and now refuse with the honest
+name "far-or-interrupt-return (needs adapter variant)".
+
+Promotions 11 -> 12: 1010:8343 joined -- the self-integrity checksum whose
+code_as_data window (CS:188F) the boot image preserves; its recovered body
+reads that window through mem exactly like the original.  Differential 12 x
+16 byte-exact; suites 469 + 16; acceptance recorded below.  Next op-coverage
+tail: string ops (lods/stos/movs +- rep; DF/IF as maskable compat flags with
+a df-defined-before-use gate), shifts/rotates, mul/div, cmps/scas; then the
+structural tiers (call-ABI composition 83, port-io 67, INT 27, indirect 18).
