@@ -10,7 +10,7 @@ generated CPU-ABI adapter -- it is not part of the recovered API.
 _PARITY = tuple((1 - bin(v).count('1') % 2) == 1 for v in range(256))
 
 
-def func_1010_18b2(mem, plat, *, ax=0, ss=0):
+def func_1010_18b2(mem, plat, *, _base=0, ax=0, ss=0):
     _cost = 0
     cf = pf = af = zf = sf = of = df = intf = False
     _fmask = 0
@@ -18,7 +18,7 @@ def func_1010_18b2(mem, plat, *, ax=0, ss=0):
     while True:
         if bb == 0:  # 1010:18B2
             ax = (ax & 0xFF00) | ((0x20) & 0xFF)
-            plat.outp(0x20, (ax & 0xFF), 1, _cost + 1)
+            plat.outp(0x20, (ax & 0xFF), 1, _base + _cost + 1)
             _cost += 3
             break
         raise AssertionError('unreachable dispatch')

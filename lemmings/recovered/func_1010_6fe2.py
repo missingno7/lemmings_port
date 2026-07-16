@@ -10,7 +10,7 @@ generated CPU-ABI adapter -- it is not part of the recovered API.
 _PARITY = tuple((1 - bin(v).count('1') % 2) == 1 for v in range(256))
 
 
-def func_1010_6fe2(mem, plat, *, bx=0, di=0, ds=0, dx=0, es=0, si=0, sp=0, ss=0):
+def func_1010_6fe2(mem, plat, *, _base=0, bx=0, di=0, ds=0, dx=0, es=0, si=0, sp=0, ss=0):
     _cost = 0
     cf = pf = af = zf = sf = of = df = intf = False
     _fmask = 0
@@ -280,20 +280,20 @@ def func_1010_6fe2(mem, plat, *, bx=0, di=0, ds=0, dx=0, es=0, si=0, sp=0, ss=0)
             dx = 0x3C4
             ax = 0xF02
             mem.ww(ss, 0x8, ax & 0xFFFF)
-            plat.outp(dx, ax, 2, _cost + 23)
+            plat.outp(dx, ax, 2, _base + _cost + 23)
             dx = 0x3CE
             ax = 0x200
             mem.ww(ss, 0xA, ax & 0xFFFF)
-            plat.outp(dx, ax, 2, _cost + 27)
+            plat.outp(dx, ax, 2, _base + _cost + 27)
             ax = 0xF01
             mem.ww(ss, 0xC, ax & 0xFFFF)
-            plat.outp(dx, ax, 2, _cost + 30)
+            plat.outp(dx, ax, 2, _base + _cost + 30)
             ax = 0x5
             mem.ww(ss, 0x0, ax & 0xFFFF)
-            plat.outp(dx, ax, 2, _cost + 33)
+            plat.outp(dx, ax, 2, _base + _cost + 33)
             ax = 0x3
             mem.ww(ss, 0x2, ax & 0xFFFF)
-            plat.outp(dx, ax, 2, _cost + 36)
+            plat.outp(dx, ax, 2, _base + _cost + 36)
             ax = 0xA000
             es = ax
             ax = mem.rw(ss, sp)
@@ -320,7 +320,7 @@ def func_1010_6fe2(mem, plat, *, bx=0, di=0, ds=0, dx=0, es=0, si=0, sp=0, ss=0)
             ax = (ax & 0x00FF) | (((mem.rb(ds, ((bx) & 0xFFFF))) & 0xFF) << 8)
             ax = (ax & 0xFF00) | ((0x8) & 0xFF)
             mem.ww(ss, 0xE, ax & 0xFFFF)
-            plat.outp(dx, ax, 2, _cost + 46)
+            plat.outp(dx, ax, 2, _base + _cost + 46)
             intf = False
             ax = (ax & 0xFF00) | ((mem.rb(es, ((si) & 0xFFFF))) & 0xFF)
             mem.wb(es, ((si) & 0xFFFF), (((ax >> 8) & 0xFF)) & 0xFF)

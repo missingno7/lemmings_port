@@ -12,7 +12,7 @@ from lemmings.recovered.func_1010_4386 import func_1010_4386
 _PARITY = tuple((1 - bin(v).count('1') % 2) == 1 for v in range(256))
 
 
-def func_1010_4334(mem, plat, *, ax=0, bp=0, bx=0, cx=0, di=0, ds=0, dx=0, si=0, sp=0, ss=0):
+def func_1010_4334(mem, plat, *, _base=0, ax=0, bp=0, bx=0, cx=0, di=0, ds=0, dx=0, si=0, sp=0, ss=0):
     _cost = 0
     cf = pf = af = zf = sf = of = df = intf = False
     _fmask = 0
@@ -39,7 +39,7 @@ def func_1010_4334(mem, plat, *, ax=0, bp=0, bx=0, cx=0, di=0, ds=0, dx=0, si=0,
         if bb == 1:  # 1010:433E
             sp = (sp - 2) & 0xFFFF
             mem.ww(ss, sp, 0x4341)
-            _o, _c = func_1010_4386(mem, plat, ax=ax, bx=bx, cx=cx, di=di, ds=ds, si=si, ss=ss)
+            _o, _c = func_1010_4386(mem, plat, _base=_base + _cost, ax=ax, bx=bx, cx=cx, di=di, ds=ds, si=si, ss=ss)
             ax = _o['ax']
             bp = _o['bp']
             bx = _o['bx']
@@ -67,7 +67,7 @@ def func_1010_4334(mem, plat, *, ax=0, bp=0, bx=0, cx=0, di=0, ds=0, dx=0, si=0,
         if bb == 2:  # 1010:4341
             intf = False
             dx = 0x201
-            _pv = plat.inp(dx, 1, _cost + 2)
+            _pv = plat.inp(dx, 1, _base + _cost + 2)
             ax = (ax & 0xFF00) | ((_pv) & 0xFF)
             intf = True
             _t = ~((ax & 0xFF))

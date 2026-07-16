@@ -10,7 +10,7 @@ generated CPU-ABI adapter -- it is not part of the recovered API.
 _PARITY = tuple((1 - bin(v).count('1') % 2) == 1 for v in range(256))
 
 
-def func_1010_4c32(mem, plat, *, ax=0, ds=0, ss=0):
+def func_1010_4c32(mem, plat, *, _base=0, ax=0, ds=0, ss=0):
     _cost = 0
     cf = pf = af = zf = sf = of = df = intf = False
     _fmask = 0
@@ -22,7 +22,7 @@ def func_1010_4c32(mem, plat, *, ax=0, ds=0, ss=0):
             dx = mem.rw(ds, 0x1FDA)
             ax = (ax & 0x00FF) | (((((bx >> 8) & 0xFF)) & 0xFF) << 8)
             ax = (ax & 0xFF00) | ((0xC) & 0xFF)
-            plat.outp(dx, ax, 2, _cost + 5)
+            plat.outp(dx, ax, 2, _base + _cost + 5)
             ax = (ax & 0x00FF) | ((((bx & 0xFF)) & 0xFF) << 8)
             _a = (ax & 0xFF)
             _t = _a + 1
@@ -32,7 +32,7 @@ def func_1010_4c32(mem, plat, *, ax=0, ds=0, ss=0):
             af = ((_a) ^ 1 ^ _t) & 0x10 != 0
             of = (_t & 0xFF) == 0x80
             ax = (ax & 0xFF00) | ((_t) & 0xFF)
-            plat.outp(dx, ax, 2, _cost + 8)
+            plat.outp(dx, ax, 2, _base + _cost + 8)
             intf = True
             _cost += 11
             _fmask |= 0x10 | 0x200 | 0x800 | 0x4 | 0x80 | 0x40

@@ -1186,3 +1186,49 @@ real port values and full-machine state.  RESULT: full cold2 acceptance PASS
 (932 boundaries masked-clean, poison silent, all 62 live); 41/62 differential
 byte-exact; re-promotion deterministic; suites 476 + 16; layer wall holds
 (recovered/ imports no dos_re; only the adapter binds the platform).
+
+## M3 TIER 7 -- two-backend platform + play_cpuless scaffold (owner directive, 2026-07-16)
+
+Owner correction: platform effects must NOT become a dependency on the VMless
+machine.  The VM binding is a transitional VERIFICATION backend; the same
+recovered-facing contract must be implementable by a STANDALONE CPUless
+runtime that owns its own clock and devices.
+
+- dos_re/lift/platform.py, now TWO backends of one duck-typed contract
+  (plat.inp/outp(port, width, cost)):
+    VMlessPlatformAdapter    -- verification-only; binds effects to the live VM
+                                (cpu port hooks + instruction_count).
+    CPUlessPlatformRuntime   -- standalone; owns the historical mem + a
+                                DOSMachine device model (pure hardware) + its
+                                OWN virtual clock.  No CPU8086, no interpreter,
+                                no lifted function.  Proven byte-identical to
+                                the VM adapter on a promoted port function
+                                (outputs, timing, palette/DAC device state).
+- TIMING is now generated CPUless-compatible metadata, backend-independent:
+  the recovered body threads a GLOBAL absolute instruction offset
+  (_base + _cost + in-block offset) to each effect; a composed call passes the
+  caller's absolute cost as the callee's _base.  PIT/VGA reads no longer
+  depend on a VM owning the instruction counter.
+- Broke the dos -> cpu import edge (new dos_re/x86.py holds the FLAGS bits +
+  HaltExecution/UnsupportedInstruction), so importing the device model does
+  NOT import the interpreter -- the play_cpuless import guard can be strict.
+- scripts/play_cpuless.py (SCAFFOLD): CPUless roots -> direct recovered calls
+  -> historical mem (data-only boot image) -> CPUlessPlatformRuntime.  An
+  import guard physically blocks the interpreter / VMless installer / lifted
+  modules / CPU-ABI adapters; an unpromoted function or unknown effect raises
+  a structured CpuStandaloneWitness (never falls back).  Runs a promoted leaf
+  AND a promoted port function fully standalone (EXE-free, VM-free, CPU-free).
+- tools/cpuless_closure.py: runtime-closure metric from declared roots (walks
+  the near-call graph; partitions promoted vs frontier with refusal reasons).
+  Completion = every function reachable from roots is CPUless.
+
+CURRENT CLOSURE from root 1010:0000: frontier = {1010:0000: contains-interrupt}
+-- the whole game sits behind the INT tier (the next big unlock), which the
+directive says to build on the same two-backend pattern (an explicit
+request/response INT effect bundle, no CPU object).  play_cpuless proves the
+ARCHITECTURE now; the clean-room demo replay becomes possible once the INT
+tier closes the root's reachable graph.
+
+Gates: 62 promotions unchanged; VMless demo acceptance re-run (below) confirms
+the _base + x86 refactor is behavior-neutral; standalone tests +5; determinism
+holds; independence lint + layer wall PASS; dos_re suite 477.

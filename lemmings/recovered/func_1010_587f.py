@@ -10,7 +10,7 @@ generated CPU-ABI adapter -- it is not part of the recovered API.
 _PARITY = tuple((1 - bin(v).count('1') % 2) == 1 for v in range(256))
 
 
-def func_1010_587f(mem, plat, *, cx=0, es=0, sp=0, ss=0):
+def func_1010_587f(mem, plat, *, _base=0, cx=0, es=0, sp=0, ss=0):
     _cost = 0
     cf = pf = af = zf = sf = of = df = intf = False
     _fmask = 0
@@ -26,20 +26,20 @@ def func_1010_587f(mem, plat, *, cx=0, es=0, sp=0, ss=0):
             dx = 0x3C4
             ax = mem.rw(es, 0x8)
             ax = (ax & 0xFF00) | ((0x2) & 0xFF)
-            plat.outp(dx, ax, 2, _cost + 8)
+            plat.outp(dx, ax, 2, _base + _cost + 8)
             dx = 0x3CE
             ax = mem.rw(es, 0x0)
             ax = (ax & 0xFF00) | ((0x5) & 0xFF)
-            plat.outp(dx, ax, 2, _cost + 12)
+            plat.outp(dx, ax, 2, _base + _cost + 12)
             ax = mem.rw(es, 0x2)
             ax = (ax & 0xFF00) | ((0x3) & 0xFF)
-            plat.outp(dx, ax, 2, _cost + 15)
+            plat.outp(dx, ax, 2, _base + _cost + 15)
             ax = mem.rw(es, 0x4)
             ax = (ax & 0xFF00) | ((0x2) & 0xFF)
-            plat.outp(dx, ax, 2, _cost + 18)
+            plat.outp(dx, ax, 2, _base + _cost + 18)
             ax = mem.rw(es, 0x6)
             ax = (ax & 0xFF00) | ((0x7) & 0xFF)
-            plat.outp(dx, ax, 2, _cost + 21)
+            plat.outp(dx, ax, 2, _base + _cost + 21)
             ax = mem.rw(es, 0xA)
             _a = (ax & 0xFF)
             _b = (ax & 0xFF)
@@ -49,16 +49,16 @@ def func_1010_587f(mem, plat, *, cx=0, es=0, sp=0, ss=0):
             pf = _PARITY[_t & 0xFF]
             cf = of = False
             ax = (ax & 0xFF00) | ((_t) & 0xFF)
-            plat.outp(dx, ax, 2, _cost + 24)
+            plat.outp(dx, ax, 2, _base + _cost + 24)
             ax = mem.rw(es, 0xC)
             ax = (ax & 0xFF00) | ((0x1) & 0xFF)
-            plat.outp(dx, ax, 2, _cost + 27)
+            plat.outp(dx, ax, 2, _base + _cost + 27)
             ax = mem.rw(es, 0xE)
             ax = (ax & 0xFF00) | ((0x8) & 0xFF)
-            plat.outp(dx, ax, 2, _cost + 30)
+            plat.outp(dx, ax, 2, _base + _cost + 30)
             ax = mem.rw(es, 0x10)
             ax = (ax & 0xFF00) | ((0x4) & 0xFF)
-            plat.outp(dx, ax, 2, _cost + 33)
+            plat.outp(dx, ax, 2, _base + _cost + 33)
             es = cx
             cx = mem.rw(ss, sp)
             sp = (sp + 2) & 0xFFFF

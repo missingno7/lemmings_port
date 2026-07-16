@@ -10,7 +10,7 @@ generated CPU-ABI adapter -- it is not part of the recovered API.
 _PARITY = tuple((1 - bin(v).count('1') % 2) == 1 for v in range(256))
 
 
-def func_1010_1602(mem, plat, *, ax=0, bx=0, ds=0, ss=0):
+def func_1010_1602(mem, plat, *, _base=0, ax=0, bx=0, ds=0, ss=0):
     _cost = 0
     cf = pf = af = zf = sf = of = df = intf = False
     _fmask = 0
@@ -34,7 +34,7 @@ def func_1010_1602(mem, plat, *, ax=0, bx=0, ds=0, ss=0):
             bb = 1
             continue
         if bb == 1:  # 1010:160C
-            _pv = plat.inp(dx, 1, _cost)
+            _pv = plat.inp(dx, 1, _base + _cost)
             ax = (ax & 0xFF00) | ((_pv) & 0xFF)
             _t = ((ax & 0xFF)) & 0x8
             zf = (_t & 0xFF) == 0
@@ -49,7 +49,7 @@ def func_1010_1602(mem, plat, *, ax=0, bx=0, ds=0, ss=0):
             bb = 2
             continue
         if bb == 2:  # 1010:1611
-            _pv = plat.inp(dx, 1, _cost)
+            _pv = plat.inp(dx, 1, _base + _cost)
             ax = (ax & 0xFF00) | ((_pv) & 0xFF)
             _t = ((ax & 0xFF)) & 0x8
             zf = (_t & 0xFF) == 0
@@ -65,17 +65,17 @@ def func_1010_1602(mem, plat, *, ax=0, bx=0, ds=0, ss=0):
             continue
         if bb == 3:  # 1010:1616
             ax = (ax & 0xFF00) | ((0x30) & 0xFF)
-            plat.outp(0x43, (ax & 0xFF), 1, _cost + 1)
+            plat.outp(0x43, (ax & 0xFF), 1, _base + _cost + 1)
             ax = (ax & 0xFF00) | (((cx & 0xFF)) & 0xFF)
-            plat.outp(0x40, (ax & 0xFF), 1, _cost + 3)
+            plat.outp(0x40, (ax & 0xFF), 1, _base + _cost + 3)
             ax = (ax & 0xFF00) | ((((cx >> 8) & 0xFF)) & 0xFF)
-            plat.outp(0x40, (ax & 0xFF), 1, _cost + 5)
+            plat.outp(0x40, (ax & 0xFF), 1, _base + _cost + 5)
             cx = bx
             _cost += 7
             bb = 4
             continue
         if bb == 4:  # 1010:1624
-            _pv = plat.inp(dx, 1, _cost)
+            _pv = plat.inp(dx, 1, _base + _cost)
             ax = (ax & 0xFF00) | ((_pv) & 0xFF)
             _t = ((ax & 0xFF)) & 0x1
             zf = (_t & 0xFF) == 0
@@ -90,7 +90,7 @@ def func_1010_1602(mem, plat, *, ax=0, bx=0, ds=0, ss=0):
             bb = 5
             continue
         if bb == 5:  # 1010:1629
-            _pv = plat.inp(dx, 1, _cost)
+            _pv = plat.inp(dx, 1, _base + _cost)
             ax = (ax & 0xFF00) | ((_pv) & 0xFF)
             _t = ((ax & 0xFF)) & 0x1
             zf = (_t & 0xFF) == 0
@@ -114,13 +114,13 @@ def func_1010_1602(mem, plat, *, ax=0, bx=0, ds=0, ss=0):
             continue
         if bb == 7:  # 1010:1630
             ax = (ax & 0xFF00) | ((0x6) & 0xFF)
-            plat.outp(0x43, (ax & 0xFF), 1, _cost + 1)
+            plat.outp(0x43, (ax & 0xFF), 1, _base + _cost + 1)
             ax = (ax & 0xFF00) | ((0x36) & 0xFF)
-            plat.outp(0x43, (ax & 0xFF), 1, _cost + 3)
-            _pv = plat.inp(0x40, 1, _cost + 7)
+            plat.outp(0x43, (ax & 0xFF), 1, _base + _cost + 3)
+            _pv = plat.inp(0x40, 1, _base + _cost + 7)
             ax = (ax & 0xFF00) | ((_pv) & 0xFF)
             cx = (cx & 0xFF00) | (((ax & 0xFF)) & 0xFF)
-            _pv = plat.inp(0x40, 1, _cost + 9)
+            _pv = plat.inp(0x40, 1, _base + _cost + 9)
             ax = (ax & 0xFF00) | ((_pv) & 0xFF)
             cx = (cx & 0x00FF) | ((((ax & 0xFF)) & 0xFF) << 8)
             _cost += 12

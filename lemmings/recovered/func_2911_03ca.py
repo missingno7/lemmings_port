@@ -12,7 +12,7 @@ from lemmings.recovered.func_2911_0559 import func_2911_0559
 _PARITY = tuple((1 - bin(v).count('1') % 2) == 1 for v in range(256))
 
 
-def func_2911_03ca(mem, plat, *, ax=0, bx=0, di=0, ds=0, dx=0, si=0, sp=0, ss=0):
+def func_2911_03ca(mem, plat, *, _base=0, ax=0, bx=0, di=0, ds=0, dx=0, si=0, sp=0, ss=0):
     _cost = 0
     cf = pf = af = zf = sf = of = df = intf = False
     _fmask = 0
@@ -58,7 +58,7 @@ def func_2911_03ca(mem, plat, *, ax=0, bx=0, di=0, ds=0, dx=0, si=0, sp=0, ss=0)
             ax = mem.rw(ds, ((di + 8) & 0xFFFF))
             sp = (sp - 2) & 0xFFFF
             mem.ww(ss, sp, 0x03E4)
-            _o, _c = func_2911_0559(mem, plat, ax=ax, ds=ds, dx=dx, sp=sp, ss=ss)
+            _o, _c = func_2911_0559(mem, plat, _base=_base + _cost + 2, ax=ax, ds=ds, dx=dx, sp=sp, ss=ss)
             ax = _o['ax']
             dx = _o['dx']
             _gm = _c['fmask']
