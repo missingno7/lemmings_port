@@ -316,6 +316,20 @@ def merge_probe_evidence(dyn: dict, dispatch_keys: set[str]) -> list[str]:
     return added
 
 
+#: Skill-render callbacks dispatched through the computed ``call ax`` at
+#: 706F:715B (ax = skill index -> a per-skill VGA-plane render routine, all
+#: sharing the ``push ds; ... mov dx,03C4; mov ax,0F02`` prologue).  The
+#: l1_dig_nuke demo only exercises dig + nuke, so the demo-driven arrival
+#: discovery finds 4 of the 9 (6170/65D8/6957/6BDB); the other 5 surface only
+#: under LIVE PLAY with the remaining skills (crash witnesses 6817 & 6CFC,
+#: plus the family scan of the 6000-6E00 code region).  These are real,
+#: verified game-code entries (byte-identical prologues), so they are
+#: DECLARED here -- a full regeneration always covers the whole family and
+#: live play never trips the UnknownDispatchTarget witness on a valid skill.
+SKILL_CALLBACK_ENTRIES = ("1010:64D9", "1010:66D7", "1010:6817",
+                          "1010:6A97", "1010:6CFC")
+
+
 def main() -> int:
     dyn: dict[str, dict] = {}
     if DYN.is_file():
@@ -326,6 +340,17 @@ def main() -> int:
                          if l.strip() and not l.startswith("#")}
     else:
         _write_lines(DISPATCH, dispatch_keys)
+
+    # DECLARED skill-callback family (live-play coverage; see the constant):
+    # merge into the census so a full regeneration lifts + promotes them.
+    have = _census()
+    decl = sorted(set(SKILL_CALLBACK_ENTRIES) - have)
+    if decl:
+        print(f"declared skill callbacks: +{len(decl)} census entries {decl}",
+              flush=True)
+        ENTRIES.write_text("\n".join(sorted(have | set(SKILL_CALLBACK_ENTRIES)))
+                           + "\n")
+        regenerate()
 
     probe_added = merge_probe_evidence(dyn, dispatch_keys)
     if probe_added:
