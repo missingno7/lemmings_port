@@ -155,6 +155,39 @@ def _closure() -> int:
     return 0
 
 
+def _run_root(key: str) -> int:
+    """Launch the standalone CPUless program at a declared root: boot the
+    generated data-only image, take the register file from the boot state,
+    and call the root's recovered function through the dispatch-aware
+    runtime.  Stops at the FIRST unpromoted edge or unknown dynamic selector
+    with a structured witness -- never a CPU/interpreter fallback."""
+    import json
+    runtime = _boot_runtime()
+    meta = json.loads((BOOT_DIR / "state.json").read_text(encoding="utf-8"))
+    boot_regs = meta.get("cpu", {})
+    try:
+        fn = _load_recovered(key)
+        import inspect
+        params = set(inspect.signature(fn).parameters)
+        regs = {r: boot_regs.get(r, 0)
+                for r in ("ax", "bx", "cx", "dx", "si", "di", "bp", "sp",
+                          "ds", "es", "ss", "cs") if r in params}
+        out, compat = runtime.call(fn, **regs)
+    except CpuStandaloneWitness as w:
+        print(f"CPUless standalone STOP (frontier witness): {w}")
+        return 4
+    except Exception as e:                              # noqa: BLE001
+        if type(e).__name__ == "UnknownDispatchTarget":
+            print(f"CPUless standalone STOP (dispatch witness): {e}")
+            print(f"  selector: {getattr(e, 'key', '?')}  "
+                  f"regs: {getattr(e, 'regs', {})}")
+            return 4
+        raise
+    print(f"ran root {key} standalone to completion: outputs={out} "
+          f"cost={compat['cost']} clock={runtime.clock}")
+    return 0
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--closure", action="store_true",
@@ -162,9 +195,16 @@ def main(argv=None) -> int:
     ap.add_argument("--call", default=None,
                     help="run one promoted root function CS:IP through the "
                          "standalone CPUless runtime (EXE-free, VM-free)")
+    ap.add_argument("--run-root", action="store_true",
+                    help="launch the program at the declared root with the "
+                         "boot-image register file; stops at the first "
+                         "unpromoted edge with a structured witness")
     args = ap.parse_args(argv)
 
     _install_import_guard()
+
+    if args.run_root:
+        return _run_root(DECLARED_ROOTS[0])
 
     if args.closure or not args.call:
         return _closure()
@@ -173,7 +213,7 @@ def main(argv=None) -> int:
     fn = _load_recovered(args.call)
     import inspect
     regs = {p: 0 for p in inspect.signature(fn).parameters
-            if p not in ("mem", "plat", "_base")}
+            if p not in ("mem", "plat", "_base", "_entry_ip", "_df")}
     out, compat = runtime.call(fn, **regs)
     print(f"ran {args.call} standalone: outputs={out} cost={compat['cost']} "
           f"clock={runtime.clock}")

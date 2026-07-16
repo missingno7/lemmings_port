@@ -15,6 +15,12 @@ from dos_re.lift.platform import make_cpu_platform
 ENTRY = (0x2911, 0x01C0)
 SIGNATURE = bytes.fromhex('8b450890e89203')
 
+#: dynamic-arrival re-entry hooks (dispatch entries sharing this
+#: function's recovered blocks): the installer registers the hook
+#: at each address; bb carries the arrival ip into the recovered
+#: body's generated _entry_ip channel.
+RESUME_ENTRIES = {"2911:01B3": 0x01B3}
+
 
 def lifted_2911_01c0(cpu, bb=0):
     """Generated CPU-ABI adapter for 2911:01C0 (recovered body is the
@@ -22,7 +28,7 @@ def lifted_2911_01c0(cpu, bb=0):
     s = cpu.s
     _entry = cpu.instruction_count
     _plat = make_cpu_platform(cpu)
-    _out, _compat = func_2911_01c0(cpu.mem, _plat, bx=s.bx, di=s.di, ds=s.ds, dx=s.dx, sp=s.sp, ss=s.ss)
+    _out, _compat = func_2911_01c0(cpu.mem, _plat, _entry_ip=(bb or None), ax=s.ax, bp=s.bp, bx=s.bx, cx=s.cx, di=s.di, ds=s.ds, dx=s.dx, es=s.es, si=s.si, sp=s.sp, ss=s.ss)
     s.ax = _out['ax']
     s.dx = _out['dx']
     # exit flags: touched bits from the compat channel, rest preserved

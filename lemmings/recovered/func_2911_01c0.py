@@ -11,12 +11,16 @@ from lemmings.recovered.func_2911_0559 import func_2911_0559
 
 _PARITY = tuple((1 - bin(v).count('1') % 2) == 1 for v in range(256))
 
+#: dynamic-arrival ALTERNATE ENTRIES (recovery-fact dispatch
+#: entries inside this function): arrival ip -> dispatch block.
+_ENTRIES = {0x01B3: 0}
 
-def func_2911_01c0(mem, plat, *, _base=0, bx=0, di=0, ds=0, dx=0, sp=0, ss=0):
+
+def func_2911_01c0(mem, plat, *, _base=0, _entry_ip=None, ax=0, bp=0, bx=0, cx=0, di=0, ds=0, dx=0, es=0, si=0, sp=0, ss=0):
     _cost = 0
     cf = pf = af = zf = sf = of = df = intf = False
     _fmask = 0
-    bb = 1
+    bb = 1 if _entry_ip is None else _ENTRIES[_entry_ip]
     while True:
         if bb == 0:  # 2911:01B3
             mem.ww(ds, ((di + 12) & 0xFFFF), (bx) & 0xFFFF)

@@ -276,6 +276,46 @@ def classify(addr: tuple[int, int]) -> dict:
             "transition_kinds": sorted(kinds) or ["indirect_transfer"]}
 
 
+INDIRECT_EVIDENCE = ROOT / "artifacts" / "lift" / "indirect_sites.json"
+
+
+def merge_probe_evidence(dyn: dict, dispatch_keys: set[str]) -> list[str]:
+    """Fold the per-site dynamic-target evidence (lemmings/probe_indirect.py)
+    into the same dispatch/census facts the VMless arrival discovery feeds:
+    an observed jump-table/callback target interior to an existing function
+    becomes a DISPATCH ENTRY (shares that function's recovered blocks); one
+    outside every scan would be a fresh census entry (none expected -- the
+    VMless closure already proved arrival coverage).  Targets outside the
+    game segments (e.g. the BIOS dummy-IRET vector F000:FF53) are platform
+    vectors, not game code -- the interrupt-frame tier's business."""
+    if not INDIRECT_EVIDENCE.is_file():
+        return []
+    have = _census()
+    added: list[str] = []
+    doc = json.loads(INDIRECT_EVIDENCE.read_text(encoding="utf-8"))
+    for site in doc.get("sites", []):
+        for key in site.get("targets", {}):
+            cs, ip = (int(x, 16) for x in key.split(":"))
+            if cs not in GAME_SEGS:
+                continue
+            if key in have or key in dispatch_keys:
+                continue
+            container = _containing((cs, ip))
+            rec = classify((cs, ip))
+            rec.update(observed_in=f"indirect-site probe {site['site']} "
+                                   f"({doc.get('demo', 'canonical demo')})",
+                       round=-1)
+            if container:
+                rec["kind"] = "dynamic_dispatch_entry"
+                rec["dispatch_into"] = container
+                dispatch_keys.add(key)
+                dyn[key] = rec
+                added.append(key)
+            # a non-interior target would already be a census entry; the
+            # VMless arrival closure guarantees coverage, so nothing else.
+    return added
+
+
 def main() -> int:
     dyn: dict[str, dict] = {}
     if DYN.is_file():
@@ -286,6 +326,13 @@ def main() -> int:
                          if l.strip() and not l.startswith("#")}
     else:
         _write_lines(DISPATCH, dispatch_keys)
+
+    probe_added = merge_probe_evidence(dyn, dispatch_keys)
+    if probe_added:
+        print(f"probe evidence: +{len(probe_added)} dispatch entries "
+              f"{probe_added}", flush=True)
+        _write_lines(DISPATCH, dispatch_keys)
+        regenerate()
 
     for rnd in range(24):
         frontier = collect_frontier()
