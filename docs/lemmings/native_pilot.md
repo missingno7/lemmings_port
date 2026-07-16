@@ -1377,3 +1377,14 @@ then 1010:17C7 (gameplay) -- the boundary/IRQ tier's facts.
 
 Remaining refusals (24 of 248): far-vector-chain 9 (ISR-tail family),
 contains-call 8, boundary-or-dispatch 4, pushf/popf 2, other-vector 1.
+
+t12b addendum: pushf/popf became literal flags-stack data (pushf composes
+the exact word over _flags_in by the live fmask; popf reloads all tracked
+bits | 0x0002 and must-defines the whole set); int3 rides the vector
+dispatch (its runtime vector is the promoted BIOS dummy-IRET stub).
+Promotions 224 -> 225 (91%).  Gates re-run green (477 + differential 0
+failures + acceptance PASS all 225 live).  ROOT CLOSURE: 197 reachable,
+187 promoted, 10 frontier -- contains-call 5, boundary-or-dispatch 4
+(03E7/46B9/7CBC/7CE6 + the root's shadow), ret-kind-mismatch 1.  The
+standalone demo now hangs on exactly one wall: BOUNDARY-YIELD (plus the
+ISR far-vector family for IRQ delivery in the CPUless scheduler).
