@@ -1232,3 +1232,36 @@ tier closes the root's reachable graph.
 Gates: 62 promotions unchanged; VMless demo acceptance re-run (below) confirms
 the _base + x86 refactor is behavior-neutral; standalone tests +5; determinism
 holds; independence lint + layer wall PASS; dos_re suite 477.
+
+## M3 TIER 8 -- INT as a platform effect: promotions 62 -> 76 (2026-07-16)
+
+INT on the same two-backend pattern (owner directive): an explicit
+request/response REGISTER BUNDLE, no CPU object.
+
+- plat.intr(num, regs, cost) -> regs contract on BOTH backends
+  (dos_re/lift/platform.py).  The recovered body packages its live registers +
+  flags, calls plat.intr, and unpacks the response (all flags marked defined).
+  Native DOS/BIOS services (INT 21/10/16/1A/33/2F/15/11/12/67) run through the
+  device model's own handler on an _IntCarrier register+memory shim (executes
+  NOTHING -- not a CPU carrier); memory effects hit the shared historical mem.
+  VMlessPlatformAdapter.intr is the verification binding (runs the interpreted
+  oracle's service, saves/restores the VM regs); CPUlessPlatformRuntime.intr is
+  the standalone owner.
+- register_effects: a platform INT is an effect (reads+writes the reg bundle,
+  touches memory, sets flags); INT 60/61 (the game's installed sound-driver
+  vectors) refuse "vectored-int-call"; INT 20 refuses "program-terminate".
+- The dos->cpu edge stays broken (dos_re/x86.py), so the INT carrier path pulls
+  in no interpreter.
+
+RUNTIME CLOSURE (cpuless_closure now walks the FULL static near-call graph):
+from root 1010:0000 -- 190 functions reachable, 65 promoted, 125 frontier.
+The root's own blocker moved INT -> contains-call (a call to an un-promoted
+callee).  Frontier by reason: contains-call 45 (the bottom-up cascade, clears
+as callees promote), indirect-control-flow 18 (the NEXT structural tier),
+df-live-in, stack-underflow, vectored-int-call 5 (INT 60/61), op-coverage tail.
+
+Verification: compute differential 41/76 byte-exact; INT/port functions
+demo-only (random inputs can't supply valid DOS state); full cold2 acceptance
+PASS (932 boundaries masked-clean, poison silent, all 76 live) -- the
+authoritative gate for the 14 INT functions.  Re-promotion deterministic;
+standalone + layer + ABI tests pass; dos_re suite 477.
