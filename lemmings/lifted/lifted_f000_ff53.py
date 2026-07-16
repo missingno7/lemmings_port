@@ -17,14 +17,6 @@ ENTRY = (0xF000, 0xFF53)
 SIGNATURE = bytes.fromhex('cf000000')
 MAX_ITERATIONS = 10000  # runaway guard: fail loud, never hang
 
-BLOCK_COUNT = 1
-BLOCKS_SEEN = set()  # basic blocks that actually executed
-
-
-def coverage():
-    """(len(seen), total) — how much of the function a verify run exercised."""
-    return len(BLOCKS_SEEN), BLOCK_COUNT
-
 
 def lifted_f000_ff53(cpu):
     """Lifted replacement for F000:FF53."""
@@ -41,12 +33,17 @@ def lifted_f000_ff53(cpu):
     # targets — hook them by hand instead).
     for _guard in range(MAX_ITERATIONS):
         if bb == 0:
-            BLOCKS_SEEN.add(0)
             # F000:FF53  cf           iret
+            cpu.instruction_count += 1
             s.ip = cpu.pop()
             s.cs = cpu.pop()
             s.flags = cpu.pop() | 0x0002
             return
     raise LiftRuntimeError(
         'lifted_f000_ff53' + ' exceeded MAX_ITERATIONS (unbounded internal loop -- likely an environment wait; hook it by hand)')
+
+
+# Virtual-time preservation: this function accounts its own
+# instruction_count per block, so step() must not add its dispatch +1.
+lifted_f000_ff53.owns_time = True
 

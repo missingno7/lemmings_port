@@ -17,14 +17,6 @@ ENTRY = (0x1010, 0x7D8D)
 SIGNATURE = bytes.fromhex('1ebe104c32e403c08bf8a1ee1f050010')
 MAX_ITERATIONS = 105000  # runaway guard: fail loud, never hang
 
-BLOCK_COUNT = 5
-BLOCKS_SEEN = set()  # basic blocks that actually executed
-
-
-def coverage():
-    """(len(seen), total) — how much of the function a verify run exercised."""
-    return len(BLOCKS_SEEN), BLOCK_COUNT
-
 
 def lifted_1010_7d8d(cpu):
     """Lifted replacement for 1010:7D8D."""
@@ -41,7 +33,6 @@ def lifted_1010_7d8d(cpu):
     # targets — hook them by hand instead).
     for _guard in range(MAX_ITERATIONS):
         if bb == 0:
-            BLOCKS_SEEN.add(0)
             # 1010:7D8D  1e           push ds
             cpu.push(s.ds)
             # 1010:7D8E  be104c       mov r16,imm16
@@ -72,18 +63,18 @@ def lifted_1010_7d8d(cpu):
             cpu.set_sreg(3, s.ax)
             # 1010:7D9F  b90400       mov r16,imm16
             s.cx = 0x0004
+            cpu.instruction_count += 9
             bb = 1
         elif bb == 1:
-            BLOCKS_SEEN.add(1)
             # 1010:7DA2  51           push r16
             cpu.push(s.cx)
             # 1010:7DA3  57           push r16
             cpu.push(s.di)
             # 1010:7DA4  b91000       mov r16,imm16
             s.cx = 0x0010
+            cpu.instruction_count += 3
             bb = 2
         elif bb == 2:
-            BLOCKS_SEEN.add(2)
             # 1010:7DA7  a5           movs/cmps
             cpu.string_op(0xA5, None, None)
             # 1010:7DA8  83c744       grp1 rm16,imm8sx
@@ -93,10 +84,10 @@ def lifted_1010_7d8d(cpu):
             cpu.set_add_flags(_a, _b, _r, 16)
             s.di = (_r & 0xFFFF) & 0xFFFF
             # 1010:7DAB  e2fa         loop
+            cpu.instruction_count += 3
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 2 if (s.cx != 0) else 3
         elif bb == 3:
-            BLOCKS_SEEN.add(3)
             # 1010:7DAD  5f           pop r16
             s.di = cpu.pop()
             # 1010:7DAE  59           pop r16
@@ -108,15 +99,21 @@ def lifted_1010_7d8d(cpu):
             cpu.set_add_flags(_a, _b, _r, 16)
             s.di = (_r & 0xFFFF) & 0xFFFF
             # 1010:7DB3  e2ed         loop
+            cpu.instruction_count += 4
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 1 if (s.cx != 0) else 4
         elif bb == 4:
-            BLOCKS_SEEN.add(4)
             # 1010:7DB5  1f           pop ds
             cpu.set_sreg(3, cpu.pop())
             # 1010:7DB6  c3           ret
+            cpu.instruction_count += 2
             s.ip = cpu.pop()
             return
     raise LiftRuntimeError(
         'lifted_1010_7d8d' + ' exceeded MAX_ITERATIONS (unbounded internal loop -- likely an environment wait; hook it by hand)')
+
+
+# Virtual-time preservation: this function accounts its own
+# instruction_count per block, so step() must not add its dispatch +1.
+lifted_1010_7d8d.owns_time = True
 

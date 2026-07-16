@@ -19,14 +19,6 @@ ENTRY = (0x1010, 0x4F2B)
 SIGNATURE = bytes.fromhex('a1ee1fa3e41fbb7800b84400b904008d')
 MAX_ITERATIONS = 135000  # runaway guard: fail loud, never hang
 
-BLOCK_COUNT = 3
-BLOCKS_SEEN = set()  # basic blocks that actually executed
-
-
-def coverage():
-    """(len(seen), total) — how much of the function a verify run exercised."""
-    return len(BLOCKS_SEEN), BLOCK_COUNT
-
 
 def lifted_1010_4f2b(cpu):
     """Lifted replacement for 1010:4F2B."""
@@ -43,7 +35,6 @@ def lifted_1010_4f2b(cpu):
     # targets — hook them by hand instead).
     for _guard in range(MAX_ITERATIONS):
         if bb == 0:
-            BLOCKS_SEEN.add(0)
             # 1010:4F2B  a1ee1f       mov moffs
             s.ax = mem.rw(s.ds, 0x1FEE)
             # 1010:4F2E  a3e41f       mov moffs
@@ -58,6 +49,7 @@ def lifted_1010_4f2b(cpu):
             _o = 0x4F8A
             s.di = _o
             # 1010:4F3E  e80900       call
+            cpu.instruction_count += 7
             call_installed_hook_like_near_call(cpu, (0x1010, 0x4F4A), LINKS["1010:4F4A"], 0x4F41)
             # 1010:4F41  bbc500       mov r16,imm16
             s.bx = 0x00C5
@@ -65,9 +57,9 @@ def lifted_1010_4f2b(cpu):
             s.ax = 0x00C4
             # 1010:4F47  b90200       mov r16,imm16
             s.cx = 0x0002
+            cpu.instruction_count += 3
             bb = 1
         elif bb == 1:
-            BLOCKS_SEEN.add(1)
             # 1010:4F4A  51           push r16
             cpu.push(s.cx)
             # 1010:4F4B  2e8b35       mov
@@ -98,6 +90,7 @@ def lifted_1010_4f2b(cpu):
             cpu.set_add_flags(_a, _b, _r, 16)
             s.bx = (_r & 0xFFFF) & 0xFFFF
             # 1010:4F5C  e80f00       call
+            cpu.instruction_count += 9
             call_installed_hook_like_near_call(cpu, (0x1010, 0x4F6E), LINKS["1010:4F6E"], 0x4F5F)
             # 1010:4F5F  5b           pop r16
             s.bx = cpu.pop()
@@ -106,6 +99,7 @@ def lifted_1010_4f2b(cpu):
             # 1010:4F61  bd0300       mov r16,imm16
             s.bp = 0x0003
             # 1010:4F64  e80700       call
+            cpu.instruction_count += 4
             call_installed_hook_like_near_call(cpu, (0x1010, 0x4F6E), LINKS["1010:4F6E"], 0x4F67)
             # 1010:4F67  59           pop r16
             s.cx = cpu.pop()
@@ -116,13 +110,19 @@ def lifted_1010_4f2b(cpu):
             cpu.set_add_flags(_a, _b, _r, 16)
             s.ax = (_r & 0xFFFF) & 0xFFFF
             # 1010:4F6B  e2dd         loop
+            cpu.instruction_count += 3
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 1 if (s.cx != 0) else 2
         elif bb == 2:
-            BLOCKS_SEEN.add(2)
             # 1010:4F6D  c3           ret
+            cpu.instruction_count += 1
             s.ip = cpu.pop()
             return
     raise LiftRuntimeError(
         'lifted_1010_4f2b' + ' exceeded MAX_ITERATIONS (unbounded internal loop -- likely an environment wait; hook it by hand)')
+
+
+# Virtual-time preservation: this function accounts its own
+# instruction_count per block, so step() must not add its dispatch +1.
+lifted_1010_4f2b.owns_time = True
 

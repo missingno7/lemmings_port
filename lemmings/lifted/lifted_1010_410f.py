@@ -17,14 +17,6 @@ ENTRY = (0x1010, 0x410F)
 SIGNATURE = bytes.fromhex('1e0733c0bfa80eb96800f3ab8b3e0000')
 MAX_ITERATIONS = 135000  # runaway guard: fail loud, never hang
 
-BLOCK_COUNT = 1
-BLOCKS_SEEN = set()  # basic blocks that actually executed
-
-
-def coverage():
-    """(len(seen), total) — how much of the function a verify run exercised."""
-    return len(BLOCKS_SEEN), BLOCK_COUNT
-
 
 def lifted_1010_410f(cpu):
     """Lifted replacement for 1010:410F."""
@@ -41,7 +33,6 @@ def lifted_1010_410f(cpu):
     # targets — hook them by hand instead).
     for _guard in range(MAX_ITERATIONS):
         if bb == 0:
-            BLOCKS_SEEN.add(0)
             # 1010:410F  1e           push ds
             cpu.push(s.ds)
             # 1010:4110  07           pop es
@@ -117,8 +108,14 @@ def lifted_1010_410f(cpu):
             # 1010:414D  fb           sti
             cpu.set_flag(IF, True)
             # 1010:414E  c3           ret
+            cpu.instruction_count += 27
             s.ip = cpu.pop()
             return
     raise LiftRuntimeError(
         'lifted_1010_410f' + ' exceeded MAX_ITERATIONS (unbounded internal loop -- likely an environment wait; hook it by hand)')
+
+
+# Virtual-time preservation: this function accounts its own
+# instruction_count per block, so step() must not add its dispatch +1.
+lifted_1010_410f.owns_time = True
 

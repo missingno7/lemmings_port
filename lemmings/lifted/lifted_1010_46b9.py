@@ -19,14 +19,6 @@ ENTRY = (0x1010, 0x46B9)
 SIGNATURE = bytes.fromhex('8b16da1f80c206eca80874fb')
 MAX_ITERATIONS = 140000  # runaway guard: fail loud, never hang
 
-BLOCK_COUNT = 8
-BLOCKS_SEEN = set()  # basic blocks that actually executed
-
-
-def coverage():
-    """(len(seen), total) — how much of the function a verify run exercised."""
-    return len(BLOCKS_SEEN), BLOCK_COUNT
-
 
 def lifted_1010_46b9(cpu):
     """Lifted replacement for 1010:46B9."""
@@ -43,7 +35,6 @@ def lifted_1010_46b9(cpu):
     # targets — hook them by hand instead).
     for _guard in range(MAX_ITERATIONS):
         if bb == 0:
-            BLOCKS_SEEN.add(0)
             # 1010:46B9  8b16da1f     mov
             _o = 0x1FDA
             s.dx = (mem.rw(s.ds, _o)) & 0xFFFF
@@ -53,27 +44,27 @@ def lifted_1010_46b9(cpu):
             _r = _a + _b
             cpu.set_add_flags(_a, _b, _r, 8)
             cpu.set_reg8(2, _r & 0xFF)
+            cpu.instruction_count += 2
             bb = 1
         elif bb == 1:
-            BLOCKS_SEEN.add(1)
             # 1010:46C0  ec           in al,dx
             _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
             cpu.set_reg8(0, _val)
             # 1010:46C1  a808         test al,imm8
             cpu.set_logic_flags(cpu.get_reg8(0) & 0x8, 8)
             # 1010:46C3  74fb         jz
+            cpu.instruction_count += 3
             bb = 1 if cpu.condition(0x4) else 2
         elif bb == 2:
-            BLOCKS_SEEN.add(2)
             # 1010:46C5  ec           in al,dx
             _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
             cpu.set_reg8(0, _val)
             # 1010:46C6  a808         test al,imm8
             cpu.set_logic_flags(cpu.get_reg8(0) & 0x8, 8)
             # 1010:46C8  75fb         jnz
+            cpu.instruction_count += 3
             bb = 2 if cpu.condition(0x5) else 3
         elif bb == 3:
-            BLOCKS_SEEN.add(3)
             # 1010:46CA  fa           cli
             cpu.set_flag(IF, False)
             # 1010:46CB  52           push r16
@@ -83,6 +74,7 @@ def lifted_1010_46b9(cpu):
             # 1010:46CE  90           xchg ax,r16
             pass  # nop
             # 1010:46CF  e8240d       call
+            cpu.instruction_count += 5
             call_installed_hook_like_near_call(cpu, (0x1010, 0x53F6), LINKS["1010:53F6"], 0x46D2)
             # 1010:46D2  5a           pop r16
             s.dx = cpu.pop()
@@ -90,43 +82,50 @@ def lifted_1010_46b9(cpu):
             cpu.set_flag(IF, False)
             # 1010:46D4  b93c00       mov r16,imm16
             s.cx = 0x003C
+            cpu.instruction_count += 3
             bb = 4
         elif bb == 4:
-            BLOCKS_SEEN.add(4)
             # 1010:46D7  ec           in al,dx
             _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
             cpu.set_reg8(0, _val)
             # 1010:46D8  a801         test al,imm8
             cpu.set_logic_flags(cpu.get_reg8(0) & 0x1, 8)
             # 1010:46DA  75fb         jnz
+            cpu.instruction_count += 3
             bb = 4 if cpu.condition(0x5) else 5
         elif bb == 5:
-            BLOCKS_SEEN.add(5)
             # 1010:46DC  ec           in al,dx
             _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
             cpu.set_reg8(0, _val)
             # 1010:46DD  a801         test al,imm8
             cpu.set_logic_flags(cpu.get_reg8(0) & 0x1, 8)
             # 1010:46DF  74fb         jz
+            cpu.instruction_count += 3
             bb = 5 if cpu.condition(0x4) else 6
         elif bb == 6:
-            BLOCKS_SEEN.add(6)
             # 1010:46E1  e2f4         loop
+            cpu.instruction_count += 1
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 4 if (s.cx != 0) else 7
         elif bb == 7:
-            BLOCKS_SEEN.add(7)
             # 1010:46E3  b007         mov r8,imm8
             cpu.set_reg8(0, 0x07)
             # 1010:46E5  90           xchg ax,r16
             pass  # nop
             # 1010:46E6  e80d0d       call
+            cpu.instruction_count += 3
             call_installed_hook_like_near_call(cpu, (0x1010, 0x53F6), LINKS["1010:53F6"], 0x46E9)
             # 1010:46E9  fb           sti
             cpu.set_flag(IF, True)
             # 1010:46EA  c3           ret
+            cpu.instruction_count += 2
             s.ip = cpu.pop()
             return
     raise LiftRuntimeError(
         'lifted_1010_46b9' + ' exceeded MAX_ITERATIONS (unbounded internal loop -- likely an environment wait; hook it by hand)')
+
+
+# Virtual-time preservation: this function accounts its own
+# instruction_count per block, so step() must not add its dispatch +1.
+lifted_1010_46b9.owns_time = True
 

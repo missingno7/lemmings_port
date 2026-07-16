@@ -84,17 +84,17 @@ class Driver:
         return scratch
 
     def _scan_keys(self):
-        # Exclude boundary-shadowing entries: the VMless shell never installs
-        # them (running them as lifted hooks would skip a tick boundary — see
-        # tick_clock.boundary_shadowed_entries), so the bisector must bisect the
-        # SAME set the shell assembles.  A genuinely-new shadowing function is
-        # not in this computed set, so it still appears and gets localized.
-        from lemmings.tick_clock import boundary_shadowed_entries
-        shadow = boundary_shadowed_entries(self.emit_dir)
+        # Exclude the keep-interpreted set (computed boundary shadows +
+        # declared recovery facts — lemmings.facts.vmless_skip_set): the
+        # VMless shell never installs these, so the bisector must bisect the
+        # SAME set the shell assembles.  A genuinely-new problem function is
+        # not in this set, so it still appears and gets localized.
+        from lemmings.facts import vmless_skip_set
+        skip = vmless_skip_set(self.emit_dir)
         keys = []
         for p in sorted(self.emit_dir.glob("lifted_*.py")):
             _, cs, ip = p.stem.split("_")
-            if "%04X:%04X" % (int(cs, 16), int(ip, 16)) in shadow:
+            if "%04X:%04X" % (int(cs, 16), int(ip, 16)) in skip:
                 continue
             keys.append((int(cs, 16), int(ip, 16)))
         return keys

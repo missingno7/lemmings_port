@@ -17,14 +17,6 @@ ENTRY = (0x1010, 0x762A)
 SIGNATURE = bytes.fromhex('1e5032e403c08bf881c72c21033e761f')
 MAX_ITERATIONS = 525000  # runaway guard: fail loud, never hang
 
-BLOCK_COUNT = 13
-BLOCKS_SEEN = set()  # basic blocks that actually executed
-
-
-def coverage():
-    """(len(seen), total) — how much of the function a verify run exercised."""
-    return len(BLOCKS_SEEN), BLOCK_COUNT
-
 
 def lifted_1010_762a(cpu):
     """Lifted replacement for 1010:762A."""
@@ -41,7 +33,6 @@ def lifted_1010_762a(cpu):
     # targets — hook them by hand instead).
     for _guard in range(MAX_ITERATIONS):
         if bb == 0:
-            BLOCKS_SEEN.add(0)
             # 1010:762A  1e           push ds
             cpu.push(s.ds)
             # 1010:762B  50           push r16
@@ -148,18 +139,18 @@ def lifted_1010_762a(cpu):
             cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(4, _r & 0xFF)
             # 1010:767A  745f         jz
+            cpu.instruction_count += 33
             bb = 8 if cpu.condition(0x4) else 1
         elif bb == 1:
-            BLOCKS_SEEN.add(1)
             # 1010:767C  32c0         xor
             _a = cpu.get_reg8(0)
             _b = cpu.get_reg8(0)
             _r = _a ^ _b
             cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(0, _r & 0xFF)
+            cpu.instruction_count += 1
             bb = 2
         elif bb == 2:
-            BLOCKS_SEEN.add(2)
             # 1010:767E  fec0         grp4
             _old = cpu.get_reg8(0)
             _r = (_old + 1) & 0xFF
@@ -172,9 +163,9 @@ def lifted_1010_762a(cpu):
             cpu.set_sub_flags(_a, _b, _r, 8)
             cpu.set_reg8(4, _r & 0xFF)
             # 1010:7683  73f9         jnb
+            cpu.instruction_count += 3
             bb = 2 if cpu.condition(0x3) else 3
         elif bb == 3:
-            BLOCKS_SEEN.add(3)
             # 1010:7685  fec8         grp4
             _old = cpu.get_reg8(0)
             _r = (_old - 1) & 0xFF
@@ -233,9 +224,9 @@ def lifted_1010_762a(cpu):
             cpu.push(s.di)
             # 1010:769F  b90800       mov r16,imm16
             s.cx = 0x0008
+            cpu.instruction_count += 13
             bb = 4
         elif bb == 4:
-            BLOCKS_SEEN.add(4)
             # 1010:76A2  fa           cli
             cpu.set_flag(IF, False)
             # 1010:76A3  268a05       mov
@@ -254,10 +245,10 @@ def lifted_1010_762a(cpu):
             cpu.set_add_flags(_a, _b, _r, 16)
             s.di = (_r & 0xFFFF) & 0xFFFF
             # 1010:76AC  e2f4         loop
+            cpu.instruction_count += 7
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 4 if (s.cx != 0) else 5
         elif bb == 5:
-            BLOCKS_SEEN.add(5)
             # 1010:76AE  5f           pop r16
             s.di = cpu.pop()
             # 1010:76AF  47           inc r16
@@ -317,9 +308,9 @@ def lifted_1010_762a(cpu):
                 cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 16)
             # 1010:76CA  b90800       mov r16,imm16
             s.cx = 0x0008
+            cpu.instruction_count += 15
             bb = 6
         elif bb == 6:
-            BLOCKS_SEEN.add(6)
             # 1010:76CD  fa           cli
             cpu.set_flag(IF, False)
             # 1010:76CE  268a05       mov
@@ -338,26 +329,26 @@ def lifted_1010_762a(cpu):
             cpu.set_add_flags(_a, _b, _r, 16)
             s.di = (_r & 0xFFFF) & 0xFFFF
             # 1010:76D7  e2f4         loop
+            cpu.instruction_count += 7
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 6 if (s.cx != 0) else 7
         elif bb == 7:
-            BLOCKS_SEEN.add(7)
             # 1010:76D9  1f           pop ds
             cpu.set_sreg(3, cpu.pop())
             # 1010:76DA  c3           ret
+            cpu.instruction_count += 2
             s.ip = cpu.pop()
             return
         elif bb == 8:
-            BLOCKS_SEEN.add(8)
             # 1010:76DB  57           push r16
             cpu.push(s.di)
             # 1010:76DC  b0ff         mov r8,imm8
             cpu.set_reg8(0, 0xFF)
             # 1010:76DE  b90800       mov r16,imm16
             s.cx = 0x0008
+            cpu.instruction_count += 3
             bb = 9
         elif bb == 9:
-            BLOCKS_SEEN.add(9)
             # 1010:76E1  fa           cli
             cpu.set_flag(IF, False)
             # 1010:76E2  268a25       mov
@@ -374,10 +365,10 @@ def lifted_1010_762a(cpu):
             cpu.set_add_flags(_a, _b, _r, 16)
             s.di = (_r & 0xFFFF) & 0xFFFF
             # 1010:76EA  e2f5         loop
+            cpu.instruction_count += 6
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 9 if (s.cx != 0) else 10
         elif bb == 10:
-            BLOCKS_SEEN.add(10)
             # 1010:76EC  5f           pop r16
             s.di = cpu.pop()
             # 1010:76ED  47           inc r16
@@ -397,9 +388,9 @@ def lifted_1010_762a(cpu):
             cpu.set_reg8(0, 0xFF)
             # 1010:76F8  b90800       mov r16,imm16
             s.cx = 0x0008
+            cpu.instruction_count += 7
             bb = 11
         elif bb == 11:
-            BLOCKS_SEEN.add(11)
             # 1010:76FB  fa           cli
             cpu.set_flag(IF, False)
             # 1010:76FC  268a25       mov
@@ -416,15 +407,21 @@ def lifted_1010_762a(cpu):
             cpu.set_add_flags(_a, _b, _r, 16)
             s.di = (_r & 0xFFFF) & 0xFFFF
             # 1010:7704  e2f5         loop
+            cpu.instruction_count += 6
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 11 if (s.cx != 0) else 12
         elif bb == 12:
-            BLOCKS_SEEN.add(12)
             # 1010:7706  1f           pop ds
             cpu.set_sreg(3, cpu.pop())
             # 1010:7707  c3           ret
+            cpu.instruction_count += 2
             s.ip = cpu.pop()
             return
     raise LiftRuntimeError(
         'lifted_1010_762a' + ' exceeded MAX_ITERATIONS (unbounded internal loop -- likely an environment wait; hook it by hand)')
+
+
+# Virtual-time preservation: this function accounts its own
+# instruction_count per block, so step() must not add its dispatch +1.
+lifted_1010_762a.owns_time = True
 

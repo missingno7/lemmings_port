@@ -19,14 +19,6 @@ ENTRY = (0x2911, 0x03AA)
 SIGNATURE = bytes.fromhex('bfac058b0e6c0b8b450890e8a101')
 MAX_ITERATIONS = 60000  # runaway guard: fail loud, never hang
 
-BLOCK_COUNT = 3
-BLOCKS_SEEN = set()  # basic blocks that actually executed
-
-
-def coverage():
-    """(len(seen), total) — how much of the function a verify run exercised."""
-    return len(BLOCKS_SEEN), BLOCK_COUNT
-
 
 def lifted_2911_03aa(cpu):
     """Lifted replacement for 2911:03AA."""
@@ -43,21 +35,21 @@ def lifted_2911_03aa(cpu):
     # targets — hook them by hand instead).
     for _guard in range(MAX_ITERATIONS):
         if bb == 0:
-            BLOCKS_SEEN.add(0)
             # 2911:03AA  bfac05       mov r16,imm16
             s.di = 0x05AC
             # 2911:03AD  8b0e6c0b     mov
             _o = 0x0B6C
             s.cx = (mem.rw(s.ds, _o)) & 0xFFFF
+            cpu.instruction_count += 2
             bb = 1
         elif bb == 1:
-            BLOCKS_SEEN.add(1)
             # 2911:03B1  8b4508       mov
             _o = (s.di + 0x8) & 0xFFFF
             s.ax = (mem.rw(s.ds, _o)) & 0xFFFF
             # 2911:03B4  90           xchg ax,r16
             pass  # nop
             # 2911:03B5  e8a101       call
+            cpu.instruction_count += 3
             call_installed_hook_like_near_call(cpu, (0x2911, 0x0559), LINKS["2911:0559"], 0x03B8)
             # 2911:03B8  c6451000     mov rm8,imm8
             _o = (s.di + 0x10) & 0xFFFF
@@ -73,16 +65,22 @@ def lifted_2911_03aa(cpu):
             # 2911:03C0  90           xchg ax,r16
             pass  # nop
             # 2911:03C1  e2ee         loop
+            cpu.instruction_count += 5
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 1 if (s.cx != 0) else 2
         elif bb == 2:
-            BLOCKS_SEEN.add(2)
             # 2911:03C3  c706ed000000 mov rm16,imm16
             _o = 0x00ED
             mem.ww(s.ds, _o, 0x0)
             # 2911:03C9  c3           ret
+            cpu.instruction_count += 2
             s.ip = cpu.pop()
             return
     raise LiftRuntimeError(
         'lifted_2911_03aa' + ' exceeded MAX_ITERATIONS (unbounded internal loop -- likely an environment wait; hook it by hand)')
+
+
+# Virtual-time preservation: this function accounts its own
+# instruction_count per block, so step() must not add its dispatch +1.
+lifted_2911_03aa.owns_time = True
 

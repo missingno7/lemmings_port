@@ -17,14 +17,6 @@ ENTRY = (0x1010, 0x54C4)
 SIGNATURE = bytes.fromhex('57fa803e0c20ff740d')
 MAX_ITERATIONS = 200000  # runaway guard: fail loud, never hang
 
-BLOCK_COUNT = 7
-BLOCKS_SEEN = set()  # basic blocks that actually executed
-
-
-def coverage():
-    """(len(seen), total) — how much of the function a verify run exercised."""
-    return len(BLOCKS_SEEN), BLOCK_COUNT
-
 
 def lifted_1010_54c4(cpu):
     """Lifted replacement for 1010:54C4."""
@@ -41,7 +33,6 @@ def lifted_1010_54c4(cpu):
     # targets — hook them by hand instead).
     for _guard in range(MAX_ITERATIONS):
         if bb == 0:
-            BLOCKS_SEEN.add(0)
             # 1010:54C4  57           push r16
             cpu.push(s.di)
             # 1010:54C5  fa           cli
@@ -53,9 +44,9 @@ def lifted_1010_54c4(cpu):
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 8)
             # 1010:54CB  740d         jz
+            cpu.instruction_count += 4
             bb = 2 if cpu.condition(0x4) else 1
         elif bb == 1:
-            BLOCKS_SEEN.add(1)
             # 1010:54CD  bac403       mov r16,imm16
             s.dx = 0x03C4
             # 1010:54D0  b001         mov r8,imm8
@@ -86,9 +77,9 @@ def lifted_1010_54c4(cpu):
             cpu.push(s.ax)
             # 1010:54D9  52           push r16
             cpu.push(s.dx)
+            cpu.instruction_count += 9
             bb = 2
         elif bb == 2:
-            BLOCKS_SEEN.add(2)
             # 1010:54DA  bac803       mov r16,imm16
             s.dx = 0x03C8
             # 1010:54DD  8ac5         mov
@@ -114,9 +105,9 @@ def lifted_1010_54c4(cpu):
             _r = _a ^ _b
             cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(5, _r & 0xFF)
+            cpu.instruction_count += 6
             bb = 3
         elif bb == 3:
-            BLOCKS_SEEN.add(3)
             # 1010:54E9  2e8a05       mov
             _o = (s.di) & 0xFFFF
             cpu.set_reg8(0, mem.rb(s.cs, _o))
@@ -158,10 +149,10 @@ def lifted_1010_54c4(cpu):
             cpu.set_incdec_flags(_old, _r, 16, dec=True)
             s.dx = _r
             # 1010:54F6  e2f1         loop
+            cpu.instruction_count += 12
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 3 if (s.cx != 0) else 4
         elif bb == 4:
-            BLOCKS_SEEN.add(4)
             # 1010:54F8  803e0c20ff   grp1 rm8,imm8
             _o = 0x200C
             _a = mem.rb(s.ds, _o)
@@ -169,9 +160,9 @@ def lifted_1010_54c4(cpu):
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 8)
             # 1010:54FD  7405         jz
+            cpu.instruction_count += 2
             bb = 6 if cpu.condition(0x4) else 5
         elif bb == 5:
-            BLOCKS_SEEN.add(5)
             # 1010:54FF  5a           pop r16
             s.dx = cpu.pop()
             # 1010:5500  58           pop r16
@@ -186,16 +177,22 @@ def lifted_1010_54c4(cpu):
             _val = cpu.get_reg8(0)
             if cpu.port_writer:
                 cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 8)
+            cpu.instruction_count += 4
             bb = 6
         elif bb == 6:
-            BLOCKS_SEEN.add(6)
             # 1010:5504  fb           sti
             cpu.set_flag(IF, True)
             # 1010:5505  5f           pop r16
             s.di = cpu.pop()
             # 1010:5506  c3           ret
+            cpu.instruction_count += 3
             s.ip = cpu.pop()
             return
     raise LiftRuntimeError(
         'lifted_1010_54c4' + ' exceeded MAX_ITERATIONS (unbounded internal loop -- likely an environment wait; hook it by hand)')
+
+
+# Virtual-time preservation: this function accounts its own
+# instruction_count per block, so step() must not add its dispatch +1.
+lifted_1010_54c4.owns_time = True
 

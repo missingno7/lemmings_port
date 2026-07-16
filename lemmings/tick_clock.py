@@ -17,10 +17,28 @@ sentinel that only set a flag would not stop ``cpu.run`` immediately — the run
 finishes its step budget and overshoots the boundary by an arbitrary,
 run-speed-dependent amount, so a faster hybrid and the slower interpreter park
 at DIFFERENT instructions and their state digests differ even when the two are
-equivalent.  The sentinel instead executes its own instruction (delegating to
-an installed lifted hook if one lives at that address, else interpreting the
-original) and then raises ``_BoundaryReached``, which unwinds ``cpu.run`` at
-exactly one instruction past the boundary — identical for every run speed.
+equivalent.  The sentinel instead executes its own instruction and raises
+``_BoundaryReached``, which unwinds ``cpu.run`` at exactly one instruction
+past the boundary — identical for every run speed.
+
+PASS-COUNTED PARK (why not every head pass, and why not a step threshold):
+the 46D7 head is BOTH the idle input-poll AND the pacing loop of every
+front-end delay/fade (the registry documents this dual role).  Parking on
+EVERY pass makes each fade iteration its own boundary — the briefing fade-in
+becomes thousands of boundaries, so interactive play crawls at one
+delay-iteration per presented frame and input appears dead (the 2026-07-16
+live-session crawl).  And arming the park on an INSTRUCTION-COUNT threshold
+is wrong the other way: ``cpu.instruction_count`` is HOST-asymmetric (the
+interpreter counts one per instruction, a lifted graph counts one per hook
+call), so the two runtimes park at different passes of the loop — a false
+divergence at the very first boundary.  The boundary is therefore defined by
+a GAME event only: the clock parks exactly at the ``passes_per_boundary``-th
+registered-head pass since the boundary's IRQs were delivered (default 128 ≈
+the validated v1 chunk pacing: ~2000 steps at ~15 instructions per delay
+iteration).  Head passes are identical on every runtime — the sentinel is an
+interpreter-dispatched hook on both sides — so the park lands on the same
+pass of the same instruction everywhere; one definition, exact park,
+original pacing.
 
 TEXT BOOT is one boundary that ends at the first front-end park.  It must not
 end on a mode change: the game sets a transient graphics mode (0Dh) mid-boot
@@ -37,9 +55,16 @@ class _BoundaryReached(Exception):
     """Raised by a boundary sentinel to unwind ``cpu.run`` at an exact park."""
 
 
-#: boundary addresses: menu scroller pass + front-end park + gameplay park.
-SENTINEL_KEYS: tuple[tuple[int, int], ...] = (
-    (0x1010, 0x7CE6), (0x1010, 0x46D7), (0x1010, 0x0171))
+def _sentinel_keys() -> tuple[tuple[int, int], ...]:
+    """The boundary heads: the shared input-wait registry (the ONE definition,
+    charter §6) plus the menu-scroller pass head.  Derived, not duplicated —
+    a head added to the registry (e.g. the level-load calibration wait 04AA)
+    automatically becomes a clock sentinel."""
+    from lemmings.input_waits import INPUT_WAIT_HEADS
+    return ((0x1010, 0x7CE6),) + tuple(sorted(INPUT_WAIT_HEADS))
+
+
+SENTINEL_KEYS: tuple[tuple[int, int], ...] = _sentinel_keys()
 
 
 def boundary_shadowed_entries(lift_dir):
@@ -96,39 +121,55 @@ def ensure_boundary_sentinels(rt) -> None:
         return
     from dos_re.hooks import interpret_current_instruction_without_hook
     rt._lem_sentinels_installed = True
+    # [passes_remaining]: decremented on every registered-head pass; the pass
+    # that takes it to zero parks exactly there.  Reset by advance_boundary.
+    rt._lem_passes_left = [1]
+    passes_left = rt._lem_passes_left
     for key in SENTINEL_KEYS:
         def sentinel(cpu):
             interpret_current_instruction_without_hook(cpu)
-            raise _BoundaryReached
+            passes_left[0] -= 1
+            if passes_left[0] <= 0:
+                raise _BoundaryReached
 
         rt.cpu.replacement_hooks[key] = sentinel
         rt.cpu.hook_names.setdefault(key, "boundary_sentinel_%04X" % key[1])
 
 
+#: head passes per boundary: the pacing knob of the clock (a GAME event count,
+#: identical on every runtime).  128 ≈ the validated v1 chunk pacing.
+PASSES_PER_BOUNDARY = 128
+
+
 def advance_boundary(rt, *, timer_irqs_per_frame: int = 3,
-                     steps_per_frame: int = 50_000) -> None:
+                     steps_per_frame: int = 50_000,
+                     passes_per_boundary: int = PASSES_PER_BOUNDARY) -> None:
     """Advance the runtime by exactly one tick-v1 boundary.
 
-    Delivers the frame's timer IRQs, then runs to the next registered boundary
-    (parking exactly on it) or, in steady state, to a video-mode change.
-    ``steps_per_frame`` is only the safety budget; a real boundary exits
-    earlier.
+    Delivers the frame's timer IRQs, then runs until the
+    ``passes_per_boundary``-th registered-head pass and parks exactly there
+    (or, in steady state, stops on a video-mode change).  ``steps_per_frame``
+    is only the safety budget; a real boundary exits earlier.
     """
     from dos_re.interrupts import deliver_interrupt
     for _ in range(max(0, timer_irqs_per_frame)):
         deliver_interrupt(rt, 0x08)
     cpu = rt.cpu
     ensure_boundary_sentinels(rt)
-    mode0 = rt.dos.video_mode
-    booting = (mode0 & 0x7F) in (0x03, 0x07)
+    rt._lem_passes_left[0] = max(1, passes_per_boundary)
+    # EVERY boundary ends at an exact pass-counted park — there is no
+    # mode-change break: a break at a run-chunk edge is step-count-based and
+    # step counts are HOST-ASYMMETRIC (a lifted call is one step), so it
+    # parked the oracle and the VMless graph at different instructions (the
+    # b94 level-load divergence).  Mode transitions simply run through to the
+    # next head park (the level-load calibration head 04AA / the gameplay
+    # tick head 0171).  The budget is a last-resort safety net only.
     ran = 0
     budget = steps_per_frame * 400
     try:
         while ran < budget:
             n = cpu.run(2000)
             if n == 0:
-                break
-            if not booting and rt.dos.video_mode != mode0:
                 break
             ran += n
     except _BoundaryReached:

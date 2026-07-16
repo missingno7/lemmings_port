@@ -17,14 +17,6 @@ ENTRY = (0x1010, 0x4EEF)
 SIGNATURE = bytes.fromhex('a1ee1fa3e41f33c0bb1400bd420fb15e')
 MAX_ITERATIONS = 105000  # runaway guard: fail loud, never hang
 
-BLOCK_COUNT = 1
-BLOCKS_SEEN = set()  # basic blocks that actually executed
-
-
-def coverage():
-    """(len(seen), total) — how much of the function a verify run exercised."""
-    return len(BLOCKS_SEEN), BLOCK_COUNT
-
 
 def lifted_1010_4eef(cpu):
     """Lifted replacement for 1010:4EEF."""
@@ -41,7 +33,6 @@ def lifted_1010_4eef(cpu):
     # targets — hook them by hand instead).
     for _guard in range(MAX_ITERATIONS):
         if bb == 0:
-            BLOCKS_SEEN.add(0)
             # 1010:4EEF  a1ee1f       mov moffs
             s.ax = mem.rw(s.ds, 0x1FEE)
             # 1010:4EF2  a3e41f       mov moffs
@@ -67,6 +58,7 @@ def lifted_1010_4eef(cpu):
             # 1010:4F07  bf8677       mov r16,imm16
             s.di = 0x7786
             # 1010:4F0A  9a22881010   call far
+            cpu.instruction_count += 11
             emulate_far_call(cpu, 0x1010, 0x8822, 0x1010, 0x4F0F)
             # 1010:4F0F  b80800       mov r16,imm16
             s.ax = 0x0008
@@ -85,10 +77,17 @@ def lifted_1010_4eef(cpu):
             # 1010:4F22  bf8677       mov r16,imm16
             s.di = 0x7786
             # 1010:4F25  9a22881010   call far
+            cpu.instruction_count += 9
             emulate_far_call(cpu, 0x1010, 0x8822, 0x1010, 0x4F2A)
             # 1010:4F2A  c3           ret
+            cpu.instruction_count += 1
             s.ip = cpu.pop()
             return
     raise LiftRuntimeError(
         'lifted_1010_4eef' + ' exceeded MAX_ITERATIONS (unbounded internal loop -- likely an environment wait; hook it by hand)')
+
+
+# Virtual-time preservation: this function accounts its own
+# instruction_count per block, so step() must not add its dispatch +1.
+lifted_1010_4eef.owns_time = True
 

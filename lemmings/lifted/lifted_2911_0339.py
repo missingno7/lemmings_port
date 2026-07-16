@@ -19,14 +19,6 @@ ENTRY = (0x2911, 0x0339)
 SIGNATURE = bytes.fromhex('8a4513900ac07468')
 MAX_ITERATIONS = 295000  # runaway guard: fail loud, never hang
 
-BLOCK_COUNT = 7
-BLOCKS_SEEN = set()  # basic blocks that actually executed
-
-
-def coverage():
-    """(len(seen), total) — how much of the function a verify run exercised."""
-    return len(BLOCKS_SEEN), BLOCK_COUNT
-
 
 def lifted_2911_0339(cpu):
     """Lifted replacement for 2911:0339."""
@@ -43,7 +35,6 @@ def lifted_2911_0339(cpu):
     # targets — hook them by hand instead).
     for _guard in range(MAX_ITERATIONS):
         if bb == 0:
-            BLOCKS_SEEN.add(0)
             # 2911:0339  8a4513       mov
             _o = (s.di + 0x13) & 0xFFFF
             cpu.set_reg8(0, mem.rb(s.ds, _o))
@@ -56,9 +47,9 @@ def lifted_2911_0339(cpu):
             cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(0, _r & 0xFF)
             # 2911:033F  7468         jz
+            cpu.instruction_count += 4
             bb = 6 if cpu.condition(0x4) else 1
         elif bb == 1:
-            BLOCKS_SEEN.add(1)
             # 2911:0341  0205         add
             _o = (s.di) & 0xFFFF
             _a = cpu.get_reg8(0)
@@ -169,17 +160,17 @@ def lifted_2911_0339(cpu):
             cpu.set_logic_flags(_r, 16)
             s.ax = (_r & 0xFFFF) & 0xFFFF
             # 2911:0375  7d02         jge
+            cpu.instruction_count += 29
             bb = 3 if cpu.condition(0xD) else 2
         elif bb == 2:
-            BLOCKS_SEEN.add(2)
             # 2911:0377  fec3         grp4
             _old = cpu.get_reg8(3)
             _r = (_old + 1) & 0xFF
             cpu.set_incdec_flags(_old, _r, 8, dec=False)
             cpu.set_reg8(3, _r)
+            cpu.instruction_count += 1
             bb = 3
         elif bb == 3:
-            BLOCKS_SEEN.add(3)
             # 2911:0379  0adb         or
             _a = cpu.get_reg8(3)
             _b = cpu.get_reg8(3)
@@ -187,9 +178,9 @@ def lifted_2911_0339(cpu):
             cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(3, _r & 0xFF)
             # 2911:037B  7d04         jge
+            cpu.instruction_count += 2
             bb = 5 if cpu.condition(0xD) else 4
         elif bb == 4:
-            BLOCKS_SEEN.add(4)
             # 2911:037D  fec3         grp4
             _old = cpu.get_reg8(3)
             _r = (_old + 1) & 0xFF
@@ -198,9 +189,9 @@ def lifted_2911_0339(cpu):
             # 2911:037F  d1f8         shift
             _r = cpu.shift(7, s.ax, 1, 16)
             s.ax = (_r) & 0xFFFF
+            cpu.instruction_count += 2
             bb = 5
         elif bb == 5:
-            BLOCKS_SEEN.add(5)
             # 2911:0381  50           push r16
             cpu.push(s.ax)
             # 2911:0382  8ae0         mov
@@ -217,6 +208,7 @@ def lifted_2911_0339(cpu):
             cpu.set_add_flags(_a, _b, _r, 8)
             cpu.set_reg8(0, _r & 0xFF)
             # 2911:038A  e8cc01       call
+            cpu.instruction_count += 6
             call_installed_hook_like_near_call(cpu, (0x2911, 0x0559), LINKS["2911:0559"], 0x038D)
             # 2911:038D  58           pop r16
             s.ax = cpu.pop()
@@ -267,17 +259,24 @@ def lifted_2911_0339(cpu):
             cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(4, _r & 0xFF)
             # 2911:03A4  e8b201       call
+            cpu.instruction_count += 12
             call_installed_hook_like_near_call(cpu, (0x2911, 0x0559), LINKS["2911:0559"], 0x03A7)
             # 2911:03A7  5e           pop r16
             s.si = cpu.pop()
             # 2911:03A8  5b           pop r16
             s.bx = cpu.pop()
+            cpu.instruction_count += 2
             bb = 6
         elif bb == 6:
-            BLOCKS_SEEN.add(6)
             # 2911:03A9  c3           ret
+            cpu.instruction_count += 1
             s.ip = cpu.pop()
             return
     raise LiftRuntimeError(
         'lifted_2911_0339' + ' exceeded MAX_ITERATIONS (unbounded internal loop -- likely an environment wait; hook it by hand)')
+
+
+# Virtual-time preservation: this function accounts its own
+# instruction_count per block, so step() must not add its dispatch +1.
+lifted_2911_0339.owns_time = True
 

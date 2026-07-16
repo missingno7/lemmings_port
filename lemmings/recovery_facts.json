@@ -1,0 +1,18 @@
+{
+  "$schema_note": "Structured, evidence-backed, game-specific recovery facts (dos_re/docs/dos_re_2.0.md §3). The pipeline consumes these; generated output never encodes them by hand-edit. Every fact carries provenance.",
+  "game": "lemmings-vga",
+  "keep_interpreted": [
+    {
+      "entry": "1010:03E7",
+      "kind": "env-wait/scheduler-effect",
+      "why": "Blocks 3-7 are the speed-calibration wait: writes DS:1FCF=0, spins 'cmp [1FCF],FF / jnz' until the timer ISR stores FF, then counts iterations between two tick edges into DS:1FFE/2000. An ISR-fed wait cannot progress inside a lifted body (no IRQ delivery mid-function) nor inside emulate_call (no pending-IRQ source under the boundary clock); the interpreted oracle escapes only via the frame budget + next boundary's IRQ burst. Keep interpreted until the scheduler-adapter capability recognizes tick-edge waits as platform effects.",
+      "evidence": "LiftRuntimeError MAX_ITERATIONS in owner live session 2026-07-16 (gap_snapshot_lemmings-vmless_20260716_013349); disassembly in the emitted module blocks 3-7 (1010:04AA cmp [1FCF],FF / 75F9 jnz); sole caller is 1010:4566 (already boundary-shadow-excluded), confirmed by corpus call-graph scan.",
+      "recorded": "2026-07-17"
+    }
+  ],
+  "notes": [
+    "Boundary-shadowing exclusions (1010:7CBC, 1010:46B9, 1010:4566) are NOT duplicated here: they are COMPUTED from the sentinel registry by lemmings.tick_clock.boundary_shadowed_entries, which stays the single source of truth.",
+    "Retrace-wait functions 1010:1550 and 1010:1644 (3DAh spins) stay INSTALLED deliberately: their waits progress in lifted execution (the status-port model toggles per read headless and follows wall time live) and exit state is identical; they were examined for exclusion 2026-07-17 and cleared by the corpus env-wait scan.",
+    "The generic long-term fix that dissolves keep_interpreted env-waits is scheduler-effect recognition -> platform.clock adapter binding (M2 closure work, dos_re_2.0.md §4)."
+  ]
+}

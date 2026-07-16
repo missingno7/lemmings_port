@@ -17,14 +17,6 @@ ENTRY = (0x1010, 0x1218)
 SIGNATURE = bytes.fromhex('8a174322d27408')
 MAX_ITERATIONS = 50000  # runaway guard: fail loud, never hang
 
-BLOCK_COUNT = 3
-BLOCKS_SEEN = set()  # basic blocks that actually executed
-
-
-def coverage():
-    """(len(seen), total) — how much of the function a verify run exercised."""
-    return len(BLOCKS_SEEN), BLOCK_COUNT
-
 
 def lifted_1010_1218(cpu):
     """Lifted replacement for 1010:1218."""
@@ -41,7 +33,6 @@ def lifted_1010_1218(cpu):
     # targets — hook them by hand instead).
     for _guard in range(MAX_ITERATIONS):
         if bb == 0:
-            BLOCKS_SEEN.add(0)
             # 1010:1218  8a17         mov
             _o = (s.bx) & 0xFFFF
             cpu.set_reg8(2, mem.rb(s.ds, _o))
@@ -57,24 +48,31 @@ def lifted_1010_1218(cpu):
             cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(2, _r & 0xFF)
             # 1010:121D  7408         jz
+            cpu.instruction_count += 4
             bb = 2 if cpu.condition(0x4) else 1
         elif bb == 1:
-            BLOCKS_SEEN.add(1)
             # 1010:121F  53           push r16
             cpu.push(s.bx)
             # 1010:1220  b402         mov r8,imm8
             cpu.set_reg8(4, 0x02)
             # 1010:1222  cd21         int
+            cpu.instruction_count += 3
             emulate_int(cpu, 0x21, 0x1010, 0x1224)
             # 1010:1224  5b           pop r16
             s.bx = cpu.pop()
             # 1010:1225  ebf1         jmp short
+            cpu.instruction_count += 2
             bb = 0
         elif bb == 2:
-            BLOCKS_SEEN.add(2)
             # 1010:1227  c3           ret
+            cpu.instruction_count += 1
             s.ip = cpu.pop()
             return
     raise LiftRuntimeError(
         'lifted_1010_1218' + ' exceeded MAX_ITERATIONS (unbounded internal loop -- likely an environment wait; hook it by hand)')
+
+
+# Virtual-time preservation: this function accounts its own
+# instruction_count per block, so step() must not add its dispatch +1.
+lifted_1010_1218.owns_time = True
 

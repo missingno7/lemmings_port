@@ -17,14 +17,6 @@ ENTRY = (0x1010, 0x5377)
 SIGNATURE = bytes.fromhex('833e7c1f047423')
 MAX_ITERATIONS = 150000  # runaway guard: fail loud, never hang
 
-BLOCK_COUNT = 5
-BLOCKS_SEEN = set()  # basic blocks that actually executed
-
-
-def coverage():
-    """(len(seen), total) — how much of the function a verify run exercised."""
-    return len(BLOCKS_SEEN), BLOCK_COUNT
-
 
 def lifted_1010_5377(cpu):
     """Lifted replacement for 1010:5377."""
@@ -41,7 +33,6 @@ def lifted_1010_5377(cpu):
     # targets — hook them by hand instead).
     for _guard in range(MAX_ITERATIONS):
         if bb == 0:
-            BLOCKS_SEEN.add(0)
             # 1010:5377  833e7c1f04   grp1 rm16,imm8sx
             _o = 0x1F7C
             _a = mem.rw(s.ds, _o)
@@ -49,9 +40,9 @@ def lifted_1010_5377(cpu):
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 16)
             # 1010:537C  7423         jz
+            cpu.instruction_count += 2
             bb = 3 if cpu.condition(0x4) else 1
         elif bb == 1:
-            BLOCKS_SEEN.add(1)
             # 1010:537E  1e           push ds
             cpu.push(s.ds)
             # 1010:537F  07           pop es
@@ -88,14 +79,14 @@ def lifted_1010_5377(cpu):
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 8)
             # 1010:539E  7529         jnz
+            cpu.instruction_count += 12
             bb = 4 if cpu.condition(0x5) else 2
         elif bb == 2:
-            BLOCKS_SEEN.add(2)
             # 1010:53A0  c3           ret
+            cpu.instruction_count += 1
             s.ip = cpu.pop()
             return
         elif bb == 3:
-            BLOCKS_SEEN.add(3)
             # 1010:53A1  1e           push ds
             cpu.push(s.ds)
             # 1010:53A2  07           pop es
@@ -138,12 +129,18 @@ def lifted_1010_5377(cpu):
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 8)
             # 1010:53C7  7500         jnz
+            cpu.instruction_count += 14
             bb = 4 if cpu.condition(0x5) else 4
         elif bb == 4:
-            BLOCKS_SEEN.add(4)
             # 1010:53C9  c3           ret
+            cpu.instruction_count += 1
             s.ip = cpu.pop()
             return
     raise LiftRuntimeError(
         'lifted_1010_5377' + ' exceeded MAX_ITERATIONS (unbounded internal loop -- likely an environment wait; hook it by hand)')
+
+
+# Virtual-time preservation: this function accounts its own
+# instruction_count per block, so step() must not add its dispatch +1.
+lifted_1010_5377.owns_time = True
 

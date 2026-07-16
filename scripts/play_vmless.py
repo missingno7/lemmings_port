@@ -62,11 +62,14 @@ LIFT_DIR = ROOT / "lemmings" / "lifted"
 
 def _install_vmless(rt) -> dict:
     from dos_re.lift.install import install_vmless_graph
-    # Functions whose body interior contains a tick-boundary address must stay
-    # interpreted, or running them as lifted hooks would skip the boundary
-    # (see tick_clock.boundary_shadowed_entries).  This is the ONLY reason a
-    # reachable, liftable routine is left out of the VMless graph.
-    skip = tick_clock.boundary_shadowed_entries(LIFT_DIR)
+    from lemmings.facts import vmless_skip_set
+    # The keep-interpreted set: computed boundary-shadowing entries (a lifted
+    # body would skip its interior tick sentinel) + declared recovery facts
+    # (env-waits that need the interpreter's IRQ/pacing machinery — e.g. the
+    # 1010:03E7 calibration wait).  The SAME set must be passed to liftlink as
+    # --exclude-callees when relinking: a linked edge binds the callee's
+    # lifted body directly and would bypass this install-time skip.
+    skip = vmless_skip_set(LIFT_DIR)
     installed = install_vmless_graph(rt.cpu, LIFT_DIR, skip=skip)
     rt._vmless_skip = skip
     return installed

@@ -17,14 +17,6 @@ ENTRY = (0x1010, 0x5DC6)
 SIGNATURE = bytes.fromhex('b800a08ec08b7c0283ef107902')
 MAX_ITERATIONS = 110000  # runaway guard: fail loud, never hang
 
-BLOCK_COUNT = 3
-BLOCKS_SEEN = set()  # basic blocks that actually executed
-
-
-def coverage():
-    """(len(seen), total) — how much of the function a verify run exercised."""
-    return len(BLOCKS_SEEN), BLOCK_COUNT
-
 
 def lifted_1010_5dc6(cpu):
     """Lifted replacement for 1010:5DC6."""
@@ -41,7 +33,6 @@ def lifted_1010_5dc6(cpu):
     # targets — hook them by hand instead).
     for _guard in range(MAX_ITERATIONS):
         if bb == 0:
-            BLOCKS_SEEN.add(0)
             # 1010:5DC6  b800a0       mov r16,imm16
             s.ax = 0xA000
             # 1010:5DC9  8ec0         mov sreg,rm16
@@ -56,18 +47,18 @@ def lifted_1010_5dc6(cpu):
             cpu.set_sub_flags(_a, _b, _r, 16)
             s.di = (_r & 0xFFFF) & 0xFFFF
             # 1010:5DD1  7902         jns
+            cpu.instruction_count += 5
             bb = 2 if cpu.condition(0x9) else 1
         elif bb == 1:
-            BLOCKS_SEEN.add(1)
             # 1010:5DD3  33ff         xor
             _a = s.di
             _b = s.di
             _r = _a ^ _b
             cpu.set_logic_flags(_r, 16)
             s.di = (_r & 0xFFFF) & 0xFFFF
+            cpu.instruction_count += 1
             bb = 2
         elif bb == 2:
-            BLOCKS_SEEN.add(2)
             # 1010:5DD5  52           push r16
             cpu.push(s.dx)
             # 1010:5DD6  b8d000       mov r16,imm16
@@ -126,8 +117,14 @@ def lifted_1010_5dc6(cpu):
             _o = (s.bx) & 0xFFFF
             cpu.set_reg8(4, mem.rb(s.ds, _o))
             # 1010:5DF7  c3           ret
+            cpu.instruction_count += 16
             s.ip = cpu.pop()
             return
     raise LiftRuntimeError(
         'lifted_1010_5dc6' + ' exceeded MAX_ITERATIONS (unbounded internal loop -- likely an environment wait; hook it by hand)')
+
+
+# Virtual-time preservation: this function accounts its own
+# instruction_count per block, so step() must not add its dispatch +1.
+lifted_1010_5dc6.owns_time = True
 

@@ -19,14 +19,6 @@ ENTRY = (0x1010, 0x03C1)
 SIGNATURE = bytes.fromhex('0c0450bb040690b91000ba0800e87a4f')
 MAX_ITERATIONS = 55000  # runaway guard: fail loud, never hang
 
-BLOCK_COUNT = 3
-BLOCKS_SEEN = set()  # basic blocks that actually executed
-
-
-def coverage():
-    """(len(seen), total) — how much of the function a verify run exercised."""
-    return len(BLOCKS_SEEN), BLOCK_COUNT
-
 
 def lifted_1010_03c1(cpu):
     """Lifted replacement for 1010:03C1."""
@@ -43,7 +35,6 @@ def lifted_1010_03c1(cpu):
     # targets — hook them by hand instead).
     for _guard in range(MAX_ITERATIONS):
         if bb == 0:
-            BLOCKS_SEEN.add(0)
             # 1010:03C1  0c04         or
             _a = cpu.get_reg8(0)
             _b = 0x4
@@ -61,25 +52,32 @@ def lifted_1010_03c1(cpu):
             # 1010:03CB  ba0800       mov r16,imm16
             s.dx = 0x0008
             # 1010:03CE  e87a4f       call
+            cpu.instruction_count += 7
             call_installed_hook_like_near_call(cpu, (0x1010, 0x534B), LINKS["1010:534B"], 0x03D1)
             # 1010:03D1  58           pop r16
             s.ax = cpu.pop()
             # 1010:03D2  7502         jnz
+            cpu.instruction_count += 2
             bb = 2 if cpu.condition(0x5) else 1
         elif bb == 1:
-            BLOCKS_SEEN.add(1)
             # 1010:03D4  24fe         and
             _a = cpu.get_reg8(0)
             _b = 0xFE
             _r = _a & _b
             cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(0, _r & 0xFF)
+            cpu.instruction_count += 1
             bb = 2
         elif bb == 2:
-            BLOCKS_SEEN.add(2)
             # 1010:03D6  c3           ret
+            cpu.instruction_count += 1
             s.ip = cpu.pop()
             return
     raise LiftRuntimeError(
         'lifted_1010_03c1' + ' exceeded MAX_ITERATIONS (unbounded internal loop -- likely an environment wait; hook it by hand)')
+
+
+# Virtual-time preservation: this function accounts its own
+# instruction_count per block, so step() must not add its dispatch +1.
+lifted_1010_03c1.owns_time = True
 

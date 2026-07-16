@@ -19,14 +19,6 @@ ENTRY = (0x1010, 0x8822)
 SIGNATURE = bytes.fromhex('5052518bc2d1e8d1e8d1e8a3fa6632ed')
 MAX_ITERATIONS = 11515000  # runaway guard: fail loud, never hang
 
-BLOCK_COUNT = 327
-BLOCKS_SEEN = set()  # basic blocks that actually executed
-
-
-def coverage():
-    """(len(seen), total) — how much of the function a verify run exercised."""
-    return len(BLOCKS_SEEN), BLOCK_COUNT
-
 
 def lifted_1010_8822(cpu):
     """Lifted replacement for 1010:8822."""
@@ -43,7 +35,6 @@ def lifted_1010_8822(cpu):
     # targets — hook them by hand instead).
     for _guard in range(MAX_ITERATIONS):
         if bb == 0:
-            BLOCKS_SEEN.add(0)
             # 1010:8822  50           push r16
             cpu.push(s.ax)
             # 1010:8823  52           push r16
@@ -95,10 +86,11 @@ def lifted_1010_8822(cpu):
             _v = s.bp
             cpu.set_logic_flags(_v & 0xC, 16)
             # 1010:884A  7407         jz
+            cpu.instruction_count += 18
             bb = 2 if cpu.condition(0x4) else 1
         elif bb == 1:
-            BLOCKS_SEEN.add(1)
             # 1010:884C  e81811       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x9967), LINKS["1010:9967"], 0x884F)
             # 1010:884F  23c0         and
             _a = s.ax
@@ -107,9 +99,9 @@ def lifted_1010_8822(cpu):
             cpu.set_logic_flags(_r, 16)
             s.ax = (_r & 0xFFFF) & 0xFFFF
             # 1010:8851  7858         js
+            cpu.instruction_count += 2
             bb = 8 if cpu.condition(0x8) else 2
         elif bb == 2:
-            BLOCKS_SEEN.add(2)
             # 1010:8853  803e2a00ff   grp1 rm8,imm8
             _o = 0x002A
             _a = mem.rb(s.ds, _o)
@@ -119,14 +111,14 @@ def lifted_1010_8822(cpu):
             # 1010:8858  90           xchg ax,r16
             pass  # nop
             # 1010:8859  7503         jnz
+            cpu.instruction_count += 3
             bb = 4 if cpu.condition(0x5) else 3
         elif bb == 3:
-            BLOCKS_SEEN.add(3)
             # 1010:885B  e8b711       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x9A15), LINKS["1010:9A15"], 0x885E)
             bb = 4
         elif bb == 4:
-            BLOCKS_SEEN.add(4)
             # 1010:885E  93           xchg ax,r16
             s.ax, s.bx = s.bx, s.ax
             # 1010:885F  53           push r16
@@ -227,27 +219,27 @@ def lifted_1010_8822(cpu):
             _v = s.bp
             cpu.set_logic_flags(_v & 0x1, 16)
             # 1010:88A1  7503         jnz
+            cpu.instruction_count += 29
             bb = 6 if cpu.condition(0x5) else 5
         elif bb == 5:
-            BLOCKS_SEEN.add(5)
             # 1010:88A3  e9f80a       jmp
+            cpu.instruction_count += 1
             bb = 222
         elif bb == 6:
-            BLOCKS_SEEN.add(6)
             # 1010:88A6  7403         jz
+            cpu.instruction_count += 1
             bb = 8 if cpu.condition(0x4) else 7
         elif bb == 7:
-            BLOCKS_SEEN.add(7)
             # 1010:88A8  eb02         jmp short
+            cpu.instruction_count += 1
             bb = 9
         elif bb == 8:
-            BLOCKS_SEEN.add(8)
             # 1010:88AB  cb           retf
+            cpu.instruction_count += 1
             s.ip = cpu.pop()
             s.cs = cpu.pop()
             return
         elif bb == 9:
-            BLOCKS_SEEN.add(9)
             # 1010:88AC  803e48a900   grp1 rm8,imm8
             _o = 0xA948
             _a = mem.rb(s.ds, _o)
@@ -255,24 +247,24 @@ def lifted_1010_8822(cpu):
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 8)
             # 1010:88B1  7503         jnz
+            cpu.instruction_count += 2
             bb = 11 if cpu.condition(0x5) else 10
         elif bb == 10:
-            BLOCKS_SEEN.add(10)
             # 1010:88B3  e9e80a       jmp
+            cpu.instruction_count += 1
             bb = 222
         elif bb == 11:
-            BLOCKS_SEEN.add(11)
             # 1010:88B6  f7c50200     grp3 rm16
             _v = s.bp
             cpu.set_logic_flags(_v & 0x2, 16)
             # 1010:88BA  7503         jnz
+            cpu.instruction_count += 2
             bb = 13 if cpu.condition(0x5) else 12
         elif bb == 12:
-            BLOCKS_SEEN.add(12)
             # 1010:88BC  e98108       jmp
+            cpu.instruction_count += 1
             bb = 176
         elif bb == 13:
-            BLOCKS_SEEN.add(13)
             # 1010:88BF  8bc5         mov
             s.ax = (s.bp) & 0xFFFF
             # 1010:88C1  55           push r16
@@ -283,9 +275,9 @@ def lifted_1010_8822(cpu):
             # 1010:88C6  a98000       test ax,imm16
             cpu.set_logic_flags(s.ax & 0x80, 16)
             # 1010:88C9  741a         jz
+            cpu.instruction_count += 5
             bb = 15 if cpu.condition(0x4) else 14
         elif bb == 14:
-            BLOCKS_SEEN.add(14)
             # 1010:88CB  a1f866       mov moffs
             s.ax = mem.rw(s.ds, 0x66F8)
             # 1010:88CE  2b06fe66     sub
@@ -340,9 +332,9 @@ def lifted_1010_8822(cpu):
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 16)
             s.bp = (_r & 0xFFFF) & 0xFFFF
+            cpu.instruction_count += 10
             bb = 15
         elif bb == 15:
-            BLOCKS_SEEN.add(15)
             # 1010:88E5  892e0267     mov
             _o = 0x6702
             mem.ww(s.ds, _o, s.bp)
@@ -352,46 +344,46 @@ def lifted_1010_8822(cpu):
             _v = s.bp
             cpu.set_logic_flags(_v & 0x4000, 16)
             # 1010:88EE  7403         jz
+            cpu.instruction_count += 4
             bb = 17 if cpu.condition(0x4) else 16
         elif bb == 16:
-            BLOCKS_SEEN.add(16)
             # 1010:88F0  e97304       jmp
+            cpu.instruction_count += 1
             bb = 105
         elif bb == 17:
-            BLOCKS_SEEN.add(17)
             # 1010:88F3  f7c50080     grp3 rm16
             _v = s.bp
             cpu.set_logic_flags(_v & 0x8000, 16)
             # 1010:88F7  7403         jz
+            cpu.instruction_count += 2
             bb = 19 if cpu.condition(0x4) else 18
         elif bb == 18:
-            BLOCKS_SEEN.add(18)
             # 1010:88F9  e94602       jmp
+            cpu.instruction_count += 1
             bb = 65
         elif bb == 19:
-            BLOCKS_SEEN.add(19)
             # 1010:88FC  f7c52000     grp3 rm16
             _v = s.bp
             cpu.set_logic_flags(_v & 0x20, 16)
             # 1010:8900  7403         jz
+            cpu.instruction_count += 2
             bb = 21 if cpu.condition(0x4) else 20
         elif bb == 20:
-            BLOCKS_SEEN.add(20)
             # 1010:8902  e9f206       jmp
+            cpu.instruction_count += 1
             bb = 156
         elif bb == 21:
-            BLOCKS_SEEN.add(21)
             # 1010:8905  f7c54000     grp3 rm16
             _v = s.bp
             cpu.set_logic_flags(_v & 0x40, 16)
             # 1010:8909  7403         jz
+            cpu.instruction_count += 2
             bb = 23 if cpu.condition(0x4) else 22
         elif bb == 22:
-            BLOCKS_SEEN.add(22)
             # 1010:890B  e98e07       jmp
+            cpu.instruction_count += 1
             bb = 166
         elif bb == 23:
-            BLOCKS_SEEN.add(23)
             # 1010:890E  ff0e0467     dec rm16
             _o = 0x6704
             _old = mem.rw(s.ds, _o)
@@ -474,9 +466,9 @@ def lifted_1010_8822(cpu):
             cpu.push(s.si)
             # 1010:8951  51           push r16
             cpu.push(s.cx)
+            cpu.instruction_count += 28
             bb = 24
         elif bb == 24:
-            BLOCKS_SEEN.add(24)
             # 1010:8952  1e           push ds
             cpu.push(s.ds)
             # 1010:8953  06           push es
@@ -559,9 +551,9 @@ def lifted_1010_8822(cpu):
             s.si = _o
             # 1010:8986  a048a9       mov moffs
             s.ax = (s.ax & 0xFF00) | mem.rb(s.ds, 0xA948)
+            cpu.instruction_count += 31
             bb = 25
         elif bb == 25:
-            BLOCKS_SEEN.add(25)
             # 1010:8989  56           push r16
             cpu.push(s.si)
             # 1010:898A  53           push r16
@@ -587,9 +579,9 @@ def lifted_1010_8822(cpu):
             _r = (_old + 1) & 0xFFFF
             cpu.set_incdec_flags(_old, _r, 16, dec=False)
             s.si = _r
+            cpu.instruction_count += 8
             bb = 26
         elif bb == 26:
-            BLOCKS_SEEN.add(26)
             # 1010:8993  d01c         shift
             _o = (s.si) & 0xFFFF
             _r = cpu.shift(3, mem.rb(s.ds, _o), 1, 8)
@@ -604,10 +596,10 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 16, dec=False)
             s.si = _r
             # 1010:8998  e2f9         loop
+            cpu.instruction_count += 5
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 26 if (s.cx != 0) else 27
         elif bb == 27:
-            BLOCKS_SEEN.add(27)
             # 1010:899A  59           pop r16
             s.cx = cpu.pop()
             # 1010:899B  51           push r16
@@ -631,9 +623,9 @@ def lifted_1010_8822(cpu):
             _r = (_old + 1) & 0xFFFF
             cpu.set_incdec_flags(_old, _r, 16, dec=False)
             s.bx = _r
+            cpu.instruction_count += 7
             bb = 28
         elif bb == 28:
-            BLOCKS_SEEN.add(28)
             # 1010:89A3  d01f         shift
             _o = (s.bx) & 0xFFFF
             _r = cpu.shift(3, mem.rb(s.ds, _o), 1, 8)
@@ -648,10 +640,10 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 16, dec=False)
             s.bx = _r
             # 1010:89A8  e2f9         loop
+            cpu.instruction_count += 5
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 28 if (s.cx != 0) else 29
         elif bb == 29:
-            BLOCKS_SEEN.add(29)
             # 1010:89AA  59           pop r16
             s.cx = cpu.pop()
             # 1010:89AB  5b           pop r16
@@ -664,9 +656,9 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 8, dec=True)
             cpu.set_reg8(0, _r)
             # 1010:89AF  75d8         jnz
+            cpu.instruction_count += 5
             bb = 25 if cpu.condition(0x5) else 30
         elif bb == 30:
-            BLOCKS_SEEN.add(30)
             # 1010:89B1  32ed         xor
             _a = cpu.get_reg8(5)
             _b = cpu.get_reg8(5)
@@ -678,9 +670,9 @@ def lifted_1010_8822(cpu):
             _r = (_old + 1) & 0xFF
             cpu.set_incdec_flags(_old, _r, 8, dec=False)
             cpu.set_reg8(1, _r)
+            cpu.instruction_count += 2
             bb = 31
         elif bb == 31:
-            BLOCKS_SEEN.add(31)
             # 1010:89B5  8a27         mov
             _o = (s.bx) & 0xFFFF
             cpu.set_reg8(4, mem.rb(s.ds, _o))
@@ -709,10 +701,10 @@ def lifted_1010_8822(cpu):
             # 1010:89C5  fb           sti
             cpu.set_flag(IF, True)
             # 1010:89C6  e2ed         loop
+            cpu.instruction_count += 11
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 31 if (s.cx != 0) else 32
         elif bb == 32:
-            BLOCKS_SEEN.add(32)
             # 1010:89C8  5b           pop r16
             s.bx = cpu.pop()
             # 1010:89C9  5e           pop r16
@@ -750,13 +742,13 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 8, dec=True)
             cpu.set_reg8(5, _r)
             # 1010:89DA  7403         jz
+            cpu.instruction_count += 11
             bb = 34 if cpu.condition(0x4) else 33
         elif bb == 33:
-            BLOCKS_SEEN.add(33)
             # 1010:89DC  e973ff       jmp
+            cpu.instruction_count += 1
             bb = 24
         elif bb == 34:
-            BLOCKS_SEEN.add(34)
             # 1010:89DF  59           pop r16
             s.cx = cpu.pop()
             # 1010:89E0  5e           pop r16
@@ -769,13 +761,13 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 16, dec=True)
             s.bp = _r
             # 1010:89E3  7503         jnz
+            cpu.instruction_count += 5
             bb = 36 if cpu.condition(0x5) else 35
         elif bb == 35:
-            BLOCKS_SEEN.add(35)
             # 1010:89E5  e95801       jmp
+            cpu.instruction_count += 1
             bb = 64
         elif bb == 36:
-            BLOCKS_SEEN.add(36)
             # 1010:89E8  260336f866   add
             _o = 0x66F8
             _a = s.si
@@ -823,9 +815,9 @@ def lifted_1010_8822(cpu):
             cpu.push(s.si)
             # 1010:8A11  51           push r16
             cpu.push(s.cx)
+            cpu.instruction_count += 17
             bb = 37
         elif bb == 37:
-            BLOCKS_SEEN.add(37)
             # 1010:8A12  1e           push ds
             cpu.push(s.ds)
             # 1010:8A13  06           push es
@@ -874,9 +866,9 @@ def lifted_1010_8822(cpu):
             s.si = _o
             # 1010:8A30  a048a9       mov moffs
             s.ax = (s.ax & 0xFF00) | mem.rb(s.ds, 0xA948)
+            cpu.instruction_count += 19
             bb = 38
         elif bb == 38:
-            BLOCKS_SEEN.add(38)
             # 1010:8A33  56           push r16
             cpu.push(s.si)
             # 1010:8A34  51           push r16
@@ -900,9 +892,9 @@ def lifted_1010_8822(cpu):
             _r = (_old + 1) & 0xFFFF
             cpu.set_incdec_flags(_old, _r, 16, dec=False)
             s.si = _r
+            cpu.instruction_count += 7
             bb = 39
         elif bb == 39:
-            BLOCKS_SEEN.add(39)
             # 1010:8A3C  d01c         shift
             _o = (s.si) & 0xFFFF
             _r = cpu.shift(3, mem.rb(s.ds, _o), 1, 8)
@@ -917,10 +909,10 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 16, dec=False)
             s.si = _r
             # 1010:8A41  e2f9         loop
+            cpu.instruction_count += 5
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 39 if (s.cx != 0) else 40
         elif bb == 40:
-            BLOCKS_SEEN.add(40)
             # 1010:8A43  59           pop r16
             s.cx = cpu.pop()
             # 1010:8A44  5e           pop r16
@@ -931,9 +923,9 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 8, dec=True)
             cpu.set_reg8(0, _r)
             # 1010:8A47  75ea         jnz
+            cpu.instruction_count += 4
             bb = 38 if cpu.condition(0x5) else 41
         elif bb == 41:
-            BLOCKS_SEEN.add(41)
             # 1010:8A49  32ed         xor
             _a = cpu.get_reg8(5)
             _b = cpu.get_reg8(5)
@@ -945,9 +937,9 @@ def lifted_1010_8822(cpu):
             _r = (_old + 1) & 0xFF
             cpu.set_incdec_flags(_old, _r, 8, dec=False)
             cpu.set_reg8(1, _r)
+            cpu.instruction_count += 2
             bb = 42
         elif bb == 42:
-            BLOCKS_SEEN.add(42)
             # 1010:8A4D  fa           cli
             cpu.set_flag(IF, False)
             # 1010:8A4E  268a05       mov
@@ -960,10 +952,10 @@ def lifted_1010_8822(cpu):
             # 1010:8A53  fb           sti
             cpu.set_flag(IF, True)
             # 1010:8A54  e2f7         loop
+            cpu.instruction_count += 6
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 42 if (s.cx != 0) else 43
         elif bb == 43:
-            BLOCKS_SEEN.add(43)
             # 1010:8A56  5e           pop r16
             s.si = cpu.pop()
             # 1010:8A57  a10267       mov moffs
@@ -993,9 +985,9 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 8, dec=True)
             cpu.set_reg8(5, _r)
             # 1010:8A65  75ab         jnz
+            cpu.instruction_count += 9
             bb = 37 if cpu.condition(0x5) else 44
         elif bb == 44:
-            BLOCKS_SEEN.add(44)
             # 1010:8A67  59           pop r16
             s.cx = cpu.pop()
             # 1010:8A68  5e           pop r16
@@ -1008,13 +1000,13 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 16, dec=True)
             s.bp = _r
             # 1010:8A6B  7503         jnz
+            cpu.instruction_count += 5
             bb = 46 if cpu.condition(0x5) else 45
         elif bb == 45:
-            BLOCKS_SEEN.add(45)
             # 1010:8A6D  e9d000       jmp
+            cpu.instruction_count += 1
             bb = 64
         elif bb == 46:
-            BLOCKS_SEEN.add(46)
             # 1010:8A70  260336f866   add
             _o = 0x66F8
             _a = s.si
@@ -1036,9 +1028,9 @@ def lifted_1010_8822(cpu):
             cpu.push(s.si)
             # 1010:8A7F  51           push r16
             cpu.push(s.cx)
+            cpu.instruction_count += 7
             bb = 47
         elif bb == 47:
-            BLOCKS_SEEN.add(47)
             # 1010:8A80  1e           push ds
             cpu.push(s.ds)
             # 1010:8A81  06           push es
@@ -1087,9 +1079,9 @@ def lifted_1010_8822(cpu):
             s.si = _o
             # 1010:8A9E  a048a9       mov moffs
             s.ax = (s.ax & 0xFF00) | mem.rb(s.ds, 0xA948)
+            cpu.instruction_count += 19
             bb = 48
         elif bb == 48:
-            BLOCKS_SEEN.add(48)
             # 1010:8AA1  56           push r16
             cpu.push(s.si)
             # 1010:8AA2  51           push r16
@@ -1113,9 +1105,9 @@ def lifted_1010_8822(cpu):
             _r = (_old + 1) & 0xFFFF
             cpu.set_incdec_flags(_old, _r, 16, dec=False)
             s.si = _r
+            cpu.instruction_count += 7
             bb = 49
         elif bb == 49:
-            BLOCKS_SEEN.add(49)
             # 1010:8AAA  d01c         shift
             _o = (s.si) & 0xFFFF
             _r = cpu.shift(3, mem.rb(s.ds, _o), 1, 8)
@@ -1130,10 +1122,10 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 16, dec=False)
             s.si = _r
             # 1010:8AAF  e2f9         loop
+            cpu.instruction_count += 5
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 49 if (s.cx != 0) else 50
         elif bb == 50:
-            BLOCKS_SEEN.add(50)
             # 1010:8AB1  59           pop r16
             s.cx = cpu.pop()
             # 1010:8AB2  5e           pop r16
@@ -1144,9 +1136,9 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 8, dec=True)
             cpu.set_reg8(0, _r)
             # 1010:8AB5  75ea         jnz
+            cpu.instruction_count += 4
             bb = 48 if cpu.condition(0x5) else 51
         elif bb == 51:
-            BLOCKS_SEEN.add(51)
             # 1010:8AB7  32ed         xor
             _a = cpu.get_reg8(5)
             _b = cpu.get_reg8(5)
@@ -1158,9 +1150,9 @@ def lifted_1010_8822(cpu):
             _r = (_old + 1) & 0xFF
             cpu.set_incdec_flags(_old, _r, 8, dec=False)
             cpu.set_reg8(1, _r)
+            cpu.instruction_count += 2
             bb = 52
         elif bb == 52:
-            BLOCKS_SEEN.add(52)
             # 1010:8ABB  fa           cli
             cpu.set_flag(IF, False)
             # 1010:8ABC  268a05       mov
@@ -1173,10 +1165,10 @@ def lifted_1010_8822(cpu):
             # 1010:8AC1  fb           sti
             cpu.set_flag(IF, True)
             # 1010:8AC2  e2f7         loop
+            cpu.instruction_count += 6
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 52 if (s.cx != 0) else 53
         elif bb == 53:
-            BLOCKS_SEEN.add(53)
             # 1010:8AC4  5e           pop r16
             s.si = cpu.pop()
             # 1010:8AC5  a10267       mov moffs
@@ -1206,9 +1198,9 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 8, dec=True)
             cpu.set_reg8(5, _r)
             # 1010:8AD3  75ab         jnz
+            cpu.instruction_count += 9
             bb = 47 if cpu.condition(0x5) else 54
         elif bb == 54:
-            BLOCKS_SEEN.add(54)
             # 1010:8AD5  59           pop r16
             s.cx = cpu.pop()
             # 1010:8AD6  5e           pop r16
@@ -1221,13 +1213,13 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 16, dec=True)
             s.bp = _r
             # 1010:8AD9  7503         jnz
+            cpu.instruction_count += 5
             bb = 56 if cpu.condition(0x5) else 55
         elif bb == 55:
-            BLOCKS_SEEN.add(55)
             # 1010:8ADB  eb63         jmp short
+            cpu.instruction_count += 1
             bb = 64
         elif bb == 56:
-            BLOCKS_SEEN.add(56)
             # 1010:8ADE  260336f866   add
             _o = 0x66F8
             _a = s.si
@@ -1243,9 +1235,9 @@ def lifted_1010_8822(cpu):
             _val = s.ax
             if cpu.port_writer:
                 cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 16)
+            cpu.instruction_count += 4
             bb = 57
         elif bb == 57:
-            BLOCKS_SEEN.add(57)
             # 1010:8AEB  1e           push ds
             cpu.push(s.ds)
             # 1010:8AEC  06           push es
@@ -1294,9 +1286,9 @@ def lifted_1010_8822(cpu):
             s.si = _o
             # 1010:8B09  a048a9       mov moffs
             s.ax = (s.ax & 0xFF00) | mem.rb(s.ds, 0xA948)
+            cpu.instruction_count += 19
             bb = 58
         elif bb == 58:
-            BLOCKS_SEEN.add(58)
             # 1010:8B0C  56           push r16
             cpu.push(s.si)
             # 1010:8B0D  51           push r16
@@ -1320,9 +1312,9 @@ def lifted_1010_8822(cpu):
             _r = (_old + 1) & 0xFFFF
             cpu.set_incdec_flags(_old, _r, 16, dec=False)
             s.si = _r
+            cpu.instruction_count += 7
             bb = 59
         elif bb == 59:
-            BLOCKS_SEEN.add(59)
             # 1010:8B15  d01c         shift
             _o = (s.si) & 0xFFFF
             _r = cpu.shift(3, mem.rb(s.ds, _o), 1, 8)
@@ -1337,10 +1329,10 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 16, dec=False)
             s.si = _r
             # 1010:8B1A  e2f9         loop
+            cpu.instruction_count += 5
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 59 if (s.cx != 0) else 60
         elif bb == 60:
-            BLOCKS_SEEN.add(60)
             # 1010:8B1C  59           pop r16
             s.cx = cpu.pop()
             # 1010:8B1D  5e           pop r16
@@ -1351,9 +1343,9 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 8, dec=True)
             cpu.set_reg8(0, _r)
             # 1010:8B20  75ea         jnz
+            cpu.instruction_count += 4
             bb = 58 if cpu.condition(0x5) else 61
         elif bb == 61:
-            BLOCKS_SEEN.add(61)
             # 1010:8B22  32ed         xor
             _a = cpu.get_reg8(5)
             _b = cpu.get_reg8(5)
@@ -1365,9 +1357,9 @@ def lifted_1010_8822(cpu):
             _r = (_old + 1) & 0xFF
             cpu.set_incdec_flags(_old, _r, 8, dec=False)
             cpu.set_reg8(1, _r)
+            cpu.instruction_count += 2
             bb = 62
         elif bb == 62:
-            BLOCKS_SEEN.add(62)
             # 1010:8B26  fa           cli
             cpu.set_flag(IF, False)
             # 1010:8B27  268a05       mov
@@ -1380,10 +1372,10 @@ def lifted_1010_8822(cpu):
             # 1010:8B2C  fb           sti
             cpu.set_flag(IF, True)
             # 1010:8B2D  e2f7         loop
+            cpu.instruction_count += 6
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 62 if (s.cx != 0) else 63
         elif bb == 63:
-            BLOCKS_SEEN.add(63)
             # 1010:8B2F  5e           pop r16
             s.si = cpu.pop()
             # 1010:8B30  a10267       mov moffs
@@ -1413,17 +1405,17 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 8, dec=True)
             cpu.set_reg8(5, _r)
             # 1010:8B3E  75ab         jnz
+            cpu.instruction_count += 9
             bb = 57 if cpu.condition(0x5) else 64
         elif bb == 64:
-            BLOCKS_SEEN.add(64)
             # 1010:8B40  1f           pop ds
             cpu.set_sreg(3, cpu.pop())
             # 1010:8B41  cb           retf
+            cpu.instruction_count += 2
             s.ip = cpu.pop()
             s.cs = cpu.pop()
             return
         elif bb == 65:
-            BLOCKS_SEEN.add(65)
             # 1010:8B42  ff0e0467     dec rm16
             _o = 0x6704
             _old = mem.rw(s.ds, _o)
@@ -1522,9 +1514,9 @@ def lifted_1010_8822(cpu):
             cpu.push(s.si)
             # 1010:8B95  51           push r16
             cpu.push(s.cx)
+            cpu.instruction_count += 34
             bb = 66
         elif bb == 66:
-            BLOCKS_SEEN.add(66)
             # 1010:8B96  1e           push ds
             cpu.push(s.ds)
             # 1010:8B97  06           push es
@@ -1573,9 +1565,9 @@ def lifted_1010_8822(cpu):
             s.si = _o
             # 1010:8BB4  a048a9       mov moffs
             s.ax = (s.ax & 0xFF00) | mem.rb(s.ds, 0xA948)
+            cpu.instruction_count += 19
             bb = 67
         elif bb == 67:
-            BLOCKS_SEEN.add(67)
             # 1010:8BB7  56           push r16
             cpu.push(s.si)
             # 1010:8BB8  51           push r16
@@ -1599,9 +1591,9 @@ def lifted_1010_8822(cpu):
             _r = (_old + 1) & 0xFFFF
             cpu.set_incdec_flags(_old, _r, 16, dec=False)
             s.si = _r
+            cpu.instruction_count += 7
             bb = 68
         elif bb == 68:
-            BLOCKS_SEEN.add(68)
             # 1010:8BC0  d01c         shift
             _o = (s.si) & 0xFFFF
             _r = cpu.shift(3, mem.rb(s.ds, _o), 1, 8)
@@ -1616,10 +1608,10 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 16, dec=False)
             s.si = _r
             # 1010:8BC5  e2f9         loop
+            cpu.instruction_count += 5
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 68 if (s.cx != 0) else 69
         elif bb == 69:
-            BLOCKS_SEEN.add(69)
             # 1010:8BC7  59           pop r16
             s.cx = cpu.pop()
             # 1010:8BC8  5e           pop r16
@@ -1630,9 +1622,9 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 8, dec=True)
             cpu.set_reg8(0, _r)
             # 1010:8BCB  75ea         jnz
+            cpu.instruction_count += 4
             bb = 67 if cpu.condition(0x5) else 70
         elif bb == 70:
-            BLOCKS_SEEN.add(70)
             # 1010:8BCD  32ed         xor
             _a = cpu.get_reg8(5)
             _b = cpu.get_reg8(5)
@@ -1646,9 +1638,9 @@ def lifted_1010_8822(cpu):
             cpu.set_reg8(1, _r)
             # 1010:8BD1  fa           cli
             cpu.set_flag(IF, False)
+            cpu.instruction_count += 3
             bb = 71
         elif bb == 71:
-            BLOCKS_SEEN.add(71)
             # 1010:8BD2  268a25       mov
             _o = (s.di) & 0xFFFF
             cpu.set_reg8(4, mem.rb(s.es, _o))
@@ -1668,10 +1660,10 @@ def lifted_1010_8822(cpu):
             # 1010:8BDF  aa           stos/lods/scas
             cpu.string_op(0xAA, None, None)
             # 1010:8BE0  e2f0         loop
+            cpu.instruction_count += 8
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 71 if (s.cx != 0) else 72
         elif bb == 72:
-            BLOCKS_SEEN.add(72)
             # 1010:8BE2  fb           sti
             cpu.set_flag(IF, True)
             # 1010:8BE3  5e           pop r16
@@ -1703,13 +1695,13 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 8, dec=True)
             cpu.set_reg8(5, _r)
             # 1010:8BF2  7402         jz
+            cpu.instruction_count += 10
             bb = 74 if cpu.condition(0x4) else 73
         elif bb == 73:
-            BLOCKS_SEEN.add(73)
             # 1010:8BF4  eba0         jmp short
+            cpu.instruction_count += 1
             bb = 66
         elif bb == 74:
-            BLOCKS_SEEN.add(74)
             # 1010:8BF6  59           pop r16
             s.cx = cpu.pop()
             # 1010:8BF7  5e           pop r16
@@ -1722,13 +1714,13 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 16, dec=True)
             s.bp = _r
             # 1010:8BFA  7503         jnz
+            cpu.instruction_count += 5
             bb = 76 if cpu.condition(0x5) else 75
         elif bb == 75:
-            BLOCKS_SEEN.add(75)
             # 1010:8BFC  e96501       jmp
+            cpu.instruction_count += 1
             bb = 104
         elif bb == 76:
-            BLOCKS_SEEN.add(76)
             # 1010:8BFF  260336f866   add
             _o = 0x66F8
             _a = s.si
@@ -1756,9 +1748,9 @@ def lifted_1010_8822(cpu):
             cpu.push(s.si)
             # 1010:8C12  51           push r16
             cpu.push(s.cx)
+            cpu.instruction_count += 10
             bb = 77
         elif bb == 77:
-            BLOCKS_SEEN.add(77)
             # 1010:8C13  1e           push ds
             cpu.push(s.ds)
             # 1010:8C14  06           push es
@@ -1807,9 +1799,9 @@ def lifted_1010_8822(cpu):
             s.si = _o
             # 1010:8C31  a048a9       mov moffs
             s.ax = (s.ax & 0xFF00) | mem.rb(s.ds, 0xA948)
+            cpu.instruction_count += 19
             bb = 78
         elif bb == 78:
-            BLOCKS_SEEN.add(78)
             # 1010:8C34  56           push r16
             cpu.push(s.si)
             # 1010:8C35  51           push r16
@@ -1833,9 +1825,9 @@ def lifted_1010_8822(cpu):
             _r = (_old + 1) & 0xFFFF
             cpu.set_incdec_flags(_old, _r, 16, dec=False)
             s.si = _r
+            cpu.instruction_count += 7
             bb = 79
         elif bb == 79:
-            BLOCKS_SEEN.add(79)
             # 1010:8C3D  d01c         shift
             _o = (s.si) & 0xFFFF
             _r = cpu.shift(3, mem.rb(s.ds, _o), 1, 8)
@@ -1850,10 +1842,10 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 16, dec=False)
             s.si = _r
             # 1010:8C42  e2f9         loop
+            cpu.instruction_count += 5
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 79 if (s.cx != 0) else 80
         elif bb == 80:
-            BLOCKS_SEEN.add(80)
             # 1010:8C44  59           pop r16
             s.cx = cpu.pop()
             # 1010:8C45  5e           pop r16
@@ -1864,9 +1856,9 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 8, dec=True)
             cpu.set_reg8(0, _r)
             # 1010:8C48  75ea         jnz
+            cpu.instruction_count += 4
             bb = 78 if cpu.condition(0x5) else 81
         elif bb == 81:
-            BLOCKS_SEEN.add(81)
             # 1010:8C4A  32ed         xor
             _a = cpu.get_reg8(5)
             _b = cpu.get_reg8(5)
@@ -1880,9 +1872,9 @@ def lifted_1010_8822(cpu):
             cpu.set_reg8(1, _r)
             # 1010:8C4E  fa           cli
             cpu.set_flag(IF, False)
+            cpu.instruction_count += 3
             bb = 82
         elif bb == 82:
-            BLOCKS_SEEN.add(82)
             # 1010:8C4F  268a25       mov
             _o = (s.di) & 0xFFFF
             cpu.set_reg8(4, mem.rb(s.es, _o))
@@ -1902,10 +1894,10 @@ def lifted_1010_8822(cpu):
             # 1010:8C5C  aa           stos/lods/scas
             cpu.string_op(0xAA, None, None)
             # 1010:8C5D  e2f0         loop
+            cpu.instruction_count += 8
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 82 if (s.cx != 0) else 83
         elif bb == 83:
-            BLOCKS_SEEN.add(83)
             # 1010:8C5F  fb           sti
             cpu.set_flag(IF, True)
             # 1010:8C60  5e           pop r16
@@ -1937,9 +1929,9 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 8, dec=True)
             cpu.set_reg8(5, _r)
             # 1010:8C6F  75a2         jnz
+            cpu.instruction_count += 10
             bb = 77 if cpu.condition(0x5) else 84
         elif bb == 84:
-            BLOCKS_SEEN.add(84)
             # 1010:8C71  59           pop r16
             s.cx = cpu.pop()
             # 1010:8C72  5e           pop r16
@@ -1952,13 +1944,13 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 16, dec=True)
             s.bp = _r
             # 1010:8C75  7503         jnz
+            cpu.instruction_count += 5
             bb = 86 if cpu.condition(0x5) else 85
         elif bb == 85:
-            BLOCKS_SEEN.add(85)
             # 1010:8C77  e9ea00       jmp
+            cpu.instruction_count += 1
             bb = 104
         elif bb == 86:
-            BLOCKS_SEEN.add(86)
             # 1010:8C7A  260336f866   add
             _o = 0x66F8
             _a = s.si
@@ -1986,9 +1978,9 @@ def lifted_1010_8822(cpu):
             cpu.push(s.si)
             # 1010:8C8D  51           push r16
             cpu.push(s.cx)
+            cpu.instruction_count += 10
             bb = 87
         elif bb == 87:
-            BLOCKS_SEEN.add(87)
             # 1010:8C8E  1e           push ds
             cpu.push(s.ds)
             # 1010:8C8F  06           push es
@@ -2037,9 +2029,9 @@ def lifted_1010_8822(cpu):
             s.si = _o
             # 1010:8CAC  a048a9       mov moffs
             s.ax = (s.ax & 0xFF00) | mem.rb(s.ds, 0xA948)
+            cpu.instruction_count += 19
             bb = 88
         elif bb == 88:
-            BLOCKS_SEEN.add(88)
             # 1010:8CAF  56           push r16
             cpu.push(s.si)
             # 1010:8CB0  51           push r16
@@ -2063,9 +2055,9 @@ def lifted_1010_8822(cpu):
             _r = (_old + 1) & 0xFFFF
             cpu.set_incdec_flags(_old, _r, 16, dec=False)
             s.si = _r
+            cpu.instruction_count += 7
             bb = 89
         elif bb == 89:
-            BLOCKS_SEEN.add(89)
             # 1010:8CB8  d01c         shift
             _o = (s.si) & 0xFFFF
             _r = cpu.shift(3, mem.rb(s.ds, _o), 1, 8)
@@ -2080,10 +2072,10 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 16, dec=False)
             s.si = _r
             # 1010:8CBD  e2f9         loop
+            cpu.instruction_count += 5
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 89 if (s.cx != 0) else 90
         elif bb == 90:
-            BLOCKS_SEEN.add(90)
             # 1010:8CBF  59           pop r16
             s.cx = cpu.pop()
             # 1010:8CC0  5e           pop r16
@@ -2094,9 +2086,9 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 8, dec=True)
             cpu.set_reg8(0, _r)
             # 1010:8CC3  75ea         jnz
+            cpu.instruction_count += 4
             bb = 88 if cpu.condition(0x5) else 91
         elif bb == 91:
-            BLOCKS_SEEN.add(91)
             # 1010:8CC5  32ed         xor
             _a = cpu.get_reg8(5)
             _b = cpu.get_reg8(5)
@@ -2110,9 +2102,9 @@ def lifted_1010_8822(cpu):
             cpu.set_reg8(1, _r)
             # 1010:8CC9  fa           cli
             cpu.set_flag(IF, False)
+            cpu.instruction_count += 3
             bb = 92
         elif bb == 92:
-            BLOCKS_SEEN.add(92)
             # 1010:8CCA  268a25       mov
             _o = (s.di) & 0xFFFF
             cpu.set_reg8(4, mem.rb(s.es, _o))
@@ -2132,10 +2124,10 @@ def lifted_1010_8822(cpu):
             # 1010:8CD7  aa           stos/lods/scas
             cpu.string_op(0xAA, None, None)
             # 1010:8CD8  e2f0         loop
+            cpu.instruction_count += 8
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 92 if (s.cx != 0) else 93
         elif bb == 93:
-            BLOCKS_SEEN.add(93)
             # 1010:8CDA  fb           sti
             cpu.set_flag(IF, True)
             # 1010:8CDB  5e           pop r16
@@ -2167,9 +2159,9 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 8, dec=True)
             cpu.set_reg8(5, _r)
             # 1010:8CEA  75a2         jnz
+            cpu.instruction_count += 10
             bb = 87 if cpu.condition(0x5) else 94
         elif bb == 94:
-            BLOCKS_SEEN.add(94)
             # 1010:8CEC  59           pop r16
             s.cx = cpu.pop()
             # 1010:8CED  5e           pop r16
@@ -2182,13 +2174,13 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 16, dec=True)
             s.bp = _r
             # 1010:8CF0  7503         jnz
+            cpu.instruction_count += 5
             bb = 96 if cpu.condition(0x5) else 95
         elif bb == 95:
-            BLOCKS_SEEN.add(95)
             # 1010:8CF2  eb70         jmp short
+            cpu.instruction_count += 1
             bb = 104
         elif bb == 96:
-            BLOCKS_SEEN.add(96)
             # 1010:8CF5  260336f866   add
             _o = 0x66F8
             _a = s.si
@@ -2210,9 +2202,9 @@ def lifted_1010_8822(cpu):
                 cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 16)
             # 1010:8D05  5a           pop r16
             s.dx = cpu.pop()
+            cpu.instruction_count += 7
             bb = 97
         elif bb == 97:
-            BLOCKS_SEEN.add(97)
             # 1010:8D06  1e           push ds
             cpu.push(s.ds)
             # 1010:8D07  06           push es
@@ -2261,9 +2253,9 @@ def lifted_1010_8822(cpu):
             s.si = _o
             # 1010:8D24  a048a9       mov moffs
             s.ax = (s.ax & 0xFF00) | mem.rb(s.ds, 0xA948)
+            cpu.instruction_count += 19
             bb = 98
         elif bb == 98:
-            BLOCKS_SEEN.add(98)
             # 1010:8D27  56           push r16
             cpu.push(s.si)
             # 1010:8D28  51           push r16
@@ -2287,9 +2279,9 @@ def lifted_1010_8822(cpu):
             _r = (_old + 1) & 0xFFFF
             cpu.set_incdec_flags(_old, _r, 16, dec=False)
             s.si = _r
+            cpu.instruction_count += 7
             bb = 99
         elif bb == 99:
-            BLOCKS_SEEN.add(99)
             # 1010:8D30  d01c         shift
             _o = (s.si) & 0xFFFF
             _r = cpu.shift(3, mem.rb(s.ds, _o), 1, 8)
@@ -2304,10 +2296,10 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 16, dec=False)
             s.si = _r
             # 1010:8D35  e2f9         loop
+            cpu.instruction_count += 5
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 99 if (s.cx != 0) else 100
         elif bb == 100:
-            BLOCKS_SEEN.add(100)
             # 1010:8D37  59           pop r16
             s.cx = cpu.pop()
             # 1010:8D38  5e           pop r16
@@ -2318,9 +2310,9 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 8, dec=True)
             cpu.set_reg8(0, _r)
             # 1010:8D3B  75ea         jnz
+            cpu.instruction_count += 4
             bb = 98 if cpu.condition(0x5) else 101
         elif bb == 101:
-            BLOCKS_SEEN.add(101)
             # 1010:8D3D  32ed         xor
             _a = cpu.get_reg8(5)
             _b = cpu.get_reg8(5)
@@ -2334,9 +2326,9 @@ def lifted_1010_8822(cpu):
             cpu.set_reg8(1, _r)
             # 1010:8D41  fa           cli
             cpu.set_flag(IF, False)
+            cpu.instruction_count += 3
             bb = 102
         elif bb == 102:
-            BLOCKS_SEEN.add(102)
             # 1010:8D42  268a25       mov
             _o = (s.di) & 0xFFFF
             cpu.set_reg8(4, mem.rb(s.es, _o))
@@ -2356,10 +2348,10 @@ def lifted_1010_8822(cpu):
             # 1010:8D4F  aa           stos/lods/scas
             cpu.string_op(0xAA, None, None)
             # 1010:8D50  e2f0         loop
+            cpu.instruction_count += 8
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 102 if (s.cx != 0) else 103
         elif bb == 103:
-            BLOCKS_SEEN.add(103)
             # 1010:8D52  fb           sti
             cpu.set_flag(IF, True)
             # 1010:8D53  5e           pop r16
@@ -2391,17 +2383,17 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 8, dec=True)
             cpu.set_reg8(5, _r)
             # 1010:8D62  75a2         jnz
+            cpu.instruction_count += 10
             bb = 97 if cpu.condition(0x5) else 104
         elif bb == 104:
-            BLOCKS_SEEN.add(104)
             # 1010:8D64  1f           pop ds
             cpu.set_sreg(3, cpu.pop())
             # 1010:8D65  cb           retf
+            cpu.instruction_count += 2
             s.ip = cpu.pop()
             s.cs = cpu.pop()
             return
         elif bb == 105:
-            BLOCKS_SEEN.add(105)
             # 1010:8D66  ff0e0467     dec rm16
             _o = 0x6704
             _old = mem.rw(s.ds, _o)
@@ -2507,9 +2499,9 @@ def lifted_1010_8822(cpu):
             # 1010:8DBC  8d2e4867     lea
             _o = 0x6748
             s.bp = _o
+            cpu.instruction_count += 37
             bb = 106
         elif bb == 106:
-            BLOCKS_SEEN.add(106)
             # 1010:8DC0  51           push r16
             cpu.push(s.cx)
             # 1010:8DC1  1e           push ds
@@ -2560,9 +2552,9 @@ def lifted_1010_8822(cpu):
             cpu.set_sreg(0, s.ax)
             # 1010:8DDE  a048a9       mov moffs
             s.ax = (s.ax & 0xFF00) | mem.rb(s.ds, 0xA948)
+            cpu.instruction_count += 21
             bb = 107
         elif bb == 107:
-            BLOCKS_SEEN.add(107)
             # 1010:8DE1  53           push r16
             cpu.push(s.bx)
             # 1010:8DE2  51           push r16
@@ -2586,9 +2578,9 @@ def lifted_1010_8822(cpu):
             _r = (_old + 1) & 0xFFFF
             cpu.set_incdec_flags(_old, _r, 16, dec=False)
             s.bx = _r
+            cpu.instruction_count += 7
             bb = 108
         elif bb == 108:
-            BLOCKS_SEEN.add(108)
             # 1010:8DEA  d01f         shift
             _o = (s.bx) & 0xFFFF
             _r = cpu.shift(3, mem.rb(s.ds, _o), 1, 8)
@@ -2603,10 +2595,10 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 16, dec=False)
             s.bx = _r
             # 1010:8DEF  e2f9         loop
+            cpu.instruction_count += 5
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 108 if (s.cx != 0) else 109
         elif bb == 109:
-            BLOCKS_SEEN.add(109)
             # 1010:8DF1  59           pop r16
             s.cx = cpu.pop()
             # 1010:8DF2  5b           pop r16
@@ -2617,9 +2609,9 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 8, dec=True)
             cpu.set_reg8(0, _r)
             # 1010:8DF5  75ea         jnz
+            cpu.instruction_count += 4
             bb = 107 if cpu.condition(0x5) else 110
         elif bb == 110:
-            BLOCKS_SEEN.add(110)
             # 1010:8DF7  32ed         xor
             _a = cpu.get_reg8(5)
             _b = cpu.get_reg8(5)
@@ -2631,9 +2623,9 @@ def lifted_1010_8822(cpu):
             _r = (_old + 1) & 0xFF
             cpu.set_incdec_flags(_old, _r, 8, dec=False)
             cpu.set_reg8(1, _r)
+            cpu.instruction_count += 2
             bb = 111
         elif bb == 111:
-            BLOCKS_SEEN.add(111)
             # 1010:8DFB  268a05       mov
             _o = (s.di) & 0xFFFF
             cpu.set_reg8(0, mem.rb(s.es, _o))
@@ -2655,10 +2647,10 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 16, dec=False)
             s.di = _r
             # 1010:8E02  e2f7         loop
+            cpu.instruction_count += 5
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 111 if (s.cx != 0) else 112
         elif bb == 112:
-            BLOCKS_SEEN.add(112)
             # 1010:8E04  5b           pop r16
             s.bx = cpu.pop()
             # 1010:8E05  031e0267     add
@@ -2687,9 +2679,9 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 8, dec=True)
             cpu.set_reg8(5, _r)
             # 1010:8E12  75ac         jnz
+            cpu.instruction_count += 8
             bb = 106 if cpu.condition(0x5) else 113
         elif bb == 113:
-            BLOCKS_SEEN.add(113)
             # 1010:8E14  5e           pop r16
             s.si = cpu.pop()
             # 1010:8E15  5f           pop r16
@@ -2709,9 +2701,9 @@ def lifted_1010_8822(cpu):
             cpu.push(s.cx)
             # 1010:8E1F  53           push r16
             cpu.push(s.bx)
+            cpu.instruction_count += 9
             bb = 114
         elif bb == 114:
-            BLOCKS_SEEN.add(114)
             # 1010:8E20  1e           push ds
             cpu.push(s.ds)
             # 1010:8E21  06           push es
@@ -2760,9 +2752,9 @@ def lifted_1010_8822(cpu):
             s.si = _o
             # 1010:8E3E  a048a9       mov moffs
             s.ax = (s.ax & 0xFF00) | mem.rb(s.ds, 0xA948)
+            cpu.instruction_count += 19
             bb = 115
         elif bb == 115:
-            BLOCKS_SEEN.add(115)
             # 1010:8E41  56           push r16
             cpu.push(s.si)
             # 1010:8E42  51           push r16
@@ -2786,9 +2778,9 @@ def lifted_1010_8822(cpu):
             _r = (_old + 1) & 0xFFFF
             cpu.set_incdec_flags(_old, _r, 16, dec=False)
             s.si = _r
+            cpu.instruction_count += 7
             bb = 116
         elif bb == 116:
-            BLOCKS_SEEN.add(116)
             # 1010:8E4A  d01c         shift
             _o = (s.si) & 0xFFFF
             _r = cpu.shift(3, mem.rb(s.ds, _o), 1, 8)
@@ -2803,10 +2795,10 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 16, dec=False)
             s.si = _r
             # 1010:8E4F  e2f9         loop
+            cpu.instruction_count += 5
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 116 if (s.cx != 0) else 117
         elif bb == 117:
-            BLOCKS_SEEN.add(117)
             # 1010:8E51  59           pop r16
             s.cx = cpu.pop()
             # 1010:8E52  5e           pop r16
@@ -2817,9 +2809,9 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 8, dec=True)
             cpu.set_reg8(0, _r)
             # 1010:8E55  75ea         jnz
+            cpu.instruction_count += 4
             bb = 115 if cpu.condition(0x5) else 118
         elif bb == 118:
-            BLOCKS_SEEN.add(118)
             # 1010:8E57  32ed         xor
             _a = cpu.get_reg8(5)
             _b = cpu.get_reg8(5)
@@ -2831,9 +2823,9 @@ def lifted_1010_8822(cpu):
             _r = (_old + 1) & 0xFF
             cpu.set_incdec_flags(_old, _r, 8, dec=False)
             cpu.set_reg8(1, _r)
+            cpu.instruction_count += 2
             bb = 119
         elif bb == 119:
-            BLOCKS_SEEN.add(119)
             # 1010:8E5B  8a27         mov
             _o = (s.bx) & 0xFFFF
             cpu.set_reg8(4, mem.rb(s.ds, _o))
@@ -2864,10 +2856,10 @@ def lifted_1010_8822(cpu):
             # 1010:8E6B  aa           stos/lods/scas
             cpu.string_op(0xAA, None, None)
             # 1010:8E6C  e2ed         loop
+            cpu.instruction_count += 10
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 119 if (s.cx != 0) else 120
         elif bb == 120:
-            BLOCKS_SEEN.add(120)
             # 1010:8E6E  5e           pop r16
             s.si = cpu.pop()
             # 1010:8E6F  03360267     add
@@ -2896,13 +2888,13 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 8, dec=True)
             cpu.set_reg8(5, _r)
             # 1010:8E7C  7402         jz
+            cpu.instruction_count += 8
             bb = 122 if cpu.condition(0x4) else 121
         elif bb == 121:
-            BLOCKS_SEEN.add(121)
             # 1010:8E7E  eba0         jmp short
+            cpu.instruction_count += 1
             bb = 114
         elif bb == 122:
-            BLOCKS_SEEN.add(122)
             # 1010:8E80  5b           pop r16
             s.bx = cpu.pop()
             # 1010:8E81  59           pop r16
@@ -2917,13 +2909,13 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 16, dec=True)
             s.bp = _r
             # 1010:8E85  7503         jnz
+            cpu.instruction_count += 6
             bb = 124 if cpu.condition(0x5) else 123
         elif bb == 123:
-            BLOCKS_SEEN.add(123)
             # 1010:8E87  e96a01       jmp
+            cpu.instruction_count += 1
             bb = 155
         elif bb == 124:
-            BLOCKS_SEEN.add(124)
             # 1010:8E8A  260336f866   add
             _o = 0x66F8
             _a = s.si
@@ -2973,9 +2965,9 @@ def lifted_1010_8822(cpu):
             cpu.push(s.cx)
             # 1010:8EB4  53           push r16
             cpu.push(s.bx)
+            cpu.instruction_count += 18
             bb = 125
         elif bb == 125:
-            BLOCKS_SEEN.add(125)
             # 1010:8EB5  1e           push ds
             cpu.push(s.ds)
             # 1010:8EB6  06           push es
@@ -3024,9 +3016,9 @@ def lifted_1010_8822(cpu):
             s.si = _o
             # 1010:8ED3  a048a9       mov moffs
             s.ax = (s.ax & 0xFF00) | mem.rb(s.ds, 0xA948)
+            cpu.instruction_count += 19
             bb = 126
         elif bb == 126:
-            BLOCKS_SEEN.add(126)
             # 1010:8ED6  56           push r16
             cpu.push(s.si)
             # 1010:8ED7  51           push r16
@@ -3050,9 +3042,9 @@ def lifted_1010_8822(cpu):
             _r = (_old + 1) & 0xFFFF
             cpu.set_incdec_flags(_old, _r, 16, dec=False)
             s.si = _r
+            cpu.instruction_count += 7
             bb = 127
         elif bb == 127:
-            BLOCKS_SEEN.add(127)
             # 1010:8EDF  d01c         shift
             _o = (s.si) & 0xFFFF
             _r = cpu.shift(3, mem.rb(s.ds, _o), 1, 8)
@@ -3067,10 +3059,10 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 16, dec=False)
             s.si = _r
             # 1010:8EE4  e2f9         loop
+            cpu.instruction_count += 5
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 127 if (s.cx != 0) else 128
         elif bb == 128:
-            BLOCKS_SEEN.add(128)
             # 1010:8EE6  59           pop r16
             s.cx = cpu.pop()
             # 1010:8EE7  5e           pop r16
@@ -3081,9 +3073,9 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 8, dec=True)
             cpu.set_reg8(0, _r)
             # 1010:8EEA  75ea         jnz
+            cpu.instruction_count += 4
             bb = 126 if cpu.condition(0x5) else 129
         elif bb == 129:
-            BLOCKS_SEEN.add(129)
             # 1010:8EEC  32ed         xor
             _a = cpu.get_reg8(5)
             _b = cpu.get_reg8(5)
@@ -3097,9 +3089,9 @@ def lifted_1010_8822(cpu):
             cpu.set_reg8(1, _r)
             # 1010:8EF0  fa           cli
             cpu.set_flag(IF, False)
+            cpu.instruction_count += 3
             bb = 130
         elif bb == 130:
-            BLOCKS_SEEN.add(130)
             # 1010:8EF1  268a25       mov
             _o = (s.di) & 0xFFFF
             cpu.set_reg8(4, mem.rb(s.es, _o))
@@ -3122,10 +3114,10 @@ def lifted_1010_8822(cpu):
             # 1010:8EFA  aa           stos/lods/scas
             cpu.string_op(0xAA, None, None)
             # 1010:8EFB  e2f4         loop
+            cpu.instruction_count += 7
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 130 if (s.cx != 0) else 131
         elif bb == 131:
-            BLOCKS_SEEN.add(131)
             # 1010:8EFD  fb           sti
             cpu.set_flag(IF, True)
             # 1010:8EFE  5e           pop r16
@@ -3156,13 +3148,13 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 8, dec=True)
             cpu.set_reg8(5, _r)
             # 1010:8F0C  7402         jz
+            cpu.instruction_count += 9
             bb = 133 if cpu.condition(0x4) else 132
         elif bb == 132:
-            BLOCKS_SEEN.add(132)
             # 1010:8F0E  eba5         jmp short
+            cpu.instruction_count += 1
             bb = 125
         elif bb == 133:
-            BLOCKS_SEEN.add(133)
             # 1010:8F10  5b           pop r16
             s.bx = cpu.pop()
             # 1010:8F11  59           pop r16
@@ -3177,13 +3169,13 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 16, dec=True)
             s.bp = _r
             # 1010:8F15  7503         jnz
+            cpu.instruction_count += 6
             bb = 135 if cpu.condition(0x5) else 134
         elif bb == 134:
-            BLOCKS_SEEN.add(134)
             # 1010:8F17  e9da00       jmp
+            cpu.instruction_count += 1
             bb = 155
         elif bb == 135:
-            BLOCKS_SEEN.add(135)
             # 1010:8F1A  260336f866   add
             _o = 0x66F8
             _a = s.si
@@ -3207,9 +3199,9 @@ def lifted_1010_8822(cpu):
             cpu.push(s.cx)
             # 1010:8F2A  53           push r16
             cpu.push(s.bx)
+            cpu.instruction_count += 8
             bb = 136
         elif bb == 136:
-            BLOCKS_SEEN.add(136)
             # 1010:8F2B  1e           push ds
             cpu.push(s.ds)
             # 1010:8F2C  06           push es
@@ -3258,9 +3250,9 @@ def lifted_1010_8822(cpu):
             s.si = _o
             # 1010:8F49  a048a9       mov moffs
             s.ax = (s.ax & 0xFF00) | mem.rb(s.ds, 0xA948)
+            cpu.instruction_count += 19
             bb = 137
         elif bb == 137:
-            BLOCKS_SEEN.add(137)
             # 1010:8F4C  56           push r16
             cpu.push(s.si)
             # 1010:8F4D  51           push r16
@@ -3284,9 +3276,9 @@ def lifted_1010_8822(cpu):
             _r = (_old + 1) & 0xFFFF
             cpu.set_incdec_flags(_old, _r, 16, dec=False)
             s.si = _r
+            cpu.instruction_count += 7
             bb = 138
         elif bb == 138:
-            BLOCKS_SEEN.add(138)
             # 1010:8F55  d01c         shift
             _o = (s.si) & 0xFFFF
             _r = cpu.shift(3, mem.rb(s.ds, _o), 1, 8)
@@ -3301,10 +3293,10 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 16, dec=False)
             s.si = _r
             # 1010:8F5A  e2f9         loop
+            cpu.instruction_count += 5
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 138 if (s.cx != 0) else 139
         elif bb == 139:
-            BLOCKS_SEEN.add(139)
             # 1010:8F5C  59           pop r16
             s.cx = cpu.pop()
             # 1010:8F5D  5e           pop r16
@@ -3315,9 +3307,9 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 8, dec=True)
             cpu.set_reg8(0, _r)
             # 1010:8F60  75ea         jnz
+            cpu.instruction_count += 4
             bb = 137 if cpu.condition(0x5) else 140
         elif bb == 140:
-            BLOCKS_SEEN.add(140)
             # 1010:8F62  32ed         xor
             _a = cpu.get_reg8(5)
             _b = cpu.get_reg8(5)
@@ -3329,9 +3321,9 @@ def lifted_1010_8822(cpu):
             _r = (_old + 1) & 0xFF
             cpu.set_incdec_flags(_old, _r, 8, dec=False)
             cpu.set_reg8(1, _r)
+            cpu.instruction_count += 2
             bb = 141
         elif bb == 141:
-            BLOCKS_SEEN.add(141)
             # 1010:8F66  268a25       mov
             _o = (s.di) & 0xFFFF
             cpu.set_reg8(4, mem.rb(s.es, _o))
@@ -3354,10 +3346,10 @@ def lifted_1010_8822(cpu):
             # 1010:8F6F  aa           stos/lods/scas
             cpu.string_op(0xAA, None, None)
             # 1010:8F70  e2f4         loop
+            cpu.instruction_count += 7
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 141 if (s.cx != 0) else 142
         elif bb == 142:
-            BLOCKS_SEEN.add(142)
             # 1010:8F72  5e           pop r16
             s.si = cpu.pop()
             # 1010:8F73  03360267     add
@@ -3386,13 +3378,13 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 8, dec=True)
             cpu.set_reg8(5, _r)
             # 1010:8F80  7402         jz
+            cpu.instruction_count += 8
             bb = 144 if cpu.condition(0x4) else 143
         elif bb == 143:
-            BLOCKS_SEEN.add(143)
             # 1010:8F82  eba7         jmp short
+            cpu.instruction_count += 1
             bb = 136
         elif bb == 144:
-            BLOCKS_SEEN.add(144)
             # 1010:8F84  5b           pop r16
             s.bx = cpu.pop()
             # 1010:8F85  59           pop r16
@@ -3407,13 +3399,13 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 16, dec=True)
             s.bp = _r
             # 1010:8F89  7503         jnz
+            cpu.instruction_count += 6
             bb = 146 if cpu.condition(0x5) else 145
         elif bb == 145:
-            BLOCKS_SEEN.add(145)
             # 1010:8F8B  eb67         jmp short
+            cpu.instruction_count += 1
             bb = 155
         elif bb == 146:
-            BLOCKS_SEEN.add(146)
             # 1010:8F8E  260336f866   add
             _o = 0x66F8
             _a = s.si
@@ -3429,9 +3421,9 @@ def lifted_1010_8822(cpu):
             _val = s.ax
             if cpu.port_writer:
                 cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 16)
+            cpu.instruction_count += 4
             bb = 147
         elif bb == 147:
-            BLOCKS_SEEN.add(147)
             # 1010:8F9B  1e           push ds
             cpu.push(s.ds)
             # 1010:8F9C  06           push es
@@ -3480,9 +3472,9 @@ def lifted_1010_8822(cpu):
             s.si = _o
             # 1010:8FB9  a048a9       mov moffs
             s.ax = (s.ax & 0xFF00) | mem.rb(s.ds, 0xA948)
+            cpu.instruction_count += 19
             bb = 148
         elif bb == 148:
-            BLOCKS_SEEN.add(148)
             # 1010:8FBC  56           push r16
             cpu.push(s.si)
             # 1010:8FBD  51           push r16
@@ -3506,9 +3498,9 @@ def lifted_1010_8822(cpu):
             _r = (_old + 1) & 0xFFFF
             cpu.set_incdec_flags(_old, _r, 16, dec=False)
             s.si = _r
+            cpu.instruction_count += 7
             bb = 149
         elif bb == 149:
-            BLOCKS_SEEN.add(149)
             # 1010:8FC5  d01c         shift
             _o = (s.si) & 0xFFFF
             _r = cpu.shift(3, mem.rb(s.ds, _o), 1, 8)
@@ -3523,10 +3515,10 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 16, dec=False)
             s.si = _r
             # 1010:8FCA  e2f9         loop
+            cpu.instruction_count += 5
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 149 if (s.cx != 0) else 150
         elif bb == 150:
-            BLOCKS_SEEN.add(150)
             # 1010:8FCC  59           pop r16
             s.cx = cpu.pop()
             # 1010:8FCD  5e           pop r16
@@ -3537,9 +3529,9 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 8, dec=True)
             cpu.set_reg8(0, _r)
             # 1010:8FD0  75ea         jnz
+            cpu.instruction_count += 4
             bb = 148 if cpu.condition(0x5) else 151
         elif bb == 151:
-            BLOCKS_SEEN.add(151)
             # 1010:8FD2  32ed         xor
             _a = cpu.get_reg8(5)
             _b = cpu.get_reg8(5)
@@ -3551,9 +3543,9 @@ def lifted_1010_8822(cpu):
             _r = (_old + 1) & 0xFF
             cpu.set_incdec_flags(_old, _r, 8, dec=False)
             cpu.set_reg8(1, _r)
+            cpu.instruction_count += 2
             bb = 152
         elif bb == 152:
-            BLOCKS_SEEN.add(152)
             # 1010:8FD6  268a05       mov
             _o = (s.di) & 0xFFFF
             cpu.set_reg8(0, mem.rb(s.es, _o))
@@ -3576,10 +3568,10 @@ def lifted_1010_8822(cpu):
             # 1010:8FDF  aa           stos/lods/scas
             cpu.string_op(0xAA, None, None)
             # 1010:8FE0  e2f4         loop
+            cpu.instruction_count += 7
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 152 if (s.cx != 0) else 153
         elif bb == 153:
-            BLOCKS_SEEN.add(153)
             # 1010:8FE2  5e           pop r16
             s.si = cpu.pop()
             # 1010:8FE3  03360267     add
@@ -3608,23 +3600,23 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 8, dec=True)
             cpu.set_reg8(5, _r)
             # 1010:8FF0  7402         jz
+            cpu.instruction_count += 8
             bb = 155 if cpu.condition(0x4) else 154
         elif bb == 154:
-            BLOCKS_SEEN.add(154)
             # 1010:8FF2  eba7         jmp short
+            cpu.instruction_count += 1
             bb = 147
         elif bb == 155:
-            BLOCKS_SEEN.add(155)
             # 1010:8FF4  fb           sti
             cpu.set_flag(IF, True)
             # 1010:8FF5  1f           pop ds
             cpu.set_sreg(3, cpu.pop())
             # 1010:8FF6  cb           retf
+            cpu.instruction_count += 3
             s.ip = cpu.pop()
             s.cs = cpu.pop()
             return
         elif bb == 156:
-            BLOCKS_SEEN.add(156)
             # 1010:8FF7  ff0e0467     dec rm16
             _o = 0x6704
             _old = mem.rw(s.ds, _o)
@@ -3694,9 +3686,9 @@ def lifted_1010_8822(cpu):
                 cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 16)
             # 1010:9037  8bf3         mov
             s.si = (s.bx) & 0xFFFF
+            cpu.instruction_count += 25
             bb = 157
         elif bb == 157:
-            BLOCKS_SEEN.add(157)
             # 1010:9039  1e           push ds
             cpu.push(s.ds)
             # 1010:903A  06           push es
@@ -3745,9 +3737,9 @@ def lifted_1010_8822(cpu):
             s.bx = _o
             # 1010:9057  a048a9       mov moffs
             s.ax = (s.ax & 0xFF00) | mem.rb(s.ds, 0xA948)
+            cpu.instruction_count += 19
             bb = 158
         elif bb == 158:
-            BLOCKS_SEEN.add(158)
             # 1010:905A  53           push r16
             cpu.push(s.bx)
             # 1010:905B  51           push r16
@@ -3771,9 +3763,9 @@ def lifted_1010_8822(cpu):
             _r = (_old + 1) & 0xFFFF
             cpu.set_incdec_flags(_old, _r, 16, dec=False)
             s.bx = _r
+            cpu.instruction_count += 7
             bb = 159
         elif bb == 159:
-            BLOCKS_SEEN.add(159)
             # 1010:9063  d01f         shift
             _o = (s.bx) & 0xFFFF
             _r = cpu.shift(3, mem.rb(s.ds, _o), 1, 8)
@@ -3788,10 +3780,10 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 16, dec=False)
             s.bx = _r
             # 1010:9068  e2f9         loop
+            cpu.instruction_count += 5
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 159 if (s.cx != 0) else 160
         elif bb == 160:
-            BLOCKS_SEEN.add(160)
             # 1010:906A  59           pop r16
             s.cx = cpu.pop()
             # 1010:906B  5b           pop r16
@@ -3802,9 +3794,9 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 8, dec=True)
             cpu.set_reg8(0, _r)
             # 1010:906E  75ea         jnz
+            cpu.instruction_count += 4
             bb = 158 if cpu.condition(0x5) else 161
         elif bb == 161:
-            BLOCKS_SEEN.add(161)
             # 1010:9070  32ed         xor
             _a = cpu.get_reg8(5)
             _b = cpu.get_reg8(5)
@@ -3816,9 +3808,9 @@ def lifted_1010_8822(cpu):
             _r = (_old + 1) & 0xFF
             cpu.set_incdec_flags(_old, _r, 8, dec=False)
             cpu.set_reg8(1, _r)
+            cpu.instruction_count += 2
             bb = 162
         elif bb == 162:
-            BLOCKS_SEEN.add(162)
             # 1010:9074  8a27         mov
             _o = (s.bx) & 0xFFFF
             cpu.set_reg8(4, mem.rb(s.ds, _o))
@@ -3847,10 +3839,10 @@ def lifted_1010_8822(cpu):
             # 1010:9085  fb           sti
             cpu.set_flag(IF, True)
             # 1010:9086  e2ec         loop
+            cpu.instruction_count += 11
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 162 if (s.cx != 0) else 163
         elif bb == 163:
-            BLOCKS_SEEN.add(163)
             # 1010:9088  5e           pop r16
             s.si = cpu.pop()
             # 1010:9089  03360267     add
@@ -3879,21 +3871,21 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 8, dec=True)
             cpu.set_reg8(5, _r)
             # 1010:9096  7402         jz
+            cpu.instruction_count += 8
             bb = 165 if cpu.condition(0x4) else 164
         elif bb == 164:
-            BLOCKS_SEEN.add(164)
             # 1010:9098  eb9f         jmp short
+            cpu.instruction_count += 1
             bb = 157
         elif bb == 165:
-            BLOCKS_SEEN.add(165)
             # 1010:909A  1f           pop ds
             cpu.set_sreg(3, cpu.pop())
             # 1010:909B  cb           retf
+            cpu.instruction_count += 2
             s.ip = cpu.pop()
             s.cs = cpu.pop()
             return
         elif bb == 166:
-            BLOCKS_SEEN.add(166)
             # 1010:909C  ff0e0467     dec rm16
             _o = 0x6704
             _old = mem.rw(s.ds, _o)
@@ -3967,9 +3959,9 @@ def lifted_1010_8822(cpu):
                 cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 16)
             # 1010:90DB  8bf3         mov
             s.si = (s.bx) & 0xFFFF
+            cpu.instruction_count += 25
             bb = 167
         elif bb == 167:
-            BLOCKS_SEEN.add(167)
             # 1010:90DD  1e           push ds
             cpu.push(s.ds)
             # 1010:90DE  06           push es
@@ -4018,9 +4010,9 @@ def lifted_1010_8822(cpu):
             s.bx = _o
             # 1010:90FB  a048a9       mov moffs
             s.ax = (s.ax & 0xFF00) | mem.rb(s.ds, 0xA948)
+            cpu.instruction_count += 19
             bb = 168
         elif bb == 168:
-            BLOCKS_SEEN.add(168)
             # 1010:90FE  53           push r16
             cpu.push(s.bx)
             # 1010:90FF  51           push r16
@@ -4044,9 +4036,9 @@ def lifted_1010_8822(cpu):
             _r = (_old + 1) & 0xFFFF
             cpu.set_incdec_flags(_old, _r, 16, dec=False)
             s.bx = _r
+            cpu.instruction_count += 7
             bb = 169
         elif bb == 169:
-            BLOCKS_SEEN.add(169)
             # 1010:9107  d01f         shift
             _o = (s.bx) & 0xFFFF
             _r = cpu.shift(3, mem.rb(s.ds, _o), 1, 8)
@@ -4061,10 +4053,10 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 16, dec=False)
             s.bx = _r
             # 1010:910C  e2f9         loop
+            cpu.instruction_count += 5
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 169 if (s.cx != 0) else 170
         elif bb == 170:
-            BLOCKS_SEEN.add(170)
             # 1010:910E  59           pop r16
             s.cx = cpu.pop()
             # 1010:910F  5b           pop r16
@@ -4075,9 +4067,9 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 8, dec=True)
             cpu.set_reg8(0, _r)
             # 1010:9112  75ea         jnz
+            cpu.instruction_count += 4
             bb = 168 if cpu.condition(0x5) else 171
         elif bb == 171:
-            BLOCKS_SEEN.add(171)
             # 1010:9114  32ed         xor
             _a = cpu.get_reg8(5)
             _b = cpu.get_reg8(5)
@@ -4089,9 +4081,9 @@ def lifted_1010_8822(cpu):
             _r = (_old + 1) & 0xFF
             cpu.set_incdec_flags(_old, _r, 8, dec=False)
             cpu.set_reg8(1, _r)
+            cpu.instruction_count += 2
             bb = 172
         elif bb == 172:
-            BLOCKS_SEEN.add(172)
             # 1010:9118  8a27         mov
             _o = (s.bx) & 0xFFFF
             cpu.set_reg8(4, mem.rb(s.ds, _o))
@@ -4120,10 +4112,10 @@ def lifted_1010_8822(cpu):
             # 1010:9129  fb           sti
             cpu.set_flag(IF, True)
             # 1010:912A  e2ec         loop
+            cpu.instruction_count += 11
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 172 if (s.cx != 0) else 173
         elif bb == 173:
-            BLOCKS_SEEN.add(173)
             # 1010:912C  5e           pop r16
             s.si = cpu.pop()
             # 1010:912D  03360267     add
@@ -4152,21 +4144,21 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 8, dec=True)
             cpu.set_reg8(5, _r)
             # 1010:913A  7402         jz
+            cpu.instruction_count += 8
             bb = 175 if cpu.condition(0x4) else 174
         elif bb == 174:
-            BLOCKS_SEEN.add(174)
             # 1010:913C  eb9f         jmp short
+            cpu.instruction_count += 1
             bb = 167
         elif bb == 175:
-            BLOCKS_SEEN.add(175)
             # 1010:913E  1f           pop ds
             cpu.set_sreg(3, cpu.pop())
             # 1010:913F  cb           retf
+            cpu.instruction_count += 2
             s.ip = cpu.pop()
             s.cs = cpu.pop()
             return
         elif bb == 176:
-            BLOCKS_SEEN.add(176)
             # 1010:9140  8bc5         mov
             s.ax = (s.bp) & 0xFFFF
             # 1010:9142  55           push r16
@@ -4177,9 +4169,9 @@ def lifted_1010_8822(cpu):
             # 1010:9147  a98000       test ax,imm16
             cpu.set_logic_flags(s.ax & 0x80, 16)
             # 1010:914A  741a         jz
+            cpu.instruction_count += 5
             bb = 178 if cpu.condition(0x4) else 177
         elif bb == 177:
-            BLOCKS_SEEN.add(177)
             # 1010:914C  a1f866       mov moffs
             s.ax = mem.rw(s.ds, 0x66F8)
             # 1010:914F  2b06fe66     sub
@@ -4234,9 +4226,9 @@ def lifted_1010_8822(cpu):
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 16)
             s.bp = (_r & 0xFFFF) & 0xFFFF
+            cpu.instruction_count += 10
             bb = 178
         elif bb == 178:
-            BLOCKS_SEEN.add(178)
             # 1010:9166  892e0267     mov
             _o = 0x6702
             mem.ww(s.ds, _o, s.bp)
@@ -4324,9 +4316,9 @@ def lifted_1010_8822(cpu):
             cpu.push(s.si)
             # 1010:91AE  51           push r16
             cpu.push(s.cx)
+            cpu.instruction_count += 30
             bb = 179
         elif bb == 179:
-            BLOCKS_SEEN.add(179)
             # 1010:91AF  1e           push ds
             cpu.push(s.ds)
             # 1010:91B0  06           push es
@@ -4407,9 +4399,9 @@ def lifted_1010_8822(cpu):
             s.bx = _o
             # 1010:91E2  a048a9       mov moffs
             s.ax = (s.ax & 0xFF00) | mem.rb(s.ds, 0xA948)
+            cpu.instruction_count += 30
             bb = 180
         elif bb == 180:
-            BLOCKS_SEEN.add(180)
             # 1010:91E5  56           push r16
             cpu.push(s.si)
             # 1010:91E6  51           push r16
@@ -4433,9 +4425,9 @@ def lifted_1010_8822(cpu):
             _r = (_old + 1) & 0xFFFF
             cpu.set_incdec_flags(_old, _r, 16, dec=False)
             s.si = _r
+            cpu.instruction_count += 7
             bb = 181
         elif bb == 181:
-            BLOCKS_SEEN.add(181)
             # 1010:91EE  d01c         shift
             _o = (s.si) & 0xFFFF
             _r = cpu.shift(3, mem.rb(s.ds, _o), 1, 8)
@@ -4450,10 +4442,10 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 16, dec=False)
             s.si = _r
             # 1010:91F3  e2f9         loop
+            cpu.instruction_count += 5
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 181 if (s.cx != 0) else 182
         elif bb == 182:
-            BLOCKS_SEEN.add(182)
             # 1010:91F5  59           pop r16
             s.cx = cpu.pop()
             # 1010:91F6  5e           pop r16
@@ -4464,14 +4456,14 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 8, dec=True)
             cpu.set_reg8(0, _r)
             # 1010:91F9  75ea         jnz
+            cpu.instruction_count += 4
             bb = 180 if cpu.condition(0x5) else 183
         elif bb == 183:
-            BLOCKS_SEEN.add(183)
             # 1010:91FB  a048a9       mov moffs
             s.ax = (s.ax & 0xFF00) | mem.rb(s.ds, 0xA948)
+            cpu.instruction_count += 1
             bb = 184
         elif bb == 184:
-            BLOCKS_SEEN.add(184)
             # 1010:91FE  53           push r16
             cpu.push(s.bx)
             # 1010:91FF  51           push r16
@@ -4495,9 +4487,9 @@ def lifted_1010_8822(cpu):
             _r = (_old + 1) & 0xFFFF
             cpu.set_incdec_flags(_old, _r, 16, dec=False)
             s.bx = _r
+            cpu.instruction_count += 7
             bb = 185
         elif bb == 185:
-            BLOCKS_SEEN.add(185)
             # 1010:9207  d01f         shift
             _o = (s.bx) & 0xFFFF
             _r = cpu.shift(3, mem.rb(s.ds, _o), 1, 8)
@@ -4512,10 +4504,10 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 16, dec=False)
             s.bx = _r
             # 1010:920C  e2f9         loop
+            cpu.instruction_count += 5
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 185 if (s.cx != 0) else 186
         elif bb == 186:
-            BLOCKS_SEEN.add(186)
             # 1010:920E  59           pop r16
             s.cx = cpu.pop()
             # 1010:920F  5b           pop r16
@@ -4526,9 +4518,9 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 8, dec=True)
             cpu.set_reg8(0, _r)
             # 1010:9212  75ea         jnz
+            cpu.instruction_count += 4
             bb = 184 if cpu.condition(0x5) else 187
         elif bb == 187:
-            BLOCKS_SEEN.add(187)
             # 1010:9214  32ed         xor
             _a = cpu.get_reg8(5)
             _b = cpu.get_reg8(5)
@@ -4542,9 +4534,9 @@ def lifted_1010_8822(cpu):
             cpu.set_reg8(1, _r)
             # 1010:9218  fa           cli
             cpu.set_flag(IF, False)
+            cpu.instruction_count += 3
             bb = 188
         elif bb == 188:
-            BLOCKS_SEEN.add(188)
             # 1010:9219  b008         mov r8,imm8
             cpu.set_reg8(0, 0x08)
             # 1010:921B  8a27         mov
@@ -4567,10 +4559,10 @@ def lifted_1010_8822(cpu):
             # 1010:9223  aa           stos/lods/scas
             cpu.string_op(0xAA, None, None)
             # 1010:9224  e2f3         loop
+            cpu.instruction_count += 8
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 188 if (s.cx != 0) else 189
         elif bb == 189:
-            BLOCKS_SEEN.add(189)
             # 1010:9226  fb           sti
             cpu.set_flag(IF, True)
             # 1010:9227  5e           pop r16
@@ -4602,13 +4594,13 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 8, dec=True)
             cpu.set_reg8(5, _r)
             # 1010:9236  7403         jz
+            cpu.instruction_count += 10
             bb = 191 if cpu.condition(0x4) else 190
         elif bb == 190:
-            BLOCKS_SEEN.add(190)
             # 1010:9238  e974ff       jmp
+            cpu.instruction_count += 1
             bb = 179
         elif bb == 191:
-            BLOCKS_SEEN.add(191)
             # 1010:923B  59           pop r16
             s.cx = cpu.pop()
             # 1010:923C  5e           pop r16
@@ -4621,13 +4613,13 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 16, dec=True)
             s.bp = _r
             # 1010:923F  7503         jnz
+            cpu.instruction_count += 5
             bb = 193 if cpu.condition(0x5) else 192
         elif bb == 192:
-            BLOCKS_SEEN.add(192)
             # 1010:9241  e95801       jmp
+            cpu.instruction_count += 1
             bb = 221
         elif bb == 193:
-            BLOCKS_SEEN.add(193)
             # 1010:9244  260336f866   add
             _o = 0x66F8
             _a = s.si
@@ -4675,9 +4667,9 @@ def lifted_1010_8822(cpu):
             cpu.push(s.si)
             # 1010:926D  51           push r16
             cpu.push(s.cx)
+            cpu.instruction_count += 17
             bb = 194
         elif bb == 194:
-            BLOCKS_SEEN.add(194)
             # 1010:926E  1e           push ds
             cpu.push(s.ds)
             # 1010:926F  06           push es
@@ -4726,9 +4718,9 @@ def lifted_1010_8822(cpu):
             s.si = _o
             # 1010:928C  a048a9       mov moffs
             s.ax = (s.ax & 0xFF00) | mem.rb(s.ds, 0xA948)
+            cpu.instruction_count += 19
             bb = 195
         elif bb == 195:
-            BLOCKS_SEEN.add(195)
             # 1010:928F  56           push r16
             cpu.push(s.si)
             # 1010:9290  51           push r16
@@ -4752,9 +4744,9 @@ def lifted_1010_8822(cpu):
             _r = (_old + 1) & 0xFFFF
             cpu.set_incdec_flags(_old, _r, 16, dec=False)
             s.si = _r
+            cpu.instruction_count += 7
             bb = 196
         elif bb == 196:
-            BLOCKS_SEEN.add(196)
             # 1010:9298  d01c         shift
             _o = (s.si) & 0xFFFF
             _r = cpu.shift(3, mem.rb(s.ds, _o), 1, 8)
@@ -4769,10 +4761,10 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 16, dec=False)
             s.si = _r
             # 1010:929D  e2f9         loop
+            cpu.instruction_count += 5
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 196 if (s.cx != 0) else 197
         elif bb == 197:
-            BLOCKS_SEEN.add(197)
             # 1010:929F  59           pop r16
             s.cx = cpu.pop()
             # 1010:92A0  5e           pop r16
@@ -4783,9 +4775,9 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 8, dec=True)
             cpu.set_reg8(0, _r)
             # 1010:92A3  75ea         jnz
+            cpu.instruction_count += 4
             bb = 195 if cpu.condition(0x5) else 198
         elif bb == 198:
-            BLOCKS_SEEN.add(198)
             # 1010:92A5  32ed         xor
             _a = cpu.get_reg8(5)
             _b = cpu.get_reg8(5)
@@ -4799,9 +4791,9 @@ def lifted_1010_8822(cpu):
             cpu.set_reg8(1, _r)
             # 1010:92A9  fa           cli
             cpu.set_flag(IF, False)
+            cpu.instruction_count += 3
             bb = 199
         elif bb == 199:
-            BLOCKS_SEEN.add(199)
             # 1010:92AA  268a05       mov
             _o = (s.di) & 0xFFFF
             cpu.set_reg8(0, mem.rb(s.es, _o))
@@ -4810,10 +4802,10 @@ def lifted_1010_8822(cpu):
             # 1010:92AE  aa           stos/lods/scas
             cpu.string_op(0xAA, None, None)
             # 1010:92AF  e2f9         loop
+            cpu.instruction_count += 4
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 199 if (s.cx != 0) else 200
         elif bb == 200:
-            BLOCKS_SEEN.add(200)
             # 1010:92B1  fb           sti
             cpu.set_flag(IF, True)
             # 1010:92B2  5e           pop r16
@@ -4845,9 +4837,9 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 8, dec=True)
             cpu.set_reg8(5, _r)
             # 1010:92C1  75ab         jnz
+            cpu.instruction_count += 10
             bb = 194 if cpu.condition(0x5) else 201
         elif bb == 201:
-            BLOCKS_SEEN.add(201)
             # 1010:92C3  59           pop r16
             s.cx = cpu.pop()
             # 1010:92C4  5e           pop r16
@@ -4860,13 +4852,13 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 16, dec=True)
             s.bp = _r
             # 1010:92C7  7503         jnz
+            cpu.instruction_count += 5
             bb = 203 if cpu.condition(0x5) else 202
         elif bb == 202:
-            BLOCKS_SEEN.add(202)
             # 1010:92C9  e9d000       jmp
+            cpu.instruction_count += 1
             bb = 221
         elif bb == 203:
-            BLOCKS_SEEN.add(203)
             # 1010:92CC  260336f866   add
             _o = 0x66F8
             _a = s.si
@@ -4888,9 +4880,9 @@ def lifted_1010_8822(cpu):
             cpu.push(s.si)
             # 1010:92DB  51           push r16
             cpu.push(s.cx)
+            cpu.instruction_count += 7
             bb = 204
         elif bb == 204:
-            BLOCKS_SEEN.add(204)
             # 1010:92DC  1e           push ds
             cpu.push(s.ds)
             # 1010:92DD  06           push es
@@ -4939,9 +4931,9 @@ def lifted_1010_8822(cpu):
             s.si = _o
             # 1010:92FA  a048a9       mov moffs
             s.ax = (s.ax & 0xFF00) | mem.rb(s.ds, 0xA948)
+            cpu.instruction_count += 19
             bb = 205
         elif bb == 205:
-            BLOCKS_SEEN.add(205)
             # 1010:92FD  56           push r16
             cpu.push(s.si)
             # 1010:92FE  51           push r16
@@ -4965,9 +4957,9 @@ def lifted_1010_8822(cpu):
             _r = (_old + 1) & 0xFFFF
             cpu.set_incdec_flags(_old, _r, 16, dec=False)
             s.si = _r
+            cpu.instruction_count += 7
             bb = 206
         elif bb == 206:
-            BLOCKS_SEEN.add(206)
             # 1010:9306  d01c         shift
             _o = (s.si) & 0xFFFF
             _r = cpu.shift(3, mem.rb(s.ds, _o), 1, 8)
@@ -4982,10 +4974,10 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 16, dec=False)
             s.si = _r
             # 1010:930B  e2f9         loop
+            cpu.instruction_count += 5
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 206 if (s.cx != 0) else 207
         elif bb == 207:
-            BLOCKS_SEEN.add(207)
             # 1010:930D  59           pop r16
             s.cx = cpu.pop()
             # 1010:930E  5e           pop r16
@@ -4996,9 +4988,9 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 8, dec=True)
             cpu.set_reg8(0, _r)
             # 1010:9311  75ea         jnz
+            cpu.instruction_count += 4
             bb = 205 if cpu.condition(0x5) else 208
         elif bb == 208:
-            BLOCKS_SEEN.add(208)
             # 1010:9313  32ed         xor
             _a = cpu.get_reg8(5)
             _b = cpu.get_reg8(5)
@@ -5012,9 +5004,9 @@ def lifted_1010_8822(cpu):
             cpu.set_reg8(1, _r)
             # 1010:9317  fa           cli
             cpu.set_flag(IF, False)
+            cpu.instruction_count += 3
             bb = 209
         elif bb == 209:
-            BLOCKS_SEEN.add(209)
             # 1010:9318  268a05       mov
             _o = (s.di) & 0xFFFF
             cpu.set_reg8(0, mem.rb(s.es, _o))
@@ -5023,10 +5015,10 @@ def lifted_1010_8822(cpu):
             # 1010:931C  aa           stos/lods/scas
             cpu.string_op(0xAA, None, None)
             # 1010:931D  e2f9         loop
+            cpu.instruction_count += 4
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 209 if (s.cx != 0) else 210
         elif bb == 210:
-            BLOCKS_SEEN.add(210)
             # 1010:931F  fb           sti
             cpu.set_flag(IF, True)
             # 1010:9320  5e           pop r16
@@ -5058,9 +5050,9 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 8, dec=True)
             cpu.set_reg8(5, _r)
             # 1010:932F  75ab         jnz
+            cpu.instruction_count += 10
             bb = 204 if cpu.condition(0x5) else 211
         elif bb == 211:
-            BLOCKS_SEEN.add(211)
             # 1010:9331  59           pop r16
             s.cx = cpu.pop()
             # 1010:9332  5e           pop r16
@@ -5073,13 +5065,13 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 16, dec=True)
             s.bp = _r
             # 1010:9335  7503         jnz
+            cpu.instruction_count += 5
             bb = 213 if cpu.condition(0x5) else 212
         elif bb == 212:
-            BLOCKS_SEEN.add(212)
             # 1010:9337  eb63         jmp short
+            cpu.instruction_count += 1
             bb = 221
         elif bb == 213:
-            BLOCKS_SEEN.add(213)
             # 1010:933A  260336f866   add
             _o = 0x66F8
             _a = s.si
@@ -5095,9 +5087,9 @@ def lifted_1010_8822(cpu):
             _val = s.ax
             if cpu.port_writer:
                 cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 16)
+            cpu.instruction_count += 4
             bb = 214
         elif bb == 214:
-            BLOCKS_SEEN.add(214)
             # 1010:9347  1e           push ds
             cpu.push(s.ds)
             # 1010:9348  06           push es
@@ -5146,9 +5138,9 @@ def lifted_1010_8822(cpu):
             s.si = _o
             # 1010:9365  a048a9       mov moffs
             s.ax = (s.ax & 0xFF00) | mem.rb(s.ds, 0xA948)
+            cpu.instruction_count += 19
             bb = 215
         elif bb == 215:
-            BLOCKS_SEEN.add(215)
             # 1010:9368  56           push r16
             cpu.push(s.si)
             # 1010:9369  51           push r16
@@ -5172,9 +5164,9 @@ def lifted_1010_8822(cpu):
             _r = (_old + 1) & 0xFFFF
             cpu.set_incdec_flags(_old, _r, 16, dec=False)
             s.si = _r
+            cpu.instruction_count += 7
             bb = 216
         elif bb == 216:
-            BLOCKS_SEEN.add(216)
             # 1010:9371  d01c         shift
             _o = (s.si) & 0xFFFF
             _r = cpu.shift(3, mem.rb(s.ds, _o), 1, 8)
@@ -5189,10 +5181,10 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 16, dec=False)
             s.si = _r
             # 1010:9376  e2f9         loop
+            cpu.instruction_count += 5
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 216 if (s.cx != 0) else 217
         elif bb == 217:
-            BLOCKS_SEEN.add(217)
             # 1010:9378  59           pop r16
             s.cx = cpu.pop()
             # 1010:9379  5e           pop r16
@@ -5203,9 +5195,9 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 8, dec=True)
             cpu.set_reg8(0, _r)
             # 1010:937C  75ea         jnz
+            cpu.instruction_count += 4
             bb = 215 if cpu.condition(0x5) else 218
         elif bb == 218:
-            BLOCKS_SEEN.add(218)
             # 1010:937E  32ed         xor
             _a = cpu.get_reg8(5)
             _b = cpu.get_reg8(5)
@@ -5219,9 +5211,9 @@ def lifted_1010_8822(cpu):
             cpu.set_reg8(1, _r)
             # 1010:9382  fa           cli
             cpu.set_flag(IF, False)
+            cpu.instruction_count += 3
             bb = 219
         elif bb == 219:
-            BLOCKS_SEEN.add(219)
             # 1010:9383  268a05       mov
             _o = (s.di) & 0xFFFF
             cpu.set_reg8(0, mem.rb(s.es, _o))
@@ -5230,10 +5222,10 @@ def lifted_1010_8822(cpu):
             # 1010:9387  aa           stos/lods/scas
             cpu.string_op(0xAA, None, None)
             # 1010:9388  e2f9         loop
+            cpu.instruction_count += 4
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 219 if (s.cx != 0) else 220
         elif bb == 220:
-            BLOCKS_SEEN.add(220)
             # 1010:938A  fb           sti
             cpu.set_flag(IF, True)
             # 1010:938B  5e           pop r16
@@ -5265,28 +5257,28 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 8, dec=True)
             cpu.set_reg8(5, _r)
             # 1010:939A  75ab         jnz
+            cpu.instruction_count += 10
             bb = 214 if cpu.condition(0x5) else 221
         elif bb == 221:
-            BLOCKS_SEEN.add(221)
             # 1010:939C  1f           pop ds
             cpu.set_sreg(3, cpu.pop())
             # 1010:939D  cb           retf
+            cpu.instruction_count += 2
             s.ip = cpu.pop()
             s.cs = cpu.pop()
             return
         elif bb == 222:
-            BLOCKS_SEEN.add(222)
             # 1010:939E  f7c50200     grp3 rm16
             _v = s.bp
             cpu.set_logic_flags(_v & 0x2, 16)
             # 1010:93A2  7503         jnz
+            cpu.instruction_count += 2
             bb = 224 if cpu.condition(0x5) else 223
         elif bb == 223:
-            BLOCKS_SEEN.add(223)
             # 1010:93A4  e96904       jmp
+            cpu.instruction_count += 1
             bb = 301
         elif bb == 224:
-            BLOCKS_SEEN.add(224)
             # 1010:93A7  8bc5         mov
             s.ax = (s.bp) & 0xFFFF
             # 1010:93A9  55           push r16
@@ -5297,9 +5289,9 @@ def lifted_1010_8822(cpu):
             # 1010:93AE  a98000       test ax,imm16
             cpu.set_logic_flags(s.ax & 0x80, 16)
             # 1010:93B1  741a         jz
+            cpu.instruction_count += 5
             bb = 226 if cpu.condition(0x4) else 225
         elif bb == 225:
-            BLOCKS_SEEN.add(225)
             # 1010:93B3  a1f866       mov moffs
             s.ax = mem.rw(s.ds, 0x66F8)
             # 1010:93B6  2b06fe66     sub
@@ -5354,9 +5346,9 @@ def lifted_1010_8822(cpu):
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 16)
             s.bp = (_r & 0xFFFF) & 0xFFFF
+            cpu.instruction_count += 10
             bb = 226
         elif bb == 226:
-            BLOCKS_SEEN.add(226)
             # 1010:93CD  892e0267     mov
             _o = 0x6702
             mem.ww(s.ds, _o, s.bp)
@@ -5366,46 +5358,46 @@ def lifted_1010_8822(cpu):
             _v = s.bp
             cpu.set_logic_flags(_v & 0x4000, 16)
             # 1010:93D6  7403         jz
+            cpu.instruction_count += 4
             bb = 228 if cpu.condition(0x4) else 227
         elif bb == 227:
-            BLOCKS_SEEN.add(227)
             # 1010:93D8  e9c102       jmp
+            cpu.instruction_count += 1
             bb = 282
         elif bb == 228:
-            BLOCKS_SEEN.add(228)
             # 1010:93DB  f7c50080     grp3 rm16
             _v = s.bp
             cpu.set_logic_flags(_v & 0x8000, 16)
             # 1010:93DF  7403         jz
+            cpu.instruction_count += 2
             bb = 230 if cpu.condition(0x4) else 229
         elif bb == 229:
-            BLOCKS_SEEN.add(229)
             # 1010:93E1  e95a01       jmp
+            cpu.instruction_count += 1
             bb = 258
         elif bb == 230:
-            BLOCKS_SEEN.add(230)
             # 1010:93E4  f7c52000     grp3 rm16
             _v = s.bp
             cpu.set_logic_flags(_v & 0x20, 16)
             # 1010:93E8  7403         jz
+            cpu.instruction_count += 2
             bb = 232 if cpu.condition(0x4) else 231
         elif bb == 231:
-            BLOCKS_SEEN.add(231)
             # 1010:93EA  e94a03       jmp
+            cpu.instruction_count += 1
             bb = 289
         elif bb == 232:
-            BLOCKS_SEEN.add(232)
             # 1010:93ED  f7c54000     grp3 rm16
             _v = s.bp
             cpu.set_logic_flags(_v & 0x40, 16)
             # 1010:93F1  7403         jz
+            cpu.instruction_count += 2
             bb = 234 if cpu.condition(0x4) else 233
         elif bb == 233:
-            BLOCKS_SEEN.add(233)
             # 1010:93F3  e9ae03       jmp
+            cpu.instruction_count += 1
             bb = 295
         elif bb == 234:
-            BLOCKS_SEEN.add(234)
             # 1010:93F6  1e           push ds
             cpu.push(s.ds)
             # 1010:93F7  8e1ee41f     mov sreg,rm16
@@ -5482,9 +5474,9 @@ def lifted_1010_8822(cpu):
             cpu.push(s.si)
             # 1010:9435  51           push r16
             cpu.push(s.cx)
+            cpu.instruction_count += 27
             bb = 235
         elif bb == 235:
-            BLOCKS_SEEN.add(235)
             # 1010:9436  51           push r16
             cpu.push(s.cx)
             # 1010:9437  32ed         xor
@@ -5493,9 +5485,9 @@ def lifted_1010_8822(cpu):
             _r = _a ^ _b
             cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(5, _r & 0xFF)
+            cpu.instruction_count += 2
             bb = 236
         elif bb == 236:
-            BLOCKS_SEEN.add(236)
             # 1010:9439  8a27         mov
             _o = (s.bx) & 0xFFFF
             cpu.set_reg8(4, mem.rb(s.ds, _o))
@@ -5524,10 +5516,10 @@ def lifted_1010_8822(cpu):
             # 1010:9449  fb           sti
             cpu.set_flag(IF, True)
             # 1010:944A  e2ed         loop
+            cpu.instruction_count += 11
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 236 if (s.cx != 0) else 237
         elif bb == 237:
-            BLOCKS_SEEN.add(237)
             # 1010:944C  1e           push ds
             cpu.push(s.ds)
             # 1010:944D  b8b919       mov r16,imm16
@@ -5565,13 +5557,13 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 8, dec=True)
             cpu.set_reg8(5, _r)
             # 1010:9461  7402         jz
+            cpu.instruction_count += 11
             bb = 239 if cpu.condition(0x4) else 238
         elif bb == 238:
-            BLOCKS_SEEN.add(238)
             # 1010:9463  ebd1         jmp short
+            cpu.instruction_count += 1
             bb = 235
         elif bb == 239:
-            BLOCKS_SEEN.add(239)
             # 1010:9465  59           pop r16
             s.cx = cpu.pop()
             # 1010:9466  5e           pop r16
@@ -5584,13 +5576,13 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 16, dec=True)
             s.bp = _r
             # 1010:9469  7503         jnz
+            cpu.instruction_count += 5
             bb = 241 if cpu.condition(0x5) else 240
         elif bb == 240:
-            BLOCKS_SEEN.add(240)
             # 1010:946B  e9ce00       jmp
+            cpu.instruction_count += 1
             bb = 257
         elif bb == 241:
-            BLOCKS_SEEN.add(241)
             # 1010:946E  1e           push ds
             cpu.push(s.ds)
             # 1010:946F  b8b919       mov r16,imm16
@@ -5646,9 +5638,9 @@ def lifted_1010_8822(cpu):
             cpu.push(s.si)
             # 1010:949D  51           push r16
             cpu.push(s.cx)
+            cpu.instruction_count += 21
             bb = 242
         elif bb == 242:
-            BLOCKS_SEEN.add(242)
             # 1010:949E  51           push r16
             cpu.push(s.cx)
             # 1010:949F  32ed         xor
@@ -5659,9 +5651,9 @@ def lifted_1010_8822(cpu):
             cpu.set_reg8(5, _r & 0xFF)
             # 1010:94A1  fa           cli
             cpu.set_flag(IF, False)
+            cpu.instruction_count += 3
             bb = 243
         elif bb == 243:
-            BLOCKS_SEEN.add(243)
             # 1010:94A2  268a05       mov
             _o = (s.di) & 0xFFFF
             cpu.set_reg8(0, mem.rb(s.es, _o))
@@ -5670,10 +5662,10 @@ def lifted_1010_8822(cpu):
             # 1010:94A6  aa           stos/lods/scas
             cpu.string_op(0xAA, None, None)
             # 1010:94A7  e2f9         loop
+            cpu.instruction_count += 4
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 243 if (s.cx != 0) else 244
         elif bb == 244:
-            BLOCKS_SEEN.add(244)
             # 1010:94A9  fb           sti
             cpu.set_flag(IF, True)
             # 1010:94AA  1e           push ds
@@ -5707,9 +5699,9 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 8, dec=True)
             cpu.set_reg8(5, _r)
             # 1010:94BD  75df         jnz
+            cpu.instruction_count += 11
             bb = 242 if cpu.condition(0x5) else 245
         elif bb == 245:
-            BLOCKS_SEEN.add(245)
             # 1010:94BF  59           pop r16
             s.cx = cpu.pop()
             # 1010:94C0  5e           pop r16
@@ -5722,13 +5714,13 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 16, dec=True)
             s.bp = _r
             # 1010:94C3  7503         jnz
+            cpu.instruction_count += 5
             bb = 247 if cpu.condition(0x5) else 246
         elif bb == 246:
-            BLOCKS_SEEN.add(246)
             # 1010:94C5  eb75         jmp short
+            cpu.instruction_count += 1
             bb = 257
         elif bb == 247:
-            BLOCKS_SEEN.add(247)
             # 1010:94C8  1e           push ds
             cpu.push(s.ds)
             # 1010:94C9  b8b919       mov r16,imm16
@@ -5758,9 +5750,9 @@ def lifted_1010_8822(cpu):
             cpu.push(s.si)
             # 1010:94DD  51           push r16
             cpu.push(s.cx)
+            cpu.instruction_count += 11
             bb = 248
         elif bb == 248:
-            BLOCKS_SEEN.add(248)
             # 1010:94DE  51           push r16
             cpu.push(s.cx)
             # 1010:94DF  32ed         xor
@@ -5771,9 +5763,9 @@ def lifted_1010_8822(cpu):
             cpu.set_reg8(5, _r & 0xFF)
             # 1010:94E1  fa           cli
             cpu.set_flag(IF, False)
+            cpu.instruction_count += 3
             bb = 249
         elif bb == 249:
-            BLOCKS_SEEN.add(249)
             # 1010:94E2  268a05       mov
             _o = (s.di) & 0xFFFF
             cpu.set_reg8(0, mem.rb(s.es, _o))
@@ -5782,10 +5774,10 @@ def lifted_1010_8822(cpu):
             # 1010:94E6  aa           stos/lods/scas
             cpu.string_op(0xAA, None, None)
             # 1010:94E7  e2f9         loop
+            cpu.instruction_count += 4
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 249 if (s.cx != 0) else 250
         elif bb == 250:
-            BLOCKS_SEEN.add(250)
             # 1010:94E9  fb           sti
             cpu.set_flag(IF, True)
             # 1010:94EA  1e           push ds
@@ -5819,9 +5811,9 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 8, dec=True)
             cpu.set_reg8(5, _r)
             # 1010:94FD  75df         jnz
+            cpu.instruction_count += 11
             bb = 248 if cpu.condition(0x5) else 251
         elif bb == 251:
-            BLOCKS_SEEN.add(251)
             # 1010:94FF  59           pop r16
             s.cx = cpu.pop()
             # 1010:9500  5e           pop r16
@@ -5834,13 +5826,13 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 16, dec=True)
             s.bp = _r
             # 1010:9503  7503         jnz
+            cpu.instruction_count += 5
             bb = 253 if cpu.condition(0x5) else 252
         elif bb == 252:
-            BLOCKS_SEEN.add(252)
             # 1010:9505  eb35         jmp short
+            cpu.instruction_count += 1
             bb = 257
         elif bb == 253:
-            BLOCKS_SEEN.add(253)
             # 1010:9508  1e           push ds
             cpu.push(s.ds)
             # 1010:9509  b8b919       mov r16,imm16
@@ -5864,9 +5856,9 @@ def lifted_1010_8822(cpu):
             _val = s.ax
             if cpu.port_writer:
                 cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 16)
+            cpu.instruction_count += 8
             bb = 254
         elif bb == 254:
-            BLOCKS_SEEN.add(254)
             # 1010:951B  51           push r16
             cpu.push(s.cx)
             # 1010:951C  32ed         xor
@@ -5877,9 +5869,9 @@ def lifted_1010_8822(cpu):
             cpu.set_reg8(5, _r & 0xFF)
             # 1010:951E  fa           cli
             cpu.set_flag(IF, False)
+            cpu.instruction_count += 3
             bb = 255
         elif bb == 255:
-            BLOCKS_SEEN.add(255)
             # 1010:951F  268a05       mov
             _o = (s.di) & 0xFFFF
             cpu.set_reg8(0, mem.rb(s.es, _o))
@@ -5888,10 +5880,10 @@ def lifted_1010_8822(cpu):
             # 1010:9523  aa           stos/lods/scas
             cpu.string_op(0xAA, None, None)
             # 1010:9524  e2f9         loop
+            cpu.instruction_count += 4
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 255 if (s.cx != 0) else 256
         elif bb == 256:
-            BLOCKS_SEEN.add(256)
             # 1010:9526  fb           sti
             cpu.set_flag(IF, True)
             # 1010:9527  1e           push ds
@@ -5925,17 +5917,17 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 8, dec=True)
             cpu.set_reg8(5, _r)
             # 1010:953A  75df         jnz
+            cpu.instruction_count += 11
             bb = 254 if cpu.condition(0x5) else 257
         elif bb == 257:
-            BLOCKS_SEEN.add(257)
             # 1010:953C  1f           pop ds
             cpu.set_sreg(3, cpu.pop())
             # 1010:953D  cb           retf
+            cpu.instruction_count += 2
             s.ip = cpu.pop()
             s.cs = cpu.pop()
             return
         elif bb == 258:
-            BLOCKS_SEEN.add(258)
             # 1010:953E  1e           push ds
             cpu.push(s.ds)
             # 1010:953F  8e1ee41f     mov sreg,rm16
@@ -6028,9 +6020,9 @@ def lifted_1010_8822(cpu):
             cpu.push(s.si)
             # 1010:958D  51           push r16
             cpu.push(s.cx)
+            cpu.instruction_count += 33
             bb = 259
         elif bb == 259:
-            BLOCKS_SEEN.add(259)
             # 1010:958E  51           push r16
             cpu.push(s.cx)
             # 1010:958F  32ed         xor
@@ -6041,9 +6033,9 @@ def lifted_1010_8822(cpu):
             cpu.set_reg8(5, _r & 0xFF)
             # 1010:9591  fa           cli
             cpu.set_flag(IF, False)
+            cpu.instruction_count += 3
             bb = 260
         elif bb == 260:
-            BLOCKS_SEEN.add(260)
             # 1010:9592  268a25       mov
             _o = (s.di) & 0xFFFF
             cpu.set_reg8(4, mem.rb(s.es, _o))
@@ -6061,10 +6053,10 @@ def lifted_1010_8822(cpu):
             # 1010:959E  a4           movs/cmps
             cpu.string_op(0xA4, None, None)
             # 1010:959F  e2f1         loop
+            cpu.instruction_count += 7
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 260 if (s.cx != 0) else 261
         elif bb == 261:
-            BLOCKS_SEEN.add(261)
             # 1010:95A1  fb           sti
             cpu.set_flag(IF, True)
             # 1010:95A2  1e           push ds
@@ -6098,13 +6090,13 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 8, dec=True)
             cpu.set_reg8(5, _r)
             # 1010:95B5  7402         jz
+            cpu.instruction_count += 11
             bb = 263 if cpu.condition(0x4) else 262
         elif bb == 262:
-            BLOCKS_SEEN.add(262)
             # 1010:95B7  ebd5         jmp short
+            cpu.instruction_count += 1
             bb = 259
         elif bb == 263:
-            BLOCKS_SEEN.add(263)
             # 1010:95B9  59           pop r16
             s.cx = cpu.pop()
             # 1010:95BA  5e           pop r16
@@ -6117,13 +6109,13 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 16, dec=True)
             s.bp = _r
             # 1010:95BD  7503         jnz
+            cpu.instruction_count += 5
             bb = 265 if cpu.condition(0x5) else 264
         elif bb == 264:
-            BLOCKS_SEEN.add(264)
             # 1010:95BF  e9d800       jmp
+            cpu.instruction_count += 1
             bb = 281
         elif bb == 265:
-            BLOCKS_SEEN.add(265)
             # 1010:95C2  1e           push ds
             cpu.push(s.ds)
             # 1010:95C3  b8b919       mov r16,imm16
@@ -6159,9 +6151,9 @@ def lifted_1010_8822(cpu):
             cpu.push(s.si)
             # 1010:95DB  51           push r16
             cpu.push(s.cx)
+            cpu.instruction_count += 14
             bb = 266
         elif bb == 266:
-            BLOCKS_SEEN.add(266)
             # 1010:95DC  51           push r16
             cpu.push(s.cx)
             # 1010:95DD  32ed         xor
@@ -6172,9 +6164,9 @@ def lifted_1010_8822(cpu):
             cpu.set_reg8(5, _r & 0xFF)
             # 1010:95DF  fa           cli
             cpu.set_flag(IF, False)
+            cpu.instruction_count += 3
             bb = 267
         elif bb == 267:
-            BLOCKS_SEEN.add(267)
             # 1010:95E0  268a25       mov
             _o = (s.di) & 0xFFFF
             cpu.set_reg8(4, mem.rb(s.es, _o))
@@ -6192,10 +6184,10 @@ def lifted_1010_8822(cpu):
             # 1010:95EC  a4           movs/cmps
             cpu.string_op(0xA4, None, None)
             # 1010:95ED  e2f1         loop
+            cpu.instruction_count += 7
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 267 if (s.cx != 0) else 268
         elif bb == 268:
-            BLOCKS_SEEN.add(268)
             # 1010:95EF  fb           sti
             cpu.set_flag(IF, True)
             # 1010:95F0  1e           push ds
@@ -6229,9 +6221,9 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 8, dec=True)
             cpu.set_reg8(5, _r)
             # 1010:9603  75d7         jnz
+            cpu.instruction_count += 11
             bb = 266 if cpu.condition(0x5) else 269
         elif bb == 269:
-            BLOCKS_SEEN.add(269)
             # 1010:9605  59           pop r16
             s.cx = cpu.pop()
             # 1010:9606  5e           pop r16
@@ -6244,13 +6236,13 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 16, dec=True)
             s.bp = _r
             # 1010:9609  7503         jnz
+            cpu.instruction_count += 5
             bb = 271 if cpu.condition(0x5) else 270
         elif bb == 270:
-            BLOCKS_SEEN.add(270)
             # 1010:960B  e98c00       jmp
+            cpu.instruction_count += 1
             bb = 281
         elif bb == 271:
-            BLOCKS_SEEN.add(271)
             # 1010:960E  1e           push ds
             cpu.push(s.ds)
             # 1010:960F  b8b919       mov r16,imm16
@@ -6286,9 +6278,9 @@ def lifted_1010_8822(cpu):
             cpu.push(s.si)
             # 1010:9627  51           push r16
             cpu.push(s.cx)
+            cpu.instruction_count += 14
             bb = 272
         elif bb == 272:
-            BLOCKS_SEEN.add(272)
             # 1010:9628  51           push r16
             cpu.push(s.cx)
             # 1010:9629  32ed         xor
@@ -6299,9 +6291,9 @@ def lifted_1010_8822(cpu):
             cpu.set_reg8(5, _r & 0xFF)
             # 1010:962B  fa           cli
             cpu.set_flag(IF, False)
+            cpu.instruction_count += 3
             bb = 273
         elif bb == 273:
-            BLOCKS_SEEN.add(273)
             # 1010:962C  268a25       mov
             _o = (s.di) & 0xFFFF
             cpu.set_reg8(4, mem.rb(s.es, _o))
@@ -6319,10 +6311,10 @@ def lifted_1010_8822(cpu):
             # 1010:9638  a4           movs/cmps
             cpu.string_op(0xA4, None, None)
             # 1010:9639  e2f1         loop
+            cpu.instruction_count += 7
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 273 if (s.cx != 0) else 274
         elif bb == 274:
-            BLOCKS_SEEN.add(274)
             # 1010:963B  fb           sti
             cpu.set_flag(IF, True)
             # 1010:963C  1e           push ds
@@ -6356,9 +6348,9 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 8, dec=True)
             cpu.set_reg8(5, _r)
             # 1010:964F  75d7         jnz
+            cpu.instruction_count += 11
             bb = 272 if cpu.condition(0x5) else 275
         elif bb == 275:
-            BLOCKS_SEEN.add(275)
             # 1010:9651  59           pop r16
             s.cx = cpu.pop()
             # 1010:9652  5e           pop r16
@@ -6371,13 +6363,13 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 16, dec=True)
             s.bp = _r
             # 1010:9655  7503         jnz
+            cpu.instruction_count += 5
             bb = 277 if cpu.condition(0x5) else 276
         elif bb == 276:
-            BLOCKS_SEEN.add(276)
             # 1010:9657  eb41         jmp short
+            cpu.instruction_count += 1
             bb = 281
         elif bb == 277:
-            BLOCKS_SEEN.add(277)
             # 1010:965A  1e           push ds
             cpu.push(s.ds)
             # 1010:965B  b8b919       mov r16,imm16
@@ -6407,9 +6399,9 @@ def lifted_1010_8822(cpu):
                 cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 16)
             # 1010:9670  5a           pop r16
             s.dx = cpu.pop()
+            cpu.instruction_count += 11
             bb = 278
         elif bb == 278:
-            BLOCKS_SEEN.add(278)
             # 1010:9671  51           push r16
             cpu.push(s.cx)
             # 1010:9672  32ed         xor
@@ -6420,9 +6412,9 @@ def lifted_1010_8822(cpu):
             cpu.set_reg8(5, _r & 0xFF)
             # 1010:9674  fa           cli
             cpu.set_flag(IF, False)
+            cpu.instruction_count += 3
             bb = 279
         elif bb == 279:
-            BLOCKS_SEEN.add(279)
             # 1010:9675  268a25       mov
             _o = (s.di) & 0xFFFF
             cpu.set_reg8(4, mem.rb(s.es, _o))
@@ -6440,10 +6432,10 @@ def lifted_1010_8822(cpu):
             # 1010:9681  a4           movs/cmps
             cpu.string_op(0xA4, None, None)
             # 1010:9682  e2f1         loop
+            cpu.instruction_count += 7
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 279 if (s.cx != 0) else 280
         elif bb == 280:
-            BLOCKS_SEEN.add(280)
             # 1010:9684  fb           sti
             cpu.set_flag(IF, True)
             # 1010:9685  1e           push ds
@@ -6477,17 +6469,17 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 8, dec=True)
             cpu.set_reg8(5, _r)
             # 1010:9698  75d7         jnz
+            cpu.instruction_count += 11
             bb = 278 if cpu.condition(0x5) else 281
         elif bb == 281:
-            BLOCKS_SEEN.add(281)
             # 1010:969A  1f           pop ds
             cpu.set_sreg(3, cpu.pop())
             # 1010:969B  cb           retf
+            cpu.instruction_count += 2
             s.ip = cpu.pop()
             s.cs = cpu.pop()
             return
         elif bb == 282:
-            BLOCKS_SEEN.add(282)
             # 1010:969C  1e           push ds
             cpu.push(s.ds)
             # 1010:969D  8e1ee41f     mov sreg,rm16
@@ -6586,9 +6578,9 @@ def lifted_1010_8822(cpu):
             cpu.push(s.di)
             # 1010:96F5  53           push r16
             cpu.push(s.bx)
+            cpu.instruction_count += 37
             bb = 283
         elif bb == 283:
-            BLOCKS_SEEN.add(283)
             # 1010:96F6  51           push r16
             cpu.push(s.cx)
             # 1010:96F7  fa           cli
@@ -6615,14 +6607,14 @@ def lifted_1010_8822(cpu):
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 8)
             # 1010:9700  7401         jz
+            cpu.instruction_count += 9
             bb = 285 if cpu.condition(0x4) else 284
         elif bb == 284:
-            BLOCKS_SEEN.add(284)
             # 1010:9702  90           xchg ax,r16
             pass  # nop
+            cpu.instruction_count += 1
             bb = 285
         elif bb == 285:
-            BLOCKS_SEEN.add(285)
             # 1010:9703  5a           pop r16
             s.dx = cpu.pop()
             # 1010:9704  32ed         xor
@@ -6631,9 +6623,9 @@ def lifted_1010_8822(cpu):
             _r = _a ^ _b
             cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(5, _r & 0xFF)
+            cpu.instruction_count += 2
             bb = 286
         elif bb == 286:
-            BLOCKS_SEEN.add(286)
             # 1010:9706  268a25       mov
             _o = (s.di) & 0xFFFF
             cpu.set_reg8(4, mem.rb(s.es, _o))
@@ -6664,10 +6656,10 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 16, dec=False)
             s.bx = _r
             # 1010:9716  e2ee         loop
+            cpu.instruction_count += 10
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 286 if (s.cx != 0) else 287
         elif bb == 287:
-            BLOCKS_SEEN.add(287)
             # 1010:9718  fb           sti
             cpu.set_flag(IF, True)
             # 1010:9719  1e           push ds
@@ -6707,9 +6699,9 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 8, dec=True)
             cpu.set_reg8(5, _r)
             # 1010:972F  75c5         jnz
+            cpu.instruction_count += 11
             bb = 283 if cpu.condition(0x5) else 288
         elif bb == 288:
-            BLOCKS_SEEN.add(288)
             # 1010:9731  5b           pop r16
             s.bx = cpu.pop()
             # 1010:9732  5f           pop r16
@@ -6721,11 +6713,11 @@ def lifted_1010_8822(cpu):
             # 1010:9735  1f           pop ds
             cpu.set_sreg(3, cpu.pop())
             # 1010:9736  cb           retf
+            cpu.instruction_count += 6
             s.ip = cpu.pop()
             s.cs = cpu.pop()
             return
         elif bb == 289:
-            BLOCKS_SEEN.add(289)
             # 1010:9737  1e           push ds
             cpu.push(s.ds)
             # 1010:9738  8e1ee41f     mov sreg,rm16
@@ -6789,9 +6781,9 @@ def lifted_1010_8822(cpu):
                 cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 16)
             # 1010:9773  8bf3         mov
             s.si = (s.bx) & 0xFFFF
+            cpu.instruction_count += 24
             bb = 290
         elif bb == 290:
-            BLOCKS_SEEN.add(290)
             # 1010:9775  51           push r16
             cpu.push(s.cx)
             # 1010:9776  32ed         xor
@@ -6800,9 +6792,9 @@ def lifted_1010_8822(cpu):
             _r = _a ^ _b
             cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(5, _r & 0xFF)
+            cpu.instruction_count += 2
             bb = 291
         elif bb == 291:
-            BLOCKS_SEEN.add(291)
             # 1010:9778  8a27         mov
             _o = (s.bx) & 0xFFFF
             cpu.set_reg8(4, mem.rb(s.ds, _o))
@@ -6831,10 +6823,10 @@ def lifted_1010_8822(cpu):
             # 1010:9789  fb           sti
             cpu.set_flag(IF, True)
             # 1010:978A  e2ec         loop
+            cpu.instruction_count += 11
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 291 if (s.cx != 0) else 292
         elif bb == 292:
-            BLOCKS_SEEN.add(292)
             # 1010:978C  1e           push ds
             cpu.push(s.ds)
             # 1010:978D  b8b919       mov r16,imm16
@@ -6865,21 +6857,21 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 8, dec=True)
             cpu.set_reg8(5, _r)
             # 1010:979E  7402         jz
+            cpu.instruction_count += 9
             bb = 294 if cpu.condition(0x4) else 293
         elif bb == 293:
-            BLOCKS_SEEN.add(293)
             # 1010:97A0  ebd3         jmp short
+            cpu.instruction_count += 1
             bb = 290
         elif bb == 294:
-            BLOCKS_SEEN.add(294)
             # 1010:97A2  1f           pop ds
             cpu.set_sreg(3, cpu.pop())
             # 1010:97A3  cb           retf
+            cpu.instruction_count += 2
             s.ip = cpu.pop()
             s.cs = cpu.pop()
             return
         elif bb == 295:
-            BLOCKS_SEEN.add(295)
             # 1010:97A4  1e           push ds
             cpu.push(s.ds)
             # 1010:97A5  8e1ee41f     mov sreg,rm16
@@ -6947,9 +6939,9 @@ def lifted_1010_8822(cpu):
                 cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 16)
             # 1010:97DF  8bf3         mov
             s.si = (s.bx) & 0xFFFF
+            cpu.instruction_count += 24
             bb = 296
         elif bb == 296:
-            BLOCKS_SEEN.add(296)
             # 1010:97E1  51           push r16
             cpu.push(s.cx)
             # 1010:97E2  32ed         xor
@@ -6958,9 +6950,9 @@ def lifted_1010_8822(cpu):
             _r = _a ^ _b
             cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(5, _r & 0xFF)
+            cpu.instruction_count += 2
             bb = 297
         elif bb == 297:
-            BLOCKS_SEEN.add(297)
             # 1010:97E4  8a27         mov
             _o = (s.bx) & 0xFFFF
             cpu.set_reg8(4, mem.rb(s.ds, _o))
@@ -6989,10 +6981,10 @@ def lifted_1010_8822(cpu):
             # 1010:97F5  fb           sti
             cpu.set_flag(IF, True)
             # 1010:97F6  e2ec         loop
+            cpu.instruction_count += 11
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 297 if (s.cx != 0) else 298
         elif bb == 298:
-            BLOCKS_SEEN.add(298)
             # 1010:97F8  1e           push ds
             cpu.push(s.ds)
             # 1010:97F9  b8b919       mov r16,imm16
@@ -7023,21 +7015,21 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 8, dec=True)
             cpu.set_reg8(5, _r)
             # 1010:980A  7402         jz
+            cpu.instruction_count += 9
             bb = 300 if cpu.condition(0x4) else 299
         elif bb == 299:
-            BLOCKS_SEEN.add(299)
             # 1010:980C  ebd3         jmp short
+            cpu.instruction_count += 1
             bb = 296
         elif bb == 300:
-            BLOCKS_SEEN.add(300)
             # 1010:980E  1f           pop ds
             cpu.set_sreg(3, cpu.pop())
             # 1010:980F  cb           retf
+            cpu.instruction_count += 2
             s.ip = cpu.pop()
             s.cs = cpu.pop()
             return
         elif bb == 301:
-            BLOCKS_SEEN.add(301)
             # 1010:9810  8bc5         mov
             s.ax = (s.bp) & 0xFFFF
             # 1010:9812  55           push r16
@@ -7048,9 +7040,9 @@ def lifted_1010_8822(cpu):
             # 1010:9817  a98000       test ax,imm16
             cpu.set_logic_flags(s.ax & 0x80, 16)
             # 1010:981A  741a         jz
+            cpu.instruction_count += 5
             bb = 303 if cpu.condition(0x4) else 302
         elif bb == 302:
-            BLOCKS_SEEN.add(302)
             # 1010:981C  a1f866       mov moffs
             s.ax = mem.rw(s.ds, 0x66F8)
             # 1010:981F  2b06fe66     sub
@@ -7105,9 +7097,9 @@ def lifted_1010_8822(cpu):
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 16)
             s.bp = (_r & 0xFFFF) & 0xFFFF
+            cpu.instruction_count += 10
             bb = 303
         elif bb == 303:
-            BLOCKS_SEEN.add(303)
             # 1010:9836  892e0267     mov
             _o = 0x6702
             mem.ww(s.ds, _o, s.bp)
@@ -7197,9 +7189,9 @@ def lifted_1010_8822(cpu):
             cpu.push(s.si)
             # 1010:9882  51           push r16
             cpu.push(s.cx)
+            cpu.instruction_count += 32
             bb = 304
         elif bb == 304:
-            BLOCKS_SEEN.add(304)
             # 1010:9883  51           push r16
             cpu.push(s.cx)
             # 1010:9884  32ed         xor
@@ -7210,19 +7202,19 @@ def lifted_1010_8822(cpu):
             cpu.set_reg8(5, _r & 0xFF)
             # 1010:9886  fa           cli
             cpu.set_flag(IF, False)
+            cpu.instruction_count += 3
             bb = 305
         elif bb == 305:
-            BLOCKS_SEEN.add(305)
             # 1010:9887  268a05       mov
             _o = (s.di) & 0xFFFF
             cpu.set_reg8(0, mem.rb(s.es, _o))
             # 1010:988A  a4           movs/cmps
             cpu.string_op(0xA4, None, None)
             # 1010:988B  e2fa         loop
+            cpu.instruction_count += 3
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 305 if (s.cx != 0) else 306
         elif bb == 306:
-            BLOCKS_SEEN.add(306)
             # 1010:988D  fb           sti
             cpu.set_flag(IF, True)
             # 1010:988E  1e           push ds
@@ -7255,13 +7247,13 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 8, dec=True)
             cpu.set_reg8(5, _r)
             # 1010:98A0  7402         jz
+            cpu.instruction_count += 10
             bb = 308 if cpu.condition(0x4) else 307
         elif bb == 307:
-            BLOCKS_SEEN.add(307)
             # 1010:98A2  ebdf         jmp short
+            cpu.instruction_count += 1
             bb = 304
         elif bb == 308:
-            BLOCKS_SEEN.add(308)
             # 1010:98A4  59           pop r16
             s.cx = cpu.pop()
             # 1010:98A5  5e           pop r16
@@ -7274,13 +7266,13 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 16, dec=True)
             s.bp = _r
             # 1010:98A8  7503         jnz
+            cpu.instruction_count += 5
             bb = 310 if cpu.condition(0x5) else 309
         elif bb == 309:
-            BLOCKS_SEEN.add(309)
             # 1010:98AA  e9b800       jmp
+            cpu.instruction_count += 1
             bb = 326
         elif bb == 310:
-            BLOCKS_SEEN.add(310)
             # 1010:98AD  1e           push ds
             cpu.push(s.ds)
             # 1010:98AE  b8b919       mov r16,imm16
@@ -7320,9 +7312,9 @@ def lifted_1010_8822(cpu):
             cpu.push(s.si)
             # 1010:98CC  51           push r16
             cpu.push(s.cx)
+            cpu.instruction_count += 15
             bb = 311
         elif bb == 311:
-            BLOCKS_SEEN.add(311)
             # 1010:98CD  51           push r16
             cpu.push(s.cx)
             # 1010:98CE  32ed         xor
@@ -7333,19 +7325,19 @@ def lifted_1010_8822(cpu):
             cpu.set_reg8(5, _r & 0xFF)
             # 1010:98D0  fa           cli
             cpu.set_flag(IF, False)
+            cpu.instruction_count += 3
             bb = 312
         elif bb == 312:
-            BLOCKS_SEEN.add(312)
             # 1010:98D1  268a05       mov
             _o = (s.di) & 0xFFFF
             cpu.set_reg8(0, mem.rb(s.es, _o))
             # 1010:98D4  a4           movs/cmps
             cpu.string_op(0xA4, None, None)
             # 1010:98D5  e2fa         loop
+            cpu.instruction_count += 3
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 312 if (s.cx != 0) else 313
         elif bb == 313:
-            BLOCKS_SEEN.add(313)
             # 1010:98D7  fb           sti
             cpu.set_flag(IF, True)
             # 1010:98D8  1e           push ds
@@ -7378,9 +7370,9 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 8, dec=True)
             cpu.set_reg8(5, _r)
             # 1010:98EA  75e1         jnz
+            cpu.instruction_count += 10
             bb = 311 if cpu.condition(0x5) else 314
         elif bb == 314:
-            BLOCKS_SEEN.add(314)
             # 1010:98EC  59           pop r16
             s.cx = cpu.pop()
             # 1010:98ED  5e           pop r16
@@ -7393,13 +7385,13 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 16, dec=True)
             s.bp = _r
             # 1010:98F0  7503         jnz
+            cpu.instruction_count += 5
             bb = 316 if cpu.condition(0x5) else 315
         elif bb == 315:
-            BLOCKS_SEEN.add(315)
             # 1010:98F2  eb71         jmp short
+            cpu.instruction_count += 1
             bb = 326
         elif bb == 316:
-            BLOCKS_SEEN.add(316)
             # 1010:98F5  1e           push ds
             cpu.push(s.ds)
             # 1010:98F6  b8b919       mov r16,imm16
@@ -7429,9 +7421,9 @@ def lifted_1010_8822(cpu):
             cpu.push(s.si)
             # 1010:990A  51           push r16
             cpu.push(s.cx)
+            cpu.instruction_count += 11
             bb = 317
         elif bb == 317:
-            BLOCKS_SEEN.add(317)
             # 1010:990B  51           push r16
             cpu.push(s.cx)
             # 1010:990C  32ed         xor
@@ -7442,19 +7434,19 @@ def lifted_1010_8822(cpu):
             cpu.set_reg8(5, _r & 0xFF)
             # 1010:990E  fa           cli
             cpu.set_flag(IF, False)
+            cpu.instruction_count += 3
             bb = 318
         elif bb == 318:
-            BLOCKS_SEEN.add(318)
             # 1010:990F  268a05       mov
             _o = (s.di) & 0xFFFF
             cpu.set_reg8(0, mem.rb(s.es, _o))
             # 1010:9912  a4           movs/cmps
             cpu.string_op(0xA4, None, None)
             # 1010:9913  e2fa         loop
+            cpu.instruction_count += 3
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 318 if (s.cx != 0) else 319
         elif bb == 319:
-            BLOCKS_SEEN.add(319)
             # 1010:9915  fb           sti
             cpu.set_flag(IF, True)
             # 1010:9916  1e           push ds
@@ -7487,9 +7479,9 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 8, dec=True)
             cpu.set_reg8(5, _r)
             # 1010:9928  75e1         jnz
+            cpu.instruction_count += 10
             bb = 317 if cpu.condition(0x5) else 320
         elif bb == 320:
-            BLOCKS_SEEN.add(320)
             # 1010:992A  59           pop r16
             s.cx = cpu.pop()
             # 1010:992B  5e           pop r16
@@ -7502,13 +7494,13 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 16, dec=True)
             s.bp = _r
             # 1010:992E  7503         jnz
+            cpu.instruction_count += 5
             bb = 322 if cpu.condition(0x5) else 321
         elif bb == 321:
-            BLOCKS_SEEN.add(321)
             # 1010:9930  eb33         jmp short
+            cpu.instruction_count += 1
             bb = 326
         elif bb == 322:
-            BLOCKS_SEEN.add(322)
             # 1010:9933  1e           push ds
             cpu.push(s.ds)
             # 1010:9934  b8b919       mov r16,imm16
@@ -7532,9 +7524,9 @@ def lifted_1010_8822(cpu):
             _val = s.ax
             if cpu.port_writer:
                 cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 16)
+            cpu.instruction_count += 8
             bb = 323
         elif bb == 323:
-            BLOCKS_SEEN.add(323)
             # 1010:9946  51           push r16
             cpu.push(s.cx)
             # 1010:9947  32ed         xor
@@ -7545,19 +7537,19 @@ def lifted_1010_8822(cpu):
             cpu.set_reg8(5, _r & 0xFF)
             # 1010:9949  fa           cli
             cpu.set_flag(IF, False)
+            cpu.instruction_count += 3
             bb = 324
         elif bb == 324:
-            BLOCKS_SEEN.add(324)
             # 1010:994A  268a05       mov
             _o = (s.di) & 0xFFFF
             cpu.set_reg8(0, mem.rb(s.es, _o))
             # 1010:994D  a4           movs/cmps
             cpu.string_op(0xA4, None, None)
             # 1010:994E  e2fa         loop
+            cpu.instruction_count += 3
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 324 if (s.cx != 0) else 325
         elif bb == 325:
-            BLOCKS_SEEN.add(325)
             # 1010:9950  fb           sti
             cpu.set_flag(IF, True)
             # 1010:9951  1e           push ds
@@ -7590,15 +7582,21 @@ def lifted_1010_8822(cpu):
             cpu.set_incdec_flags(_old, _r, 8, dec=True)
             cpu.set_reg8(5, _r)
             # 1010:9963  75e1         jnz
+            cpu.instruction_count += 10
             bb = 323 if cpu.condition(0x5) else 326
         elif bb == 326:
-            BLOCKS_SEEN.add(326)
             # 1010:9965  1f           pop ds
             cpu.set_sreg(3, cpu.pop())
             # 1010:9966  cb           retf
+            cpu.instruction_count += 2
             s.ip = cpu.pop()
             s.cs = cpu.pop()
             return
     raise LiftRuntimeError(
         'lifted_1010_8822' + ' exceeded MAX_ITERATIONS (unbounded internal loop -- likely an environment wait; hook it by hand)')
+
+
+# Virtual-time preservation: this function accounts its own
+# instruction_count per block, so step() must not add its dispatch +1.
+lifted_1010_8822.owns_time = True
 

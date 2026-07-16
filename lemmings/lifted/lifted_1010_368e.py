@@ -19,14 +19,6 @@ ENTRY = (0x1010, 0x368E)
 SIGNATURE = bytes.fromhex('bf404ab98088e86117')
 MAX_ITERATIONS = 55000  # runaway guard: fail loud, never hang
 
-BLOCK_COUNT = 1
-BLOCKS_SEEN = set()  # basic blocks that actually executed
-
-
-def coverage():
-    """(len(seen), total) — how much of the function a verify run exercised."""
-    return len(BLOCKS_SEEN), BLOCK_COUNT
-
 
 def lifted_1010_368e(cpu):
     """Lifted replacement for 1010:368E."""
@@ -43,12 +35,12 @@ def lifted_1010_368e(cpu):
     # targets — hook them by hand instead).
     for _guard in range(MAX_ITERATIONS):
         if bb == 0:
-            BLOCKS_SEEN.add(0)
             # 1010:368E  bf404a       mov r16,imm16
             s.di = 0x4A40
             # 1010:3691  b98088       mov r16,imm16
             s.cx = 0x8880
             # 1010:3694  e86117       call
+            cpu.instruction_count += 3
             call_installed_hook_like_near_call(cpu, (0x1010, 0x4DF8), LINKS["1010:4DF8"], 0x3697)
             # 1010:3697  b88006       mov r16,imm16
             s.ax = 0x0680
@@ -57,6 +49,7 @@ def lifted_1010_368e(cpu):
             # 1010:369D  ba404a       mov r16,imm16
             s.dx = 0x4A40
             # 1010:36A0  9a08881010   call far
+            cpu.instruction_count += 4
             emulate_far_call(cpu, 0x1010, 0x8808, 0x1010, 0x36A5)
             # 1010:36A5  a1f41f       mov moffs
             s.ax = mem.rw(s.ds, 0x1FF4)
@@ -68,8 +61,14 @@ def lifted_1010_368e(cpu):
             # 1010:36A9  a3e41f       mov moffs
             mem.ww(s.ds, 0x1FE4, s.ax)
             # 1010:36AC  c3           ret
+            cpu.instruction_count += 4
             s.ip = cpu.pop()
             return
     raise LiftRuntimeError(
         'lifted_1010_368e' + ' exceeded MAX_ITERATIONS (unbounded internal loop -- likely an environment wait; hook it by hand)')
+
+
+# Virtual-time preservation: this function accounts its own
+# instruction_count per block, so step() must not add its dispatch +1.
+lifted_1010_368e.owns_time = True
 

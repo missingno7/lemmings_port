@@ -13,19 +13,11 @@ from dos_re.hooks import self_disable_if_patched
 from dos_re.hooks import call_installed_hook_like_near_call
 from dos_re.lift.runtime import (LiftRuntimeError, emulate_call, emulate_far_call,
                                  emulate_int, interp_one)
-LINKS = {"1010:031E": None, "1010:03E7": None, "1010:1550": None, "1010:1644": None, "1010:16A9": None, "1010:197D": None, "1010:1F19": None, "1010:30A6": None, "1010:3150": None, "1010:3634": None, "1010:3944": None, "1010:394F": None, "1010:3AC8": None, "1010:3CDE": None, "1010:4085": None, "1010:4566": None, "1010:46B9": None, "1010:48BD": None, "1010:48F6": None, "1010:4B5C": None, "1010:4B68": None, "1010:4BBE": None, "1010:4BE7": None, "1010:4C07": None, "1010:4C17": None, "1010:4C20": None, "1010:4C32": None, "1010:4D1A": None, "1010:4D4D": None, "1010:4DC2": None, "1010:4DEF": None, "1010:4E37": None, "1010:4EA2": None, "1010:4EEF": None, "1010:4F2B": None, "1010:4F96": None, "1010:4FF8": None, "1010:5017": None, "1010:5019": None, "1010:5028": None, "1010:531E": None, "1010:5329": None, "1010:534B": None, "1010:536C": None, "1010:53CA": None, "1010:53FC": None, "1010:53FE": None, "1010:5447": None, "1010:5827": None, "1010:7900": None, "1010:7BB8": None, "1010:7CBC": None, "1010:7D0D": None, "1010:7EB2": None, "1010:80FD": None}  # linked callees; bound by dos_re.lift.install.resolve_links
+LINKS = {"1010:031E": None, "1010:0FA0": None, "1010:0FF8": None, "1010:1550": None, "1010:1582": None, "1010:1644": None, "1010:16A9": None, "1010:197D": None, "1010:1F19": None, "1010:30A6": None, "1010:3150": None, "1010:3634": None, "1010:3944": None, "1010:394F": None, "1010:3AC8": None, "1010:3CDE": None, "1010:4085": None, "1010:4334": None, "1010:4359": None, "1010:43CE": None, "1010:46A2": None, "1010:488C": None, "1010:48BD": None, "1010:48F6": None, "1010:4B5C": None, "1010:4B68": None, "1010:4BBE": None, "1010:4BE7": None, "1010:4BF5": None, "1010:4C07": None, "1010:4C17": None, "1010:4C20": None, "1010:4C32": None, "1010:4D1A": None, "1010:4D4D": None, "1010:4DC2": None, "1010:4DEF": None, "1010:4E37": None, "1010:4EA2": None, "1010:4EEF": None, "1010:4F2B": None, "1010:4F96": None, "1010:4FF8": None, "1010:5017": None, "1010:5019": None, "1010:5028": None, "1010:5042": None, "1010:51A2": None, "1010:531E": None, "1010:5329": None, "1010:534B": None, "1010:536C": None, "1010:53CA": None, "1010:53FC": None, "1010:53FE": None, "1010:5447": None, "1010:5827": None, "1010:7900": None, "1010:7BB8": None, "1010:7D0D": None, "1010:7EB2": None, "1010:80FD": None}  # linked callees; bound by dos_re.lift.install.resolve_links
 
 ENTRY = (0x1010, 0x4566)
 SIGNATURE = bytes.fromhex('a06e1fd0e08ae0d0e002e0d0e002e0d0')
 MAX_ITERATIONS = 3645000  # runaway guard: fail loud, never hang
-
-BLOCK_COUNT = 190
-BLOCKS_SEEN = set()  # basic blocks that actually executed
-
-
-def coverage():
-    """(len(seen), total) — how much of the function a verify run exercised."""
-    return len(BLOCKS_SEEN), BLOCK_COUNT
 
 
 def lifted_1010_4566(cpu):
@@ -43,17 +35,17 @@ def lifted_1010_4566(cpu):
     # targets — hook them by hand instead).
     for _guard in range(MAX_ITERATIONS):
         if bb == 0:
-            BLOCKS_SEEN.add(0)
             # 1010:00FB  e8e902       call
-            call_installed_hook_like_near_call(cpu, (0x1010, 0x03E7), LINKS["1010:03E7"], 0x00FE)
+            cpu.instruction_count += 1
+            emulate_call(cpu, 0x1010, 0x03E7, 0x00FE)
             # 1010:00FE  2ec606be8300 mov rm8,imm8
             _o = 0x83BE
             mem.wb(s.cs, _o, 0x0)
             # 1010:0104  90           xchg ax,r16
             pass  # nop
+            cpu.instruction_count += 2
             bb = 1
         elif bb == 1:
-            BLOCKS_SEEN.add(1)
             # 1010:0105  a1781f       mov moffs
             s.ax = mem.rw(s.ds, 0x1F78)
             # 1010:0108  8706761f     xchg rm16,r16
@@ -81,9 +73,9 @@ def lifted_1010_4566(cpu):
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 8)
             # 1010:011E  7544         jnz
+            cpu.instruction_count += 8
             bb = 10 if cpu.condition(0x5) else 2
         elif bb == 2:
-            BLOCKS_SEEN.add(2)
             # 1010:0120  c606cf1f00   mov rm8,imm8
             _o = 0x1FCF
             mem.wb(s.ds, _o, 0x0)
@@ -96,18 +88,18 @@ def lifted_1010_4566(cpu):
             _r = _a + _b
             cpu.set_add_flags(_a, _b, _r, 8)
             cpu.set_reg8(2, _r & 0xFF)
+            cpu.instruction_count += 3
             bb = 3
         elif bb == 3:
-            BLOCKS_SEEN.add(3)
             # 1010:012C  ec           in al,dx
             _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
             cpu.set_reg8(0, _val)
             # 1010:012D  a808         test al,imm8
             cpu.set_logic_flags(cpu.get_reg8(0) & 0x8, 8)
             # 1010:012F  75fb         jnz
+            cpu.instruction_count += 3
             bb = 3 if cpu.condition(0x5) else 4
         elif bb == 4:
-            BLOCKS_SEEN.add(4)
             # 1010:0131  803ecf1fff   grp1 rm8,imm8
             _o = 0x1FCF
             _a = mem.rb(s.ds, _o)
@@ -115,22 +107,22 @@ def lifted_1010_4566(cpu):
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 8)
             # 1010:0136  7507         jnz
+            cpu.instruction_count += 2
             bb = 7 if cpu.condition(0x5) else 5
         elif bb == 5:
-            BLOCKS_SEEN.add(5)
             # 1010:0138  ec           in al,dx
             _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
             cpu.set_reg8(0, _val)
             # 1010:0139  a808         test al,imm8
             cpu.set_logic_flags(cpu.get_reg8(0) & 0x8, 8)
             # 1010:013B  74fb         jz
+            cpu.instruction_count += 3
             bb = 5 if cpu.condition(0x4) else 6
         elif bb == 6:
-            BLOCKS_SEEN.add(6)
             # 1010:013D  ebe1         jmp short
+            cpu.instruction_count += 1
             bb = 2
         elif bb == 7:
-            BLOCKS_SEEN.add(7)
             # 1010:013F  80ea06       grp1 rm8,imm8
             _a = cpu.get_reg8(2)
             _b = 0x6
@@ -182,23 +174,23 @@ def lifted_1010_4566(cpu):
             _r = _a + _b
             cpu.set_add_flags(_a, _b, _r, 8)
             cpu.set_reg8(2, _r & 0xFF)
+            cpu.instruction_count += 13
             bb = 8
         elif bb == 8:
-            BLOCKS_SEEN.add(8)
             # 1010:015C  ec           in al,dx
             _val = cpu.port_reader(cpu, (s.dx) & 0xFFFF, 8) if cpu.port_reader else 0
             cpu.set_reg8(0, _val)
             # 1010:015D  a808         test al,imm8
             cpu.set_logic_flags(cpu.get_reg8(0) & 0x8, 8)
             # 1010:015F  74fb         jz
+            cpu.instruction_count += 3
             bb = 8 if cpu.condition(0x4) else 9
         elif bb == 9:
-            BLOCKS_SEEN.add(9)
             # 1010:0161  e8c356       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x5827), LINKS["1010:5827"], 0x0164)
             bb = 10
         elif bb == 10:
-            BLOCKS_SEEN.add(10)
             # 1010:0164  8b0efe1f     mov
             _o = 0x1FFE
             s.cx = (mem.rw(s.ds, _o)) & 0xFFFF
@@ -208,18 +200,18 @@ def lifted_1010_4566(cpu):
             # 1010:016C  c606cf1f00   mov rm8,imm8
             _o = 0x1FCF
             mem.wb(s.ds, _o, 0x0)
+            cpu.instruction_count += 3
             bb = 11
         elif bb == 11:
-            BLOCKS_SEEN.add(11)
             # 1010:0171  49           dec r16
             _old = s.cx
             _r = (_old - 1) & 0xFFFF
             cpu.set_incdec_flags(_old, _r, 16, dec=True)
             s.cx = _r
             # 1010:0172  7505         jnz
+            cpu.instruction_count += 2
             bb = 14 if cpu.condition(0x5) else 12
         elif bb == 12:
-            BLOCKS_SEEN.add(12)
             # 1010:0174  23d2         and
             _a = s.dx
             _b = s.dx
@@ -227,17 +219,17 @@ def lifted_1010_4566(cpu):
             cpu.set_logic_flags(_r, 16)
             s.dx = (_r & 0xFFFF) & 0xFFFF
             # 1010:0176  740b         jz
+            cpu.instruction_count += 2
             bb = 16 if cpu.condition(0x4) else 13
         elif bb == 13:
-            BLOCKS_SEEN.add(13)
             # 1010:0178  4a           dec r16
             _old = s.dx
             _r = (_old - 1) & 0xFFFF
             cpu.set_incdec_flags(_old, _r, 16, dec=True)
             s.dx = _r
+            cpu.instruction_count += 1
             bb = 14
         elif bb == 14:
-            BLOCKS_SEEN.add(14)
             # 1010:0179  803ecf1fff   grp1 rm8,imm8
             _o = 0x1FCF
             _a = mem.rb(s.ds, _o)
@@ -245,18 +237,18 @@ def lifted_1010_4566(cpu):
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 8)
             # 1010:017E  75f1         jnz
+            cpu.instruction_count += 2
             bb = 11 if cpu.condition(0x5) else 15
         elif bb == 15:
-            BLOCKS_SEEN.add(15)
             # 1010:0180  eb04         jmp short
+            cpu.instruction_count += 1
             bb = 17
         elif bb == 16:
-            BLOCKS_SEEN.add(16)
             # 1010:0183  e8be14       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x1644), LINKS["1010:1644"], 0x0186)
             bb = 17
         elif bb == 17:
-            BLOCKS_SEEN.add(17)
             # 1010:0186  a0cd1f       mov moffs
             s.ax = (s.ax & 0xFF00) | mem.rb(s.ds, 0x1FCD)
             # 1010:0189  b104         mov r8,imm8
@@ -267,9 +259,9 @@ def lifted_1010_4566(cpu):
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 8)
             # 1010:018D  7ed5         jle
+            cpu.instruction_count += 4
             bb = 10 if cpu.condition(0xE) else 18
         elif bb == 18:
-            BLOCKS_SEEN.add(18)
             # 1010:018F  c606cd1f00   mov rm8,imm8
             _o = 0x1FCD
             mem.wb(s.ds, _o, 0x0)
@@ -283,8 +275,10 @@ def lifted_1010_4566(cpu):
             cpu.set_incdec_flags(_old, _r, 8, dec=False)
             mem.wb(s.ds, _o, _r)
             # 1010:019D  e87e01       call
+            cpu.instruction_count += 4
             call_installed_hook_like_near_call(cpu, (0x1010, 0x031E), LINKS["1010:031E"], 0x01A0)
             # 1010:01A0  e8e23e       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x4085), LINKS["1010:4085"], 0x01A3)
             # 1010:01A3  fe065200     grp4
             _o = 0x0052
@@ -293,26 +287,37 @@ def lifted_1010_4566(cpu):
             cpu.set_incdec_flags(_old, _r, 8, dec=False)
             mem.wb(s.ds, _o, _r)
             # 1010:01A7  e8537f       call
+            cpu.instruction_count += 2
             call_installed_hook_like_near_call(cpu, (0x1010, 0x80FD), LINKS["1010:80FD"], 0x01AA)
             # 1010:01AA  e85377       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x7900), LINKS["1010:7900"], 0x01AD)
             # 1010:01AD  e8a02f       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x3150), LINKS["1010:3150"], 0x01B0)
             # 1010:01B0  e8f32e       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x30A6), LINKS["1010:30A6"], 0x01B3)
             # 1010:01B3  e8631d       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x1F19), LINKS["1010:1F19"], 0x01B6)
             # 1010:01B6  e88b37       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x3944), LINKS["1010:3944"], 0x01B9)
             # 1010:01B9  e8fc79       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x7BB8), LINKS["1010:7BB8"], 0x01BC)
             # 1010:01BC  e87534       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x3634), LINKS["1010:3634"], 0x01BF)
             # 1010:01BF  e81c3b       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x3CDE), LINKS["1010:3CDE"], 0x01C2)
             # 1010:01C2  e80339       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x3AC8), LINKS["1010:3AC8"], 0x01C5)
             # 1010:01C5  e8882f       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x3150), LINKS["1010:3150"], 0x01C8)
             # 1010:01C8  803e4f00ff   grp1 rm8,imm8
             _o = 0x004F
@@ -321,13 +326,13 @@ def lifted_1010_4566(cpu):
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 8)
             # 1010:01CD  7503         jnz
+            cpu.instruction_count += 2
             bb = 20 if cpu.condition(0x5) else 19
         elif bb == 19:
-            BLOCKS_SEEN.add(19)
             # 1010:01CF  e9f100       jmp
+            cpu.instruction_count += 1
             bb = 55
         elif bb == 20:
-            BLOCKS_SEEN.add(20)
             # 1010:01D2  803e4a00ff   grp1 rm8,imm8
             _o = 0x004A
             _a = mem.rb(s.ds, _o)
@@ -335,19 +340,19 @@ def lifted_1010_4566(cpu):
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 8)
             # 1010:01D7  750e         jnz
+            cpu.instruction_count += 2
             bb = 25 if cpu.condition(0x5) else 21
         elif bb == 21:
-            BLOCKS_SEEN.add(21)
             # 1010:01D9  b90200       mov r16,imm16
             s.cx = 0x0002
+            cpu.instruction_count += 1
             bb = 22
         elif bb == 22:
-            BLOCKS_SEEN.add(22)
             # 1010:01DC  a0cd1f       mov moffs
             s.ax = (s.ax & 0xFF00) | mem.rb(s.ds, 0x1FCD)
+            cpu.instruction_count += 1
             bb = 23
         elif bb == 23:
-            BLOCKS_SEEN.add(23)
             # 1010:01DF  3806cd1f     cmp
             _o = 0x1FCD
             _a = mem.rb(s.ds, _o)
@@ -355,14 +360,14 @@ def lifted_1010_4566(cpu):
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 8)
             # 1010:01E3  74fa         jz
+            cpu.instruction_count += 2
             bb = 23 if cpu.condition(0x4) else 24
         elif bb == 24:
-            BLOCKS_SEEN.add(24)
             # 1010:01E5  e2f5         loop
+            cpu.instruction_count += 1
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 22 if (s.cx != 0) else 25
         elif bb == 25:
-            BLOCKS_SEEN.add(25)
             # 1010:01E7  a04300       mov moffs
             s.ax = (s.ax & 0xFF00) | mem.rb(s.ds, 0x0043)
             # 1010:01EA  3a064700     cmp
@@ -372,9 +377,9 @@ def lifted_1010_4566(cpu):
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 8)
             # 1010:01EE  750a         jnz
+            cpu.instruction_count += 3
             bb = 28 if cpu.condition(0x5) else 26
         elif bb == 26:
-            BLOCKS_SEEN.add(26)
             # 1010:01F0  a04500       mov moffs
             s.ax = (s.ax & 0xFF00) | mem.rb(s.ds, 0x0045)
             # 1010:01F3  22c0         and
@@ -384,13 +389,13 @@ def lifted_1010_4566(cpu):
             cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(0, _r & 0xFF)
             # 1010:01F5  7503         jnz
+            cpu.instruction_count += 3
             bb = 28 if cpu.condition(0x5) else 27
         elif bb == 27:
-            BLOCKS_SEEN.add(27)
             # 1010:01F7  e9b900       jmp
+            cpu.instruction_count += 1
             bb = 54
         elif bb == 28:
-            BLOCKS_SEEN.add(28)
             # 1010:01FA  a0a720       mov moffs
             s.ax = (s.ax & 0xFF00) | mem.rb(s.ds, 0x20A7)
             # 1010:01FD  0a06a920     or
@@ -413,13 +418,13 @@ def lifted_1010_4566(cpu):
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 8)
             # 1010:0207  7503         jnz
+            cpu.instruction_count += 5
             bb = 30 if cpu.condition(0x5) else 29
         elif bb == 29:
-            BLOCKS_SEEN.add(29)
             # 1010:0209  e9a700       jmp
+            cpu.instruction_count += 1
             bb = 54
         elif bb == 30:
-            BLOCKS_SEEN.add(30)
             # 1010:020C  803e2b00ff   grp1 rm8,imm8
             _o = 0x002B
             _a = mem.rb(s.ds, _o)
@@ -427,9 +432,9 @@ def lifted_1010_4566(cpu):
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 8)
             # 1010:0211  7437         jz
+            cpu.instruction_count += 2
             bb = 37 if cpu.condition(0x4) else 31
         elif bb == 31:
-            BLOCKS_SEEN.add(31)
             # 1010:0213  fe0e8500     grp4
             _o = 0x0085
             _old = mem.rb(s.ds, _o)
@@ -437,9 +442,9 @@ def lifted_1010_4566(cpu):
             cpu.set_incdec_flags(_old, _r, 8, dec=True)
             mem.wb(s.ds, _o, _r)
             # 1010:0217  7531         jnz
+            cpu.instruction_count += 2
             bb = 37 if cpu.condition(0x5) else 32
         elif bb == 32:
-            BLOCKS_SEEN.add(32)
             # 1010:0219  a08600       mov moffs
             s.ax = (s.ax & 0xFF00) | mem.rb(s.ds, 0x0086)
             # 1010:021C  a28500       mov moffs
@@ -460,9 +465,9 @@ def lifted_1010_4566(cpu):
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 8)
             # 1010:022B  7516         jnz
+            cpu.instruction_count += 7
             bb = 36 if cpu.condition(0x5) else 33
         elif bb == 33:
-            BLOCKS_SEEN.add(33)
             # 1010:022D  b739         mov r8,imm8
             cpu.set_reg8(7, 0x39)
             # 1010:022F  fecb         grp4
@@ -476,9 +481,9 @@ def lifted_1010_4566(cpu):
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 8)
             # 1010:0234  750d         jnz
+            cpu.instruction_count += 4
             bb = 36 if cpu.condition(0x5) else 34
         elif bb == 34:
-            BLOCKS_SEEN.add(34)
             # 1010:0236  b335         mov r8,imm8
             cpu.set_reg8(3, 0x35)
             # 1010:0238  fec8         grp4
@@ -492,24 +497,24 @@ def lifted_1010_4566(cpu):
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 8)
             # 1010:023C  7505         jnz
+            cpu.instruction_count += 4
             bb = 36 if cpu.condition(0x5) else 35
         elif bb == 35:
-            BLOCKS_SEEN.add(35)
             # 1010:023E  b030         mov r8,imm8
             cpu.set_reg8(0, 0x30)
             # 1010:0240  bb3030       mov r16,imm16
             s.bx = 0x3030
+            cpu.instruction_count += 2
             bb = 36
         elif bb == 36:
-            BLOCKS_SEEN.add(36)
             # 1010:0243  a2a720       mov moffs
             mem.wb(s.ds, 0x20A7, s.ax & 0xFF)
             # 1010:0246  891ea920     mov
             _o = 0x20A9
             mem.ww(s.ds, _o, s.bx)
+            cpu.instruction_count += 2
             bb = 37
         elif bb == 37:
-            BLOCKS_SEEN.add(37)
             # 1010:024A  a1c71f       mov moffs
             s.ax = mem.rw(s.ds, 0x1FC7)
             # 1010:024D  803e741fff   grp1 rm8,imm8
@@ -519,25 +524,25 @@ def lifted_1010_4566(cpu):
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 8)
             # 1010:0252  7508         jnz
+            cpu.instruction_count += 3
             bb = 40 if cpu.condition(0x5) else 38
         elif bb == 38:
-            BLOCKS_SEEN.add(38)
             # 1010:0254  a90080       test ax,imm16
             cpu.set_logic_flags(s.ax & 0x8000, 16)
             # 1010:0257  7403         jz
+            cpu.instruction_count += 2
             bb = 40 if cpu.condition(0x4) else 39
         elif bb == 39:
-            BLOCKS_SEEN.add(39)
             # 1010:0259  e9b800       jmp
+            cpu.instruction_count += 1
             bb = 67
         elif bb == 40:
-            BLOCKS_SEEN.add(40)
             # 1010:025C  a98000       test ax,imm16
             cpu.set_logic_flags(s.ax & 0x80, 16)
             # 1010:025F  7440         jz
+            cpu.instruction_count += 2
             bb = 50 if cpu.condition(0x4) else 41
         elif bb == 41:
-            BLOCKS_SEEN.add(41)
             # 1010:0261  50           push r16
             cpu.push(s.ax)
             # 1010:0262  803e1020ff   grp1 rm8,imm8
@@ -547,24 +552,24 @@ def lifted_1010_4566(cpu):
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 8)
             # 1010:0267  740c         jz
+            cpu.instruction_count += 3
             bb = 44 if cpu.condition(0x4) else 42
         elif bb == 42:
-            BLOCKS_SEEN.add(42)
             # 1010:0269  f606a72501   grp3 rm8
             _o = 0x25A7
             _v = mem.rb(s.ds, _o)
             cpu.set_logic_flags(_v & 0x1, 8)
             # 1010:026E  7405         jz
+            cpu.instruction_count += 2
             bb = 44 if cpu.condition(0x4) else 43
         elif bb == 43:
-            BLOCKS_SEEN.add(43)
             # 1010:0270  b80001       mov r16,imm16
             s.ax = 0x0100
             # 1010:0273  cd60         int
+            cpu.instruction_count += 2
             emulate_int(cpu, 0x60, 0x1010, 0x0275)
             bb = 44
         elif bb == 44:
-            BLOCKS_SEEN.add(44)
             # 1010:0275  803e1020ff   grp1 rm8,imm8
             _o = 0x2010
             _a = mem.rb(s.ds, _o)
@@ -572,24 +577,24 @@ def lifted_1010_4566(cpu):
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 8)
             # 1010:027A  740c         jz
+            cpu.instruction_count += 2
             bb = 47 if cpu.condition(0x4) else 45
         elif bb == 45:
-            BLOCKS_SEEN.add(45)
             # 1010:027C  f606a72501   grp3 rm8
             _o = 0x25A7
             _v = mem.rb(s.ds, _o)
             cpu.set_logic_flags(_v & 0x1, 8)
             # 1010:0281  7405         jz
+            cpu.instruction_count += 2
             bb = 47 if cpu.condition(0x4) else 46
         elif bb == 46:
-            BLOCKS_SEEN.add(46)
             # 1010:0283  b80000       mov r16,imm16
             s.ax = 0x0000
             # 1010:0286  cd60         int
+            cpu.instruction_count += 2
             emulate_int(cpu, 0x60, 0x1010, 0x0288)
             bb = 47
         elif bb == 47:
-            BLOCKS_SEEN.add(47)
             # 1010:0288  58           pop r16
             s.ax = cpu.pop()
             # 1010:0289  c606a72500   mov rm8,imm8
@@ -602,46 +607,46 @@ def lifted_1010_4566(cpu):
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 8)
             # 1010:0293  750c         jnz
+            cpu.instruction_count += 4
             bb = 50 if cpu.condition(0x5) else 48
         elif bb == 48:
-            BLOCKS_SEEN.add(48)
             # 1010:0295  f606a72503   grp3 rm8
             _o = 0x25A7
             _v = mem.rb(s.ds, _o)
             cpu.set_logic_flags(_v & 0x3, 8)
             # 1010:029A  7405         jz
+            cpu.instruction_count += 2
             bb = 50 if cpu.condition(0x4) else 49
         elif bb == 49:
-            BLOCKS_SEEN.add(49)
             # 1010:029C  b80002       mov r16,imm16
             s.ax = 0x0200
             # 1010:029F  cd61         int
+            cpu.instruction_count += 2
             emulate_int(cpu, 0x61, 0x1010, 0x02A1)
             bb = 50
         elif bb == 50:
-            BLOCKS_SEEN.add(50)
             # 1010:02A1  a90001       test ax,imm16
             cpu.set_logic_flags(s.ax & 0x100, 16)
             # 1010:02A4  7405         jz
+            cpu.instruction_count += 2
             bb = 52 if cpu.condition(0x4) else 51
         elif bb == 51:
-            BLOCKS_SEEN.add(51)
             # 1010:02A6  c606a72503   mov rm8,imm8
             _o = 0x25A7
             mem.wb(s.ds, _o, 0x3)
+            cpu.instruction_count += 1
             bb = 52
         elif bb == 52:
-            BLOCKS_SEEN.add(52)
             # 1010:02AB  a92000       test ax,imm16
             cpu.set_logic_flags(s.ax & 0x20, 16)
             # 1010:02AE  7503         jnz
+            cpu.instruction_count += 2
             bb = 54 if cpu.condition(0x5) else 53
         elif bb == 53:
-            BLOCKS_SEEN.add(53)
             # 1010:02B0  e952fe       jmp
+            cpu.instruction_count += 1
             bb = 1
         elif bb == 54:
-            BLOCKS_SEEN.add(54)
             # 1010:02B3  c6064f00ff   mov rm8,imm8
             _o = 0x004F
             mem.wb(s.ds, _o, 0xFF)
@@ -656,22 +661,23 @@ def lifted_1010_4566(cpu):
             # 1010:02BD  a24e00       mov moffs
             mem.wb(s.ds, 0x004E, s.ax & 0xFF)
             # 1010:02C0  e942fe       jmp
+            cpu.instruction_count += 5
             bb = 1
         elif bb == 55:
-            BLOCKS_SEEN.add(55)
             # 1010:02C3  a04e00       mov moffs
             s.ax = (s.ax & 0xFF00) | mem.rb(s.ds, 0x004E)
             # 1010:02C6  a802         test al,imm8
             cpu.set_logic_flags(cpu.get_reg8(0) & 0x2, 8)
             # 1010:02C8  7403         jz
+            cpu.instruction_count += 3
             bb = 57 if cpu.condition(0x4) else 56
         elif bb == 56:
-            BLOCKS_SEEN.add(56)
             # 1010:02CA  e938fe       jmp
+            cpu.instruction_count += 1
             bb = 1
         elif bb == 57:
-            BLOCKS_SEEN.add(57)
             # 1010:02CD  e87751       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x5447), LINKS["1010:5447"], 0x02D0)
             # 1010:02D0  803e1020ff   grp1 rm8,imm8
             _o = 0x2010
@@ -680,24 +686,24 @@ def lifted_1010_4566(cpu):
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 8)
             # 1010:02D5  740c         jz
+            cpu.instruction_count += 2
             bb = 60 if cpu.condition(0x4) else 58
         elif bb == 58:
-            BLOCKS_SEEN.add(58)
             # 1010:02D7  f606a72501   grp3 rm8
             _o = 0x25A7
             _v = mem.rb(s.ds, _o)
             cpu.set_logic_flags(_v & 0x1, 8)
             # 1010:02DC  7405         jz
+            cpu.instruction_count += 2
             bb = 60 if cpu.condition(0x4) else 59
         elif bb == 59:
-            BLOCKS_SEEN.add(59)
             # 1010:02DE  b80001       mov r16,imm16
             s.ax = 0x0100
             # 1010:02E1  cd60         int
+            cpu.instruction_count += 2
             emulate_int(cpu, 0x60, 0x1010, 0x02E3)
             bb = 60
         elif bb == 60:
-            BLOCKS_SEEN.add(60)
             # 1010:02E3  803e1020ff   grp1 rm8,imm8
             _o = 0x2010
             _a = mem.rb(s.ds, _o)
@@ -705,28 +711,29 @@ def lifted_1010_4566(cpu):
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 8)
             # 1010:02E8  740c         jz
+            cpu.instruction_count += 2
             bb = 63 if cpu.condition(0x4) else 61
         elif bb == 61:
-            BLOCKS_SEEN.add(61)
             # 1010:02EA  f606a72501   grp3 rm8
             _o = 0x25A7
             _v = mem.rb(s.ds, _o)
             cpu.set_logic_flags(_v & 0x1, 8)
             # 1010:02EF  7405         jz
+            cpu.instruction_count += 2
             bb = 63 if cpu.condition(0x4) else 62
         elif bb == 62:
-            BLOCKS_SEEN.add(62)
             # 1010:02F1  b80000       mov r16,imm16
             s.ax = 0x0000
             # 1010:02F4  cd60         int
+            cpu.instruction_count += 2
             emulate_int(cpu, 0x60, 0x1010, 0x02F6)
             bb = 63
         elif bb == 63:
-            BLOCKS_SEEN.add(63)
             # 1010:02F6  c6062a0000   mov rm8,imm8
             _o = 0x002A
             mem.wb(s.ds, _o, 0x0)
             # 1010:02FB  e8ab13       call
+            cpu.instruction_count += 2
             call_installed_hook_like_near_call(cpu, (0x1010, 0x16A9), LINKS["1010:16A9"], 0x02FE)
             # 1010:02FE  803e1020ff   grp1 rm8,imm8
             _o = 0x2010
@@ -735,45 +742,50 @@ def lifted_1010_4566(cpu):
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 8)
             # 1010:0303  750c         jnz
+            cpu.instruction_count += 2
             bb = 66 if cpu.condition(0x5) else 64
         elif bb == 64:
-            BLOCKS_SEEN.add(64)
             # 1010:0305  f606a72503   grp3 rm8
             _o = 0x25A7
             _v = mem.rb(s.ds, _o)
             cpu.set_logic_flags(_v & 0x3, 8)
             # 1010:030A  7405         jz
+            cpu.instruction_count += 2
             bb = 66 if cpu.condition(0x4) else 65
         elif bb == 65:
-            BLOCKS_SEEN.add(65)
             # 1010:030C  b80002       mov r16,imm16
             s.ax = 0x0200
             # 1010:030F  cd61         int
+            cpu.instruction_count += 2
             emulate_int(cpu, 0x61, 0x1010, 0x0311)
             bb = 66
         elif bb == 66:
-            BLOCKS_SEEN.add(66)
             # 1010:0311  e9d743       jmp
+            cpu.instruction_count += 1
             bb = 128
         elif bb == 67:
-            BLOCKS_SEEN.add(67)
             # 1010:0314  c606400064   mov rm8,imm8
             _o = 0x0040
             mem.wb(s.ds, _o, 0x64)
             # 1010:0319  e82b51       call
+            cpu.instruction_count += 2
             call_installed_hook_like_near_call(cpu, (0x1010, 0x5447), LINKS["1010:5447"], 0x031C)
             # 1010:031C  eba5         jmp short
+            cpu.instruction_count += 1
             bb = 55
         elif bb == 68:
-            BLOCKS_SEEN.add(68)
             # 1010:04D0  e8d611       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x16A9), LINKS["1010:16A9"], 0x04D3)
             # 1010:04D3  e8ac10       call
-            emulate_call(cpu, 0x1010, 0x1582, 0x04D6)
+            cpu.instruction_count += 1
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x1582), LINKS["1010:1582"], 0x04D6)
             # 1010:04D6  e8c70a       call
-            emulate_call(cpu, 0x1010, 0x0FA0, 0x04D9)
+            cpu.instruction_count += 1
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x0FA0), LINKS["1010:0FA0"], 0x04D9)
             # 1010:04D9  e81c0b       call
-            emulate_call(cpu, 0x1010, 0x0FF8, 0x04DC)
+            cpu.instruction_count += 1
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x0FF8), LINKS["1010:0FF8"], 0x04DC)
             # 1010:04DC  803e731fff   grp1 rm8,imm8
             _o = 0x1F73
             _a = mem.rb(s.ds, _o)
@@ -781,9 +793,9 @@ def lifted_1010_4566(cpu):
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 8)
             # 1010:04E1  7407         jz
+            cpu.instruction_count += 2
             bb = 70 if cpu.condition(0x4) else 69
         elif bb == 69:
-            BLOCKS_SEEN.add(69)
             # 1010:04E3  b80c00       mov r16,imm16
             s.ax = 0x000C
             # 1010:04E6  33c9         xor
@@ -793,21 +805,24 @@ def lifted_1010_4566(cpu):
             cpu.set_logic_flags(_r, 16)
             s.cx = (_r & 0xFFFF) & 0xFFFF
             # 1010:04E8  cd33         int
+            cpu.instruction_count += 3
             emulate_int(cpu, 0x33, 0x1010, 0x04EA)
             bb = 70
         elif bb == 70:
-            BLOCKS_SEEN.add(70)
             # 1010:04EA  e89510       call
-            emulate_call(cpu, 0x1010, 0x1582, 0x04ED)
+            cpu.instruction_count += 1
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x1582), LINKS["1010:1582"], 0x04ED)
             # 1010:04ED  baac20       mov r16,imm16
             s.dx = 0x20AC
             # 1010:04F0  b409         mov r8,imm8
             cpu.set_reg8(4, 0x09)
             # 1010:04F2  cd21         int
+            cpu.instruction_count += 3
             emulate_int(cpu, 0x21, 0x1010, 0x04F4)
             # 1010:04F4  b8004c       mov r16,imm16
             s.ax = 0x4C00
             # 1010:04F7  cd21         int
+            cpu.instruction_count += 2
             emulate_int(cpu, 0x21, 0x1010, 0x04F9)
             # 1010:04F9  b84000       mov r16,imm16
             s.ax = 0x0040
@@ -865,10 +880,10 @@ def lifted_1010_4566(cpu):
             # 1010:0549  36a31000     mov moffs
             mem.ww(s.ss, 0x0010, s.ax)
             # 1010:054D  c3           ret
+            cpu.instruction_count += 25
             s.ip = cpu.pop()
             return
         elif bb == 71:
-            BLOCKS_SEEN.add(71)
             # 1010:4401  c706761f0000 mov rm16,imm16
             _o = 0x1F76
             mem.ww(s.ds, _o, 0x0)
@@ -879,6 +894,7 @@ def lifted_1010_4566(cpu):
             _o = 0x1F7A
             mem.ww(s.ds, _o, 0x0)
             # 1010:4413  e81c08       call
+            cpu.instruction_count += 4
             call_installed_hook_like_near_call(cpu, (0x1010, 0x4C32), LINKS["1010:4C32"], 0x4416)
             # 1010:4416  c6066f1fff   mov rm8,imm8
             _o = 0x1F6F
@@ -890,72 +906,92 @@ def lifted_1010_4566(cpu):
             _o = 0x1F70
             mem.wb(s.ds, _o, 0x0)
             # 1010:4425  e8f60e       call
+            cpu.instruction_count += 4
             call_installed_hook_like_near_call(cpu, (0x1010, 0x531E), LINKS["1010:531E"], 0x4428)
             # 1010:4428  e8c409       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x4DEF), LINKS["1010:4DEF"], 0x442B)
             # 1010:442B  e8e90b       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x5017), LINKS["1010:5017"], 0x442E)
             # 1010:442E  e88b38       call
-            call_installed_hook_like_near_call(cpu, (0x1010, 0x7CBC), LINKS["1010:7CBC"], 0x4431)
+            cpu.instruction_count += 1
+            emulate_call(cpu, 0x1010, 0x7CBC, 0x4431)
             # 1010:4431  e8c40b       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x4FF8), LINKS["1010:4FF8"], 0x4434)
             # 1010:4434  e8b80a       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x4EEF), LINKS["1010:4EEF"], 0x4437)
             # 1010:4437  e8f10a       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x4F2B), LINKS["1010:4F2B"], 0x443A)
             # 1010:443A  8d36d94a     lea
             _o = 0x4AD9
             s.si = _o
             # 1010:443E  e80c09       call
+            cpu.instruction_count += 2
             call_installed_hook_like_near_call(cpu, (0x1010, 0x4D4D), LINKS["1010:4D4D"], 0x4441)
             # 1010:4441  e85e0a       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x4EA2), LINKS["1010:4EA2"], 0x4444)
             # 1010:4444  e8f009       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x4E37), LINKS["1010:4E37"], 0x4447)
             # 1010:4447  e87809       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x4DC2), LINKS["1010:4DC2"], 0x444A)
             # 1010:444A  e803d1       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x1550), LINKS["1010:1550"], 0x444D)
             # 1010:444D  e8e207       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x4C32), LINKS["1010:4C32"], 0x4450)
             # 1010:4450  e8190f       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x536C), LINKS["1010:536C"], 0x4453)
             bb = 72
         elif bb == 72:
-            BLOCKS_SEEN.add(72)
             # 1010:4453  a11400       mov moffs
             s.ax = mem.rw(s.ds, 0x0014)
             # 1010:4456  a90700       test ax,imm16
             cpu.set_logic_flags(s.ax & 0x7, 16)
             # 1010:4459  75f8         jnz
+            cpu.instruction_count += 3
             bb = 72 if cpu.condition(0x5) else 73
         elif bb == 73:
-            BLOCKS_SEEN.add(73)
             # 1010:445B  e8f2d0       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x1550), LINKS["1010:1550"], 0x445E)
             # 1010:445E  e8ac38       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x7D0D), LINKS["1010:7D0D"], 0x4461)
             # 1010:4461  e8320b       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x4F96), LINKS["1010:4F96"], 0x4464)
             # 1010:4464  e83b0a       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x4EA2), LINKS["1010:4EA2"], 0x4467)
             # 1010:4467  e8cd09       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x4E37), LINKS["1010:4E37"], 0x446A)
             # 1010:446A  e8b307       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x4C20), LINKS["1010:4C20"], 0x446D)
             # 1010:446D  a11400       mov moffs
             s.ax = mem.rw(s.ds, 0x0014)
             # 1010:4470  a90700       test ax,imm16
             cpu.set_logic_flags(s.ax & 0x7, 16)
             # 1010:4473  7403         jz
+            cpu.instruction_count += 3
             bb = 75 if cpu.condition(0x4) else 74
         elif bb == 74:
-            BLOCKS_SEEN.add(74)
             # 1010:4475  e9d400       jmp
+            cpu.instruction_count += 1
             bb = 107
         elif bb == 75:
-            BLOCKS_SEEN.add(75)
             # 1010:4478  e89f08       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x4D1A), LINKS["1010:4D1A"], 0x447B)
             # 1010:447B  3c80         cmp
             _a = cpu.get_reg8(0)
@@ -963,109 +999,109 @@ def lifted_1010_4566(cpu):
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 8)
             # 1010:447D  7503         jnz
+            cpu.instruction_count += 2
             bb = 77 if cpu.condition(0x5) else 76
         elif bb == 76:
-            BLOCKS_SEEN.add(76)
             # 1010:447F  e9ca00       jmp
+            cpu.instruction_count += 1
             bb = 107
         elif bb == 77:
-            BLOCKS_SEEN.add(77)
             # 1010:4482  3c81         cmp
             _a = cpu.get_reg8(0)
             _b = 0x81
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 8)
             # 1010:4484  7427         jz
+            cpu.instruction_count += 2
             bb = 89 if cpu.condition(0x4) else 78
         elif bb == 78:
-            BLOCKS_SEEN.add(78)
             # 1010:4486  3c82         cmp
             _a = cpu.get_reg8(0)
             _b = 0x82
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 8)
             # 1010:4488  7429         jz
+            cpu.instruction_count += 2
             bb = 91 if cpu.condition(0x4) else 79
         elif bb == 79:
-            BLOCKS_SEEN.add(79)
             # 1010:448A  3c83         cmp
             _a = cpu.get_reg8(0)
             _b = 0x83
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 8)
             # 1010:448C  7422         jz
+            cpu.instruction_count += 2
             bb = 90 if cpu.condition(0x4) else 80
         elif bb == 80:
-            BLOCKS_SEEN.add(80)
             # 1010:448E  3c1b         cmp
             _a = cpu.get_reg8(0)
             _b = 0x1B
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 8)
             # 1010:4490  7503         jnz
+            cpu.instruction_count += 2
             bb = 82 if cpu.condition(0x5) else 81
         elif bb == 81:
-            BLOCKS_SEEN.add(81)
             # 1010:4492  e93bc0       jmp
+            cpu.instruction_count += 1
             bb = 68
         elif bb == 82:
-            BLOCKS_SEEN.add(82)
             # 1010:4495  3c8a         cmp
             _a = cpu.get_reg8(0)
             _b = 0x8A
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 8)
             # 1010:4497  7453         jz
+            cpu.instruction_count += 2
             bb = 97 if cpu.condition(0x4) else 83
         elif bb == 83:
-            BLOCKS_SEEN.add(83)
             # 1010:4499  3c60         cmp
             _a = cpu.get_reg8(0)
             _b = 0x60
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 8)
             # 1010:449B  744f         jz
+            cpu.instruction_count += 2
             bb = 97 if cpu.condition(0x4) else 84
         elif bb == 84:
-            BLOCKS_SEEN.add(84)
             # 1010:449D  3c8b         cmp
             _a = cpu.get_reg8(0)
             _b = 0x8B
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 8)
             # 1010:449F  7503         jnz
+            cpu.instruction_count += 2
             bb = 86 if cpu.condition(0x5) else 85
         elif bb == 85:
-            BLOCKS_SEEN.add(85)
             # 1010:44A1  eb79         jmp short
+            cpu.instruction_count += 1
             bb = 102
         elif bb == 86:
-            BLOCKS_SEEN.add(86)
             # 1010:44A4  3c2d         cmp
             _a = cpu.get_reg8(0)
             _b = 0x2D
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 8)
             # 1010:44A6  7503         jnz
+            cpu.instruction_count += 2
             bb = 88 if cpu.condition(0x5) else 87
         elif bb == 87:
-            BLOCKS_SEEN.add(87)
             # 1010:44A8  eb72         jmp short
+            cpu.instruction_count += 1
             bb = 102
         elif bb == 88:
-            BLOCKS_SEEN.add(88)
             # 1010:44AB  ebae         jmp short
+            cpu.instruction_count += 1
             bb = 73
         elif bb == 89:
-            BLOCKS_SEEN.add(89)
             # 1010:44AD  e9b704       jmp
+            cpu.instruction_count += 1
             bb = 157
         elif bb == 90:
-            BLOCKS_SEEN.add(90)
             # 1010:44B0  e94e05       jmp
+            cpu.instruction_count += 1
             bb = 169
         elif bb == 91:
-            BLOCKS_SEEN.add(91)
             # 1010:44B3  803e721f02   grp1 rm8,imm8
             _o = 0x1F72
             _a = mem.rb(s.ds, _o)
@@ -1073,9 +1109,9 @@ def lifted_1010_4566(cpu):
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 8)
             # 1010:44B8  74a1         jz
+            cpu.instruction_count += 2
             bb = 73 if cpu.condition(0x4) else 92
         elif bb == 92:
-            BLOCKS_SEEN.add(92)
             # 1010:44BA  8036701fff   grp1 rm8,imm8
             _o = 0x1F70
             _a = mem.rb(s.ds, _o)
@@ -1099,32 +1135,32 @@ def lifted_1010_4566(cpu):
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 8)
             # 1010:44CB  7402         jz
+            cpu.instruction_count += 6
             bb = 94 if cpu.condition(0x4) else 93
         elif bb == 93:
-            BLOCKS_SEEN.add(93)
             # 1010:44CD  b402         mov r8,imm8
             cpu.set_reg8(4, 0x02)
+            cpu.instruction_count += 1
             bb = 94
         elif bb == 94:
-            BLOCKS_SEEN.add(94)
             # 1010:44CF  3ac4         cmp
             _a = cpu.get_reg8(0)
             _b = cpu.get_reg8(4)
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 8)
             # 1010:44D1  7502         jnz
+            cpu.instruction_count += 2
             bb = 96 if cpu.condition(0x5) else 95
         elif bb == 95:
-            BLOCKS_SEEN.add(95)
             # 1010:44D3  32c0         xor
             _a = cpu.get_reg8(0)
             _b = cpu.get_reg8(0)
             _r = _a ^ _b
             cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(0, _r & 0xFF)
+            cpu.instruction_count += 1
             bb = 96
         elif bb == 96:
-            BLOCKS_SEEN.add(96)
             # 1010:44D5  a2711f       mov moffs
             mem.wb(s.ds, 0x1F71, s.ax & 0xFF)
             # 1010:44D8  8ad8         mov
@@ -1147,9 +1183,9 @@ def lifted_1010_4566(cpu):
             # 1010:44E3  a2a725       mov moffs
             mem.wb(s.ds, 0x25A7, s.ax & 0xFF)
             # 1010:44E6  e972ff       jmp
+            cpu.instruction_count += 7
             bb = 73
         elif bb == 97:
-            BLOCKS_SEEN.add(97)
             # 1010:44EC  803e6f1f04   grp1 rm8,imm8
             _o = 0x1F6F
             _a = mem.rb(s.ds, _o)
@@ -1157,13 +1193,13 @@ def lifted_1010_4566(cpu):
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 8)
             # 1010:44F1  7503         jnz
+            cpu.instruction_count += 2
             bb = 99 if cpu.condition(0x5) else 98
         elif bb == 98:
-            BLOCKS_SEEN.add(98)
             # 1010:44F3  e965ff       jmp
+            cpu.instruction_count += 1
             bb = 73
         elif bb == 99:
-            BLOCKS_SEEN.add(99)
             # 1010:44F6  a06e1f       mov moffs
             s.ax = (s.ax & 0xFF00) | mem.rb(s.ds, 0x1F6E)
             # 1010:44F9  3c03         cmp
@@ -1172,13 +1208,13 @@ def lifted_1010_4566(cpu):
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 8)
             # 1010:44FB  7503         jnz
+            cpu.instruction_count += 3
             bb = 101 if cpu.condition(0x5) else 100
         elif bb == 100:
-            BLOCKS_SEEN.add(100)
             # 1010:44FD  e95bff       jmp
+            cpu.instruction_count += 1
             bb = 73
         elif bb == 101:
-            BLOCKS_SEEN.add(101)
             # 1010:4500  fec0         grp4
             _old = cpu.get_reg8(0)
             _r = (_old + 1) & 0xFF
@@ -1222,9 +1258,9 @@ def lifted_1010_4566(cpu):
             _o = 0x1F6B
             mem.wb(s.ds, _o, cpu.get_reg8(4))
             # 1010:4519  e93fff       jmp
+            cpu.instruction_count += 12
             bb = 73
         elif bb == 102:
-            BLOCKS_SEEN.add(102)
             # 1010:451C  803e6f1f04   grp1 rm8,imm8
             _o = 0x1F6F
             _a = mem.rb(s.ds, _o)
@@ -1232,13 +1268,13 @@ def lifted_1010_4566(cpu):
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 8)
             # 1010:4521  7503         jnz
+            cpu.instruction_count += 2
             bb = 104 if cpu.condition(0x5) else 103
         elif bb == 103:
-            BLOCKS_SEEN.add(103)
             # 1010:4523  e935ff       jmp
+            cpu.instruction_count += 1
             bb = 73
         elif bb == 104:
-            BLOCKS_SEEN.add(104)
             # 1010:4526  a06e1f       mov moffs
             s.ax = (s.ax & 0xFF00) | mem.rb(s.ds, 0x1F6E)
             # 1010:4529  22c0         and
@@ -1248,13 +1284,13 @@ def lifted_1010_4566(cpu):
             cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(0, _r & 0xFF)
             # 1010:452B  7503         jnz
+            cpu.instruction_count += 3
             bb = 106 if cpu.condition(0x5) else 105
         elif bb == 105:
-            BLOCKS_SEEN.add(105)
             # 1010:452D  e92bff       jmp
+            cpu.instruction_count += 1
             bb = 73
         elif bb == 106:
-            BLOCKS_SEEN.add(106)
             # 1010:4530  fec8         grp4
             _old = cpu.get_reg8(0)
             _r = (_old - 1) & 0xFF
@@ -1298,15 +1334,15 @@ def lifted_1010_4566(cpu):
             _o = 0x1F6B
             mem.wb(s.ds, _o, cpu.get_reg8(4))
             # 1010:4549  e90fff       jmp
+            cpu.instruction_count += 12
             bb = 73
         elif bb == 107:
-            BLOCKS_SEEN.add(107)
             # 1010:454C  c6066d1f00   mov rm8,imm8
             _o = 0x1F6D
             mem.wb(s.ds, _o, 0x0)
+            cpu.instruction_count += 1
             bb = 108
         elif bb == 108:
-            BLOCKS_SEEN.add(108)
             # 1010:4551  1e           push ds
             cpu.push(s.ds)
             # 1010:4552  07           pop es
@@ -1324,13 +1360,15 @@ def lifted_1010_4566(cpu):
             # 1010:455B  f3aa         stos/lods/scas
             cpu.string_op(0xAA, 0xF3, None)
             # 1010:455D  e81dd4       call
+            cpu.instruction_count += 7
             call_installed_hook_like_near_call(cpu, (0x1010, 0x197D), LINKS["1010:197D"], 0x4560)
             # 1010:4560  e80300       call
-            call_installed_hook_like_near_call(cpu, (0x1010, 0x4566), LINKS["1010:4566"], 0x4563)
+            cpu.instruction_count += 1
+            emulate_call(cpu, 0x1010, 0x4566, 0x4563)
             # 1010:4563  e995bb       jmp
+            cpu.instruction_count += 1
             bb = 0
         elif bb == 109:
-            BLOCKS_SEEN.add(109)
             # 1010:4566  a06e1f       mov moffs
             s.ax = (s.ax & 0xFF00) | mem.rb(s.ds, 0x1F6E)
             # 1010:4569  d0e0         shift
@@ -1382,6 +1420,7 @@ def lifted_1010_4566(cpu):
             _o = 0x4B13
             s.si = _o
             # 1010:4584  e83706       call
+            cpu.instruction_count += 14
             call_installed_hook_like_near_call(cpu, (0x1010, 0x4BBE), LINKS["1010:4BBE"], 0x4587)
             # 1010:4587  a0ce0f       mov moffs
             s.ax = (s.ax & 0xFF00) | mem.rb(s.ds, 0x0FCE)
@@ -1389,6 +1428,7 @@ def lifted_1010_4566(cpu):
             _o = 0x4B50
             s.si = _o
             # 1010:458E  e8d705       call
+            cpu.instruction_count += 3
             call_installed_hook_like_near_call(cpu, (0x1010, 0x4B68), LINKS["1010:4B68"], 0x4591)
             # 1010:4591  a0d00f       mov moffs
             s.ax = (s.ax & 0xFF00) | mem.rb(s.ds, 0x0FD0)
@@ -1418,6 +1458,7 @@ def lifted_1010_4566(cpu):
             _o = 0x4B57
             s.si = _o
             # 1010:45A5  e8b405       call
+            cpu.instruction_count += 8
             call_installed_hook_like_near_call(cpu, (0x1010, 0x4B5C), LINKS["1010:4B5C"], 0x45A8)
             # 1010:45A8  a0cc0f       mov moffs
             s.ax = (s.ax & 0xFF00) | mem.rb(s.ds, 0x0FCC)
@@ -1425,6 +1466,7 @@ def lifted_1010_4566(cpu):
             _o = 0x4B78
             s.si = _o
             # 1010:45AF  e80c06       call
+            cpu.instruction_count += 3
             call_installed_hook_like_near_call(cpu, (0x1010, 0x4BBE), LINKS["1010:4BBE"], 0x45B2)
             # 1010:45B2  a0d20f       mov moffs
             s.ax = (s.ax & 0xFF00) | mem.rb(s.ds, 0x0FD2)
@@ -1444,14 +1486,14 @@ def lifted_1010_4566(cpu):
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 8)
             # 1010:45BE  7502         jnz
+            cpu.instruction_count += 6
             bb = 111 if cpu.condition(0x5) else 110
         elif bb == 110:
-            BLOCKS_SEEN.add(110)
             # 1010:45C0  b420         mov r8,imm8
             cpu.set_reg8(4, 0x20)
+            cpu.instruction_count += 1
             bb = 111
         elif bb == 111:
-            BLOCKS_SEEN.add(111)
             # 1010:45C2  88268b4b     mov
             _o = 0x4B8B
             mem.wb(s.ds, _o, cpu.get_reg8(4))
@@ -1492,9 +1534,9 @@ def lifted_1010_4566(cpu):
             # 1010:45E1  8d36984b     lea
             _o = 0x4B98
             s.si = _o
+            cpu.instruction_count += 13
             bb = 112
         elif bb == 112:
-            BLOCKS_SEEN.add(112)
             # 1010:45E5  8a87014c     mov
             _o = (s.bx + 0x4C01) & 0xFFFF
             cpu.set_reg8(0, mem.rb(s.ds, _o))
@@ -1512,30 +1554,32 @@ def lifted_1010_4566(cpu):
             cpu.set_incdec_flags(_old, _r, 16, dec=False)
             s.si = _r
             # 1010:45ED  e2f6         loop
+            cpu.instruction_count += 5
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 112 if (s.cx != 0) else 113
         elif bb == 113:
-            BLOCKS_SEEN.add(113)
             # 1010:45EF  e8fd07       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x4DEF), LINKS["1010:4DEF"], 0x45F2)
             bb = 114
         elif bb == 114:
-            BLOCKS_SEEN.add(114)
             # 1010:45F2  b91000       mov r16,imm16
             s.cx = 0x0010
             # 1010:45F5  ba1000       mov r16,imm16
             s.dx = 0x0010
             # 1010:45F8  e82e0d       call
+            cpu.instruction_count += 3
             call_installed_hook_like_near_call(cpu, (0x1010, 0x5329), LINKS["1010:5329"], 0x45FB)
             # 1010:45FB  75f5         jnz
+            cpu.instruction_count += 1
             bb = 114 if cpu.condition(0x5) else 115
         elif bb == 115:
-            BLOCKS_SEEN.add(115)
             # 1010:45FD  b001         mov r8,imm8
             cpu.set_reg8(0, 0x01)
             # 1010:45FF  90           xchg ax,r16
             pass  # nop
             # 1010:4600  e8fb0d       call
+            cpu.instruction_count += 3
             call_installed_hook_like_near_call(cpu, (0x1010, 0x53FE), LINKS["1010:53FE"], 0x4603)
             # 1010:4603  c706761f0000 mov rm16,imm16
             _o = 0x1F76
@@ -1544,8 +1588,10 @@ def lifted_1010_4566(cpu):
             _o = 0x1F78
             mem.ww(s.ds, _o, 0x0)
             # 1010:460F  e80e06       call
+            cpu.instruction_count += 3
             call_installed_hook_like_near_call(cpu, (0x1010, 0x4C20), LINKS["1010:4C20"], 0x4612)
             # 1010:4612  e83af3       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x394F), LINKS["1010:394F"], 0x4615)
             # 1010:4615  c706761f0000 mov rm16,imm16
             _o = 0x1F76
@@ -1554,6 +1600,7 @@ def lifted_1010_4566(cpu):
             _o = 0x1F7A
             mem.ww(s.ds, _o, 0x0)
             # 1010:4621  e88e38       call
+            cpu.instruction_count += 3
             call_installed_hook_like_near_call(cpu, (0x1010, 0x7EB2), LINKS["1010:7EB2"], 0x4624)
             # 1010:4624  c706761f0000 mov rm16,imm16
             _o = 0x1F76
@@ -1562,17 +1609,21 @@ def lifted_1010_4566(cpu):
             _o = 0x1F7A
             mem.ww(s.ds, _o, 0x0)
             # 1010:4630  e8e405       call
+            cpu.instruction_count += 3
             call_installed_hook_like_near_call(cpu, (0x1010, 0x4C17), LINKS["1010:4C17"], 0x4633)
             # 1010:4633  e8d105       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x4C07), LINKS["1010:4C07"], 0x4636)
             # 1010:4636  bb4e00       mov r16,imm16
             s.bx = 0x004E
             # 1010:4639  e8dd09       call
+            cpu.instruction_count += 2
             call_installed_hook_like_near_call(cpu, (0x1010, 0x5019), LINKS["1010:5019"], 0x463C)
             # 1010:463C  8d360a4b     lea
             _o = 0x4B0A
             s.si = _o
             # 1010:4640  e80a07       call
+            cpu.instruction_count += 2
             call_installed_hook_like_near_call(cpu, (0x1010, 0x4D4D), LINKS["1010:4D4D"], 0x4643)
             # 1010:4643  8d36a04b     lea
             _o = 0x4BA0
@@ -1584,9 +1635,9 @@ def lifted_1010_4566(cpu):
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 8)
             # 1010:464C  740f         jz
+            cpu.instruction_count += 3
             bb = 118 if cpu.condition(0x4) else 116
         elif bb == 116:
-            BLOCKS_SEEN.add(116)
             # 1010:464E  8d36c34b     lea
             _o = 0x4BC3
             s.si = _o
@@ -1597,35 +1648,37 @@ def lifted_1010_4566(cpu):
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 8)
             # 1010:4657  7404         jz
+            cpu.instruction_count += 3
             bb = 118 if cpu.condition(0x4) else 117
         elif bb == 117:
-            BLOCKS_SEEN.add(117)
             # 1010:4659  8d36e54b     lea
             _o = 0x4BE5
             s.si = _o
+            cpu.instruction_count += 1
             bb = 118
         elif bb == 118:
-            BLOCKS_SEEN.add(118)
             # 1010:465D  e8ed06       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x4D4D), LINKS["1010:4D4D"], 0x4660)
             bb = 119
         elif bb == 119:
-            BLOCKS_SEEN.add(119)
             # 1010:4660  a11400       mov moffs
             s.ax = mem.rw(s.ds, 0x0014)
             # 1010:4663  a90700       test ax,imm16
             cpu.set_logic_flags(s.ax & 0x7, 16)
             # 1010:4666  75f8         jnz
+            cpu.instruction_count += 3
             bb = 119 if cpu.condition(0x5) else 120
         elif bb == 120:
-            BLOCKS_SEEN.add(120)
             # 1010:4668  e84e00       call
-            call_installed_hook_like_near_call(cpu, (0x1010, 0x46B9), LINKS["1010:46B9"], 0x466B)
+            cpu.instruction_count += 1
+            emulate_call(cpu, 0x1010, 0x46B9, 0x466B)
             # 1010:466B  b000         mov r8,imm8
             cpu.set_reg8(0, 0x00)
             # 1010:466D  90           xchg ax,r16
             pass  # nop
             # 1010:466E  e8590d       call
+            cpu.instruction_count += 3
             call_installed_hook_like_near_call(cpu, (0x1010, 0x53CA), LINKS["1010:53CA"], 0x4671)
             # 1010:4671  b91000       mov r16,imm16
             s.cx = 0x0010
@@ -1636,84 +1689,98 @@ def lifted_1010_4566(cpu):
             # 1010:467A  90           xchg ax,r16
             pass  # nop
             # 1010:467B  e8cd0c       call
+            cpu.instruction_count += 5
             call_installed_hook_like_near_call(cpu, (0x1010, 0x534B), LINKS["1010:534B"], 0x467E)
             # 1010:467E  75e8         jnz
+            cpu.instruction_count += 1
             bb = 120 if cpu.condition(0x5) else 121
         elif bb == 121:
-            BLOCKS_SEEN.add(121)
             # 1010:4680  e83600       call
-            call_installed_hook_like_near_call(cpu, (0x1010, 0x46B9), LINKS["1010:46B9"], 0x4683)
+            cpu.instruction_count += 1
+            emulate_call(cpu, 0x1010, 0x46B9, 0x4683)
             # 1010:4683  a11400       mov moffs
             s.ax = mem.rw(s.ds, 0x0014)
             # 1010:4686  a90700       test ax,imm16
             cpu.set_logic_flags(s.ax & 0x7, 16)
             # 1010:4689  7517         jnz
+            cpu.instruction_count += 3
             bb = 126 if cpu.condition(0x5) else 122
         elif bb == 122:
-            BLOCKS_SEEN.add(122)
             # 1010:468B  a1c71f       mov moffs
             s.ax = mem.rw(s.ds, 0x1FC7)
             # 1010:468E  a92000       test ax,imm16
             cpu.set_logic_flags(s.ax & 0x20, 16)
             # 1010:4691  7508         jnz
+            cpu.instruction_count += 3
             bb = 125 if cpu.condition(0x5) else 123
         elif bb == 123:
-            BLOCKS_SEEN.add(123)
             # 1010:4693  a94000       test ax,imm16
             cpu.set_logic_flags(s.ax & 0x40, 16)
             # 1010:4696  74e8         jz
+            cpu.instruction_count += 2
             bb = 121 if cpu.condition(0x4) else 124
         elif bb == 124:
-            BLOCKS_SEEN.add(124)
             # 1010:4698  eb08         jmp short
+            cpu.instruction_count += 1
             bb = 126
         elif bb == 125:
-            BLOCKS_SEEN.add(125)
             # 1010:469B  e80400       call
-            emulate_call(cpu, 0x1010, 0x46A2, 0x469E)
+            cpu.instruction_count += 1
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x46A2), LINKS["1010:46A2"], 0x469E)
             # 1010:469E  58           pop r16
             s.ax = cpu.pop()
             # 1010:469F  e95ffd       jmp
+            cpu.instruction_count += 2
             bb = 71
         elif bb == 126:
-            BLOCKS_SEEN.add(126)
             # 1010:46A2  e81400       call
-            call_installed_hook_like_near_call(cpu, (0x1010, 0x46B9), LINKS["1010:46B9"], 0x46A5)
+            cpu.instruction_count += 1
+            emulate_call(cpu, 0x1010, 0x46B9, 0x46A5)
             # 1010:46A5  b000         mov r8,imm8
             cpu.set_reg8(0, 0x00)
             # 1010:46A7  90           xchg ax,r16
             pass  # nop
             # 1010:46A8  e81f0d       call
+            cpu.instruction_count += 3
             call_installed_hook_like_near_call(cpu, (0x1010, 0x53CA), LINKS["1010:53CA"], 0x46AB)
             # 1010:46AB  b91000       mov r16,imm16
             s.cx = 0x0010
             # 1010:46AE  ba1000       mov r16,imm16
             s.dx = 0x0010
             # 1010:46B1  e8750c       call
+            cpu.instruction_count += 3
             call_installed_hook_like_near_call(cpu, (0x1010, 0x5329), LINKS["1010:5329"], 0x46B4)
             # 1010:46B4  75ec         jnz
+            cpu.instruction_count += 1
             bb = 126 if cpu.condition(0x5) else 127
         elif bb == 127:
-            BLOCKS_SEEN.add(127)
             # 1010:46B6  e93607       jmp
+            cpu.instruction_count += 1
             bb = 188
         elif bb == 128:
-            BLOCKS_SEEN.add(128)
             # 1010:46EB  e80107       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x4DEF), LINKS["1010:4DEF"], 0x46EE)
             # 1010:46EE  e8f604       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x4BE7), LINKS["1010:4BE7"], 0x46F1)
             # 1010:46F1  e8080d       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x53FC), LINKS["1010:53FC"], 0x46F4)
             # 1010:46F4  e8270c       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x531E), LINKS["1010:531E"], 0x46F7)
             # 1010:46F7  e8f506       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x4DEF), LINKS["1010:4DEF"], 0x46FA)
             # 1010:46FA  e82b09       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x5028), LINKS["1010:5028"], 0x46FD)
             # 1010:46FD  e81709       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x5017), LINKS["1010:5017"], 0x4700)
             # 1010:4700  e8ba01       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x48BD), LINKS["1010:48BD"], 0x4703)
             # 1010:4703  8d36194c     lea
             _o = 0x4C19
@@ -1735,16 +1802,17 @@ def lifted_1010_4566(cpu):
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 16)
             # 1010:4714  7404         jz
+            cpu.instruction_count += 6
             bb = 130 if cpu.condition(0x4) else 129
         elif bb == 129:
-            BLOCKS_SEEN.add(129)
             # 1010:4716  8d362e4c     lea
             _o = 0x4C2E
             s.si = _o
+            cpu.instruction_count += 1
             bb = 130
         elif bb == 130:
-            BLOCKS_SEEN.add(130)
             # 1010:471A  e83006       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x4D4D), LINKS["1010:4D4D"], 0x471D)
             # 1010:471D  a04000       mov moffs
             s.ax = (s.ax & 0xFF00) | mem.rb(s.ds, 0x0040)
@@ -1755,13 +1823,13 @@ def lifted_1010_4566(cpu):
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 8)
             # 1010:4724  7d03         jge
+            cpu.instruction_count += 3
             bb = 132 if cpu.condition(0xD) else 131
         elif bb == 131:
-            BLOCKS_SEEN.add(131)
             # 1010:4726  eb50         jmp short
+            cpu.instruction_count += 1
             bb = 138
         elif bb == 132:
-            BLOCKS_SEEN.add(132)
             # 1010:4729  c6066d1fff   mov rm8,imm8
             _o = 0x1F6D
             mem.wb(s.ds, _o, 0xFF)
@@ -1798,26 +1866,30 @@ def lifted_1010_4566(cpu):
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 8)
             # 1010:4743  7203         jb
+            cpu.instruction_count += 9
             bb = 134 if cpu.condition(0x2) else 133
         elif bb == 133:
-            BLOCKS_SEEN.add(133)
             # 1010:4745  e99800       jmp
+            cpu.instruction_count += 1
             bb = 149
         elif bb == 134:
-            BLOCKS_SEEN.add(134)
             # 1010:4748  e84101       call
-            emulate_call(cpu, 0x1010, 0x488C, 0x474B)
+            cpu.instruction_count += 1
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x488C), LINKS["1010:488C"], 0x474B)
             # 1010:474B  8d365d4d     lea
             _o = 0x4D5D
             s.si = _o
             # 1010:474F  e81604       call
+            cpu.instruction_count += 2
             call_installed_hook_like_near_call(cpu, (0x1010, 0x4B68), LINKS["1010:4B68"], 0x4752)
             # 1010:4752  e8ed08       call
-            emulate_call(cpu, 0x1010, 0x5042, 0x4755)
+            cpu.instruction_count += 1
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x5042), LINKS["1010:5042"], 0x4755)
             # 1010:4755  8d363f4d     lea
             _o = 0x4D3F
             s.si = _o
             # 1010:4759  e8f105       call
+            cpu.instruction_count += 2
             call_installed_hook_like_near_call(cpu, (0x1010, 0x4D4D), LINKS["1010:4D4D"], 0x475C)
             # 1010:475C  8d1e754d     lea
             _o = 0x4D75
@@ -1829,9 +1901,9 @@ def lifted_1010_4566(cpu):
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 8)
             # 1010:4765  740f         jz
+            cpu.instruction_count += 3
             bb = 137 if cpu.condition(0x4) else 135
         elif bb == 135:
-            BLOCKS_SEEN.add(135)
             # 1010:4767  8d1ea04d     lea
             _o = 0x4DA0
             s.bx = _o
@@ -1842,19 +1914,19 @@ def lifted_1010_4566(cpu):
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 8)
             # 1010:4770  7404         jz
+            cpu.instruction_count += 3
             bb = 137 if cpu.condition(0x4) else 136
         elif bb == 136:
-            BLOCKS_SEEN.add(136)
             # 1010:4772  8d1ec24d     lea
             _o = 0x4DC2
             s.bx = _o
+            cpu.instruction_count += 1
             bb = 137
         elif bb == 137:
-            BLOCKS_SEEN.add(137)
             # 1010:4776  eb1f         jmp short
+            cpu.instruction_count += 1
             bb = 141
         elif bb == 138:
-            BLOCKS_SEEN.add(138)
             # 1010:4778  c6066d1f00   mov rm8,imm8
             _o = 0x1F6D
             mem.wb(s.ds, _o, 0x0)
@@ -1868,9 +1940,9 @@ def lifted_1010_4566(cpu):
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 8)
             # 1010:4786  740f         jz
+            cpu.instruction_count += 4
             bb = 141 if cpu.condition(0x4) else 139
         elif bb == 139:
-            BLOCKS_SEEN.add(139)
             # 1010:4788  8d1efe4c     lea
             _o = 0x4CFE
             s.bx = _o
@@ -1881,93 +1953,103 @@ def lifted_1010_4566(cpu):
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 8)
             # 1010:4791  7404         jz
+            cpu.instruction_count += 3
             bb = 141 if cpu.condition(0x4) else 140
         elif bb == 140:
-            BLOCKS_SEEN.add(140)
             # 1010:4793  8d1e204d     lea
             _o = 0x4D20
             s.bx = _o
+            cpu.instruction_count += 1
             bb = 141
         elif bb == 141:
-            BLOCKS_SEEN.add(141)
             # 1010:4797  53           push r16
             cpu.push(s.bx)
             # 1010:4798  e85b01       call
+            cpu.instruction_count += 2
             call_installed_hook_like_near_call(cpu, (0x1010, 0x48F6), LINKS["1010:48F6"], 0x479B)
             # 1010:479B  5e           pop r16
             s.si = cpu.pop()
             # 1010:479C  e8ae05       call
+            cpu.instruction_count += 2
             call_installed_hook_like_near_call(cpu, (0x1010, 0x4D4D), LINKS["1010:4D4D"], 0x479F)
             # 1010:479F  8b362100     mov
             _o = 0x0021
             s.si = (mem.rw(s.ds, _o)) & 0xFFFF
             # 1010:47A3  e8a705       call
+            cpu.instruction_count += 2
             call_installed_hook_like_near_call(cpu, (0x1010, 0x4D4D), LINKS["1010:4D4D"], 0x47A6)
             # 1010:47A6  e8c30b       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x536C), LINKS["1010:536C"], 0x47A9)
             bb = 142
         elif bb == 142:
-            BLOCKS_SEEN.add(142)
             # 1010:47A9  a11400       mov moffs
             s.ax = mem.rw(s.ds, 0x0014)
             # 1010:47AC  a90700       test ax,imm16
             cpu.set_logic_flags(s.ax & 0x7, 16)
             # 1010:47AF  75f8         jnz
+            cpu.instruction_count += 3
             bb = 142 if cpu.condition(0x5) else 143
         elif bb == 143:
-            BLOCKS_SEEN.add(143)
             # 1010:47B1  a11400       mov moffs
             s.ax = mem.rw(s.ds, 0x0014)
             # 1010:47B4  a90100       test ax,imm16
             cpu.set_logic_flags(s.ax & 0x1, 16)
             # 1010:47B7  751e         jnz
+            cpu.instruction_count += 3
             bb = 148 if cpu.condition(0x5) else 144
         elif bb == 144:
-            BLOCKS_SEEN.add(144)
             # 1010:47B9  a90200       test ax,imm16
             cpu.set_logic_flags(s.ax & 0x2, 16)
             # 1010:47BC  750d         jnz
+            cpu.instruction_count += 2
             bb = 147 if cpu.condition(0x5) else 145
         elif bb == 145:
-            BLOCKS_SEEN.add(145)
             # 1010:47BE  a1c71f       mov moffs
             s.ax = mem.rw(s.ds, 0x1FC7)
             # 1010:47C1  a92000       test ax,imm16
             cpu.set_logic_flags(s.ax & 0x20, 16)
             # 1010:47C4  7505         jnz
+            cpu.instruction_count += 3
             bb = 147 if cpu.condition(0x5) else 146
         elif bb == 146:
-            BLOCKS_SEEN.add(146)
             # 1010:47C6  a94000       test ax,imm16
             cpu.set_logic_flags(s.ax & 0x40, 16)
             # 1010:47C9  74e6         jz
+            cpu.instruction_count += 2
             bb = 143 if cpu.condition(0x4) else 147
         elif bb == 147:
-            BLOCKS_SEEN.add(147)
             # 1010:47CB  e8500b       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x531E), LINKS["1010:531E"], 0x47CE)
             # 1010:47CE  e81e06       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x4DEF), LINKS["1010:4DEF"], 0x47D1)
             # 1010:47D1  e81304       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x4BE7), LINKS["1010:4BE7"], 0x47D4)
             # 1010:47D4  e92afc       jmp
+            cpu.instruction_count += 1
             bb = 71
         elif bb == 148:
-            BLOCKS_SEEN.add(148)
             # 1010:47D7  e8440b       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x531E), LINKS["1010:531E"], 0x47DA)
             # 1010:47DA  e81206       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x4DEF), LINKS["1010:4DEF"], 0x47DD)
             # 1010:47DD  e971fd       jmp
+            cpu.instruction_count += 1
             bb = 108
         elif bb == 149:
-            BLOCKS_SEEN.add(149)
             # 1010:47E0  e83408       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x5017), LINKS["1010:5017"], 0x47E3)
             # 1010:47E3  8d36cb51     lea
             _o = 0x51CB
             s.si = _o
             # 1010:47E7  e86305       call
+            cpu.instruction_count += 2
             call_installed_hook_like_near_call(cpu, (0x1010, 0x4D4D), LINKS["1010:4D4D"], 0x47EA)
             # 1010:47EA  8d36a04b     lea
             _o = 0x4BA0
@@ -1979,9 +2061,9 @@ def lifted_1010_4566(cpu):
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 8)
             # 1010:47F3  740f         jz
+            cpu.instruction_count += 3
             bb = 152 if cpu.condition(0x4) else 150
         elif bb == 150:
-            BLOCKS_SEEN.add(150)
             # 1010:47F5  8d36c34b     lea
             _o = 0x4BC3
             s.si = _o
@@ -1992,45 +2074,47 @@ def lifted_1010_4566(cpu):
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 8)
             # 1010:47FE  7404         jz
+            cpu.instruction_count += 3
             bb = 152 if cpu.condition(0x4) else 151
         elif bb == 151:
-            BLOCKS_SEEN.add(151)
             # 1010:4800  8d36e54b     lea
             _o = 0x4BE5
             s.si = _o
+            cpu.instruction_count += 1
             bb = 152
         elif bb == 152:
-            BLOCKS_SEEN.add(152)
             # 1010:4804  e84605       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x4D4D), LINKS["1010:4D4D"], 0x4807)
             # 1010:4807  e8620b       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x536C), LINKS["1010:536C"], 0x480A)
             bb = 153
         elif bb == 153:
-            BLOCKS_SEEN.add(153)
             # 1010:480A  a11400       mov moffs
             s.ax = mem.rw(s.ds, 0x0014)
             # 1010:480D  a90700       test ax,imm16
             cpu.set_logic_flags(s.ax & 0x7, 16)
             # 1010:4810  750d         jnz
+            cpu.instruction_count += 3
             bb = 156 if cpu.condition(0x5) else 154
         elif bb == 154:
-            BLOCKS_SEEN.add(154)
             # 1010:4812  a1c71f       mov moffs
             s.ax = mem.rw(s.ds, 0x1FC7)
             # 1010:4815  a92000       test ax,imm16
             cpu.set_logic_flags(s.ax & 0x20, 16)
             # 1010:4818  7505         jnz
+            cpu.instruction_count += 3
             bb = 156 if cpu.condition(0x5) else 155
         elif bb == 155:
-            BLOCKS_SEEN.add(155)
             # 1010:481A  a94000       test ax,imm16
             cpu.set_logic_flags(s.ax & 0x40, 16)
             # 1010:481D  74eb         jz
+            cpu.instruction_count += 2
             bb = 153 if cpu.condition(0x4) else 156
         elif bb == 156:
-            BLOCKS_SEEN.add(156)
             # 1010:481F  e8fc0a       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x531E), LINKS["1010:531E"], 0x4822)
             # 1010:4822  c6066b1f00   mov rm8,imm8
             _o = 0x1F6B
@@ -2039,27 +2123,32 @@ def lifted_1010_4566(cpu):
             _o = 0x1F6E
             mem.wb(s.ds, _o, 0x0)
             # 1010:482C  e9d2fb       jmp
+            cpu.instruction_count += 3
             bb = 71
         elif bb == 157:
-            BLOCKS_SEEN.add(157)
             # 1010:4967  e88504       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x4DEF), LINKS["1010:4DEF"], 0x496A)
             # 1010:496A  e88802       call
-            emulate_call(cpu, 0x1010, 0x4BF5, 0x496D)
+            cpu.instruction_count += 1
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x4BF5), LINKS["1010:4BF5"], 0x496D)
             # 1010:496D  e8ae09       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x531E), LINKS["1010:531E"], 0x4970)
             # 1010:4970  e87c04       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x4DEF), LINKS["1010:4DEF"], 0x4973)
             # 1010:4973  e8a106       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x5017), LINKS["1010:5017"], 0x4976)
             # 1010:4976  8d36f24d     lea
             _o = 0x4DF2
             s.si = _o
             # 1010:497A  b90a00       mov r16,imm16
             s.cx = 0x000A
+            cpu.instruction_count += 2
             bb = 158
         elif bb == 158:
-            BLOCKS_SEEN.add(158)
             # 1010:497D  c6042e       mov rm8,imm8
             _o = (s.si) & 0xFFFF
             mem.wb(s.ds, _o, 0x2E)
@@ -2069,41 +2158,50 @@ def lifted_1010_4566(cpu):
             cpu.set_incdec_flags(_old, _r, 16, dec=False)
             s.si = _r
             # 1010:4981  e2fa         loop
+            cpu.instruction_count += 3
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 158 if (s.cx != 0) else 159
         elif bb == 159:
-            BLOCKS_SEEN.add(159)
             # 1010:4983  8d36e14d     lea
             _o = 0x4DE1
             s.si = _o
             # 1010:4987  e8c303       call
+            cpu.instruction_count += 2
             call_installed_hook_like_near_call(cpu, (0x1010, 0x4D4D), LINKS["1010:4D4D"], 0x498A)
             # 1010:498A  e83504       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x4DC2), LINKS["1010:4DC2"], 0x498D)
             # 1010:498D  e8c0cb       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x1550), LINKS["1010:1550"], 0x4990)
             # 1010:4990  e89f02       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x4C32), LINKS["1010:4C32"], 0x4993)
             # 1010:4993  e8d609       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x536C), LINKS["1010:536C"], 0x4996)
             # 1010:4996  e8e502       call
+            cpu.instruction_count += 1
             emulate_call(cpu, 0x1010, 0x4C7E, 0x4999)
             # 1010:4999  e80608       call
-            emulate_call(cpu, 0x1010, 0x51A2, 0x499C)
+            cpu.instruction_count += 1
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x51A2), LINKS["1010:51A2"], 0x499C)
             # 1010:499C  754e         jnz
+            cpu.instruction_count += 1
             bb = 166 if cpu.condition(0x5) else 160
         elif bb == 160:
-            BLOCKS_SEEN.add(160)
             # 1010:499E  a06b1f       mov moffs
             s.ax = (s.ax & 0xFF00) | mem.rb(s.ds, 0x1F6B)
             # 1010:49A1  e8e8fe       call
-            emulate_call(cpu, 0x1010, 0x488C, 0x49A4)
+            cpu.instruction_count += 2
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x488C), LINKS["1010:488C"], 0x49A4)
             # 1010:49A4  50           push r16
             cpu.push(s.ax)
             # 1010:49A5  8d36104e     lea
             _o = 0x4E10
             s.si = _o
             # 1010:49A9  e8bc01       call
+            cpu.instruction_count += 3
             call_installed_hook_like_near_call(cpu, (0x1010, 0x4B68), LINKS["1010:4B68"], 0x49AC)
             # 1010:49AC  58           pop r16
             s.ax = cpu.pop()
@@ -2140,82 +2238,93 @@ def lifted_1010_4566(cpu):
             _o = 0x4DFE
             s.si = _o
             # 1010:49C6  e88403       call
+            cpu.instruction_count += 12
             call_installed_hook_like_near_call(cpu, (0x1010, 0x4D4D), LINKS["1010:4D4D"], 0x49C9)
             # 1010:49C9  e85402       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x4C20), LINKS["1010:4C20"], 0x49CC)
             # 1010:49CC  b97800       mov r16,imm16
             s.cx = 0x0078
+            cpu.instruction_count += 1
             bb = 161
         elif bb == 161:
-            BLOCKS_SEEN.add(161)
             # 1010:49CF  e87ecb       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x1550), LINKS["1010:1550"], 0x49D2)
             # 1010:49D2  a11400       mov moffs
             s.ax = mem.rw(s.ds, 0x0014)
             # 1010:49D5  a90700       test ax,imm16
             cpu.set_logic_flags(s.ax & 0x7, 16)
             # 1010:49D8  750f         jnz
+            cpu.instruction_count += 3
             bb = 165 if cpu.condition(0x5) else 162
         elif bb == 162:
-            BLOCKS_SEEN.add(162)
             # 1010:49DA  a1c71f       mov moffs
             s.ax = mem.rw(s.ds, 0x1FC7)
             # 1010:49DD  a92000       test ax,imm16
             cpu.set_logic_flags(s.ax & 0x20, 16)
             # 1010:49E0  7507         jnz
+            cpu.instruction_count += 3
             bb = 165 if cpu.condition(0x5) else 163
         elif bb == 163:
-            BLOCKS_SEEN.add(163)
             # 1010:49E2  a94000       test ax,imm16
             cpu.set_logic_flags(s.ax & 0x40, 16)
             # 1010:49E5  7502         jnz
+            cpu.instruction_count += 2
             bb = 165 if cpu.condition(0x5) else 164
         elif bb == 164:
-            BLOCKS_SEEN.add(164)
             # 1010:49E7  e2e6         loop
+            cpu.instruction_count += 1
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 161 if (s.cx != 0) else 165
         elif bb == 165:
-            BLOCKS_SEEN.add(165)
             # 1010:49E9  e915fa       jmp
+            cpu.instruction_count += 1
             bb = 71
         elif bb == 166:
-            BLOCKS_SEEN.add(166)
             # 1010:49EC  8d36274e     lea
             _o = 0x4E27
             s.si = _o
             # 1010:49F0  e85a03       call
+            cpu.instruction_count += 2
             call_installed_hook_like_near_call(cpu, (0x1010, 0x4D4D), LINKS["1010:4D4D"], 0x49F3)
             # 1010:49F3  e82a02       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x4C20), LINKS["1010:4C20"], 0x49F6)
             # 1010:49F6  b93c00       mov r16,imm16
             s.cx = 0x003C
+            cpu.instruction_count += 1
             bb = 167
         elif bb == 167:
-            BLOCKS_SEEN.add(167)
             # 1010:49F9  e854cb       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x1550), LINKS["1010:1550"], 0x49FC)
             # 1010:49FC  e2fb         loop
+            cpu.instruction_count += 1
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 167 if (s.cx != 0) else 168
         elif bb == 168:
-            BLOCKS_SEEN.add(168)
             # 1010:49FE  e900fa       jmp
+            cpu.instruction_count += 1
             bb = 71
         elif bb == 169:
-            BLOCKS_SEEN.add(169)
             # 1010:4A01  e8eb03       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x4DEF), LINKS["1010:4DEF"], 0x4A04)
             # 1010:4A04  e8ee01       call
-            emulate_call(cpu, 0x1010, 0x4BF5, 0x4A07)
+            cpu.instruction_count += 1
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x4BF5), LINKS["1010:4BF5"], 0x4A07)
             # 1010:4A07  e81409       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x531E), LINKS["1010:531E"], 0x4A0A)
             # 1010:4A0A  e80a06       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x5017), LINKS["1010:5017"], 0x4A0D)
             # 1010:4A0D  8d363a4e     lea
             _o = 0x4E3A
             s.si = _o
             # 1010:4A11  e83903       call
+            cpu.instruction_count += 2
             call_installed_hook_like_near_call(cpu, (0x1010, 0x4D4D), LINKS["1010:4D4D"], 0x4A14)
             # 1010:4A14  803e731fff   grp1 rm8,imm8
             _o = 0x1F73
@@ -2224,31 +2333,36 @@ def lifted_1010_4566(cpu):
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 8)
             # 1010:4A19  7407         jz
+            cpu.instruction_count += 2
             bb = 171 if cpu.condition(0x4) else 170
         elif bb == 170:
-            BLOCKS_SEEN.add(170)
             # 1010:4A1B  8d366e4e     lea
             _o = 0x4E6E
             s.si = _o
             # 1010:4A1F  e82b03       call
+            cpu.instruction_count += 2
             call_installed_hook_like_near_call(cpu, (0x1010, 0x4D4D), LINKS["1010:4D4D"], 0x4A22)
             bb = 171
         elif bb == 171:
-            BLOCKS_SEEN.add(171)
             # 1010:4A22  e89d03       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x4DC2), LINKS["1010:4DC2"], 0x4A25)
             # 1010:4A25  e828cb       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x1550), LINKS["1010:1550"], 0x4A28)
             # 1010:4A28  e80702       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x4C32), LINKS["1010:4C32"], 0x4A2B)
             # 1010:4A2B  e83e09       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x536C), LINKS["1010:536C"], 0x4A2E)
             bb = 172
         elif bb == 172:
-            BLOCKS_SEEN.add(172)
             # 1010:4A2E  e81fcb       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x1550), LINKS["1010:1550"], 0x4A31)
             # 1010:4A31  e8e602       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x4D1A), LINKS["1010:4D1A"], 0x4A34)
             # 1010:4A34  803e731fff   grp1 rm8,imm8
             _o = 0x1F73
@@ -2257,76 +2371,79 @@ def lifted_1010_4566(cpu):
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 8)
             # 1010:4A39  7404         jz
+            cpu.instruction_count += 2
             bb = 174 if cpu.condition(0x4) else 173
         elif bb == 173:
-            BLOCKS_SEEN.add(173)
             # 1010:4A3B  3c31         cmp
             _a = cpu.get_reg8(0)
             _b = 0x31
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 8)
             # 1010:4A3D  747e         jz
+            cpu.instruction_count += 2
             bb = 187 if cpu.condition(0x4) else 174
         elif bb == 174:
-            BLOCKS_SEEN.add(174)
             # 1010:4A3F  3c32         cmp
             _a = cpu.get_reg8(0)
             _b = 0x32
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 8)
             # 1010:4A41  740b         jz
+            cpu.instruction_count += 2
             bb = 178 if cpu.condition(0x4) else 175
         elif bb == 175:
-            BLOCKS_SEEN.add(175)
             # 1010:4A43  3c33         cmp
             _a = cpu.get_reg8(0)
             _b = 0x33
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 8)
             # 1010:4A45  746e         jz
+            cpu.instruction_count += 2
             bb = 186 if cpu.condition(0x4) else 176
         elif bb == 176:
-            BLOCKS_SEEN.add(176)
             # 1010:4A47  3c1b         cmp
             _a = cpu.get_reg8(0)
             _b = 0x1B
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 8)
             # 1010:4A49  75e3         jnz
+            cpu.instruction_count += 2
             bb = 172 if cpu.condition(0x5) else 177
         elif bb == 177:
-            BLOCKS_SEEN.add(177)
             # 1010:4A4B  e9b3f9       jmp
+            cpu.instruction_count += 1
             bb = 71
         elif bb == 178:
-            BLOCKS_SEEN.add(178)
             # 1010:4A4E  8d36854e     lea
             _o = 0x4E85
             s.si = _o
             # 1010:4A52  e8f802       call
+            cpu.instruction_count += 2
             call_installed_hook_like_near_call(cpu, (0x1010, 0x4D4D), LINKS["1010:4D4D"], 0x4A55)
             # 1010:4A55  e8c801       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x4C20), LINKS["1010:4C20"], 0x4A58)
             # 1010:4A58  e873f9       call
-            emulate_call(cpu, 0x1010, 0x43CE, 0x4A5B)
+            cpu.instruction_count += 1
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x43CE), LINKS["1010:43CE"], 0x4A5B)
             # 1010:4A5B  80f902       grp1 rm8,imm8
             _a = cpu.get_reg8(1)
             _b = 0x2
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 8)
             # 1010:4A5E  7455         jz
+            cpu.instruction_count += 2
             bb = 186 if cpu.condition(0x4) else 179
         elif bb == 179:
-            BLOCKS_SEEN.add(179)
             # 1010:4A60  80f901       grp1 rm8,imm8
             _a = cpu.get_reg8(1)
             _b = 0x1
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 8)
             # 1010:4A63  7418         jz
+            cpu.instruction_count += 2
             bb = 181 if cpu.condition(0x4) else 180
         elif bb == 180:
-            BLOCKS_SEEN.add(180)
             # 1010:4A65  b83443       mov r16,imm16
             s.ax = 0x4334
             # 1010:4A68  a3a025       mov moffs
@@ -2336,7 +2453,8 @@ def lifted_1010_4566(cpu):
             # 1010:4A6D  a2a625       mov moffs
             mem.wb(s.ds, 0x25A6, s.ax & 0xFF)
             # 1010:4A70  e8c1f8       call
-            emulate_call(cpu, 0x1010, 0x4334, 0x4A73)
+            cpu.instruction_count += 5
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x4334), LINKS["1010:4334"], 0x4A73)
             # 1010:4A73  891ea225     mov
             _o = 0x25A2
             mem.ww(s.ds, _o, s.bx)
@@ -2344,9 +2462,9 @@ def lifted_1010_4566(cpu):
             _o = 0x25A4
             mem.ww(s.ds, _o, s.cx)
             # 1010:4A7B  eb18         jmp short
+            cpu.instruction_count += 3
             bb = 182
         elif bb == 181:
-            BLOCKS_SEEN.add(181)
             # 1010:4A7D  b85943       mov r16,imm16
             s.ax = 0x4359
             # 1010:4A80  a3a025       mov moffs
@@ -2356,7 +2474,8 @@ def lifted_1010_4566(cpu):
             # 1010:4A85  a2a625       mov moffs
             mem.wb(s.ds, 0x25A6, s.ax & 0xFF)
             # 1010:4A88  e8cef8       call
-            emulate_call(cpu, 0x1010, 0x4359, 0x4A8B)
+            cpu.instruction_count += 5
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x4359), LINKS["1010:4359"], 0x4A8B)
             # 1010:4A8B  891ea225     mov
             _o = 0x25A2
             mem.ww(s.ds, _o, s.bx)
@@ -2364,22 +2483,25 @@ def lifted_1010_4566(cpu):
             _o = 0x25A4
             mem.ww(s.ds, _o, s.cx)
             # 1010:4A93  eb00         jmp short
+            cpu.instruction_count += 3
             bb = 182
         elif bb == 182:
-            BLOCKS_SEEN.add(182)
             # 1010:4A95  8d36a94e     lea
             _o = 0x4EA9
             s.si = _o
             # 1010:4A99  e8b102       call
+            cpu.instruction_count += 2
             call_installed_hook_like_near_call(cpu, (0x1010, 0x4D4D), LINKS["1010:4D4D"], 0x4A9C)
             # 1010:4A9C  e88101       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x4C20), LINKS["1010:4C20"], 0x4A9F)
             bb = 183
         elif bb == 183:
-            BLOCKS_SEEN.add(183)
             # 1010:4A9F  e8aeca       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x1550), LINKS["1010:1550"], 0x4AA2)
             # 1010:4AA2  e87502       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x4D1A), LINKS["1010:4D1A"], 0x4AA5)
             # 1010:4AA5  3c31         cmp
             _a = cpu.get_reg8(0)
@@ -2387,18 +2509,18 @@ def lifted_1010_4566(cpu):
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 8)
             # 1010:4AA7  72f6         jb
+            cpu.instruction_count += 2
             bb = 183 if cpu.condition(0x2) else 184
         elif bb == 184:
-            BLOCKS_SEEN.add(184)
             # 1010:4AA9  3c34         cmp
             _a = cpu.get_reg8(0)
             _b = 0x34
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 8)
             # 1010:4AAB  77f2         ja
+            cpu.instruction_count += 2
             bb = 183 if cpu.condition(0x7) else 185
         elif bb == 185:
-            BLOCKS_SEEN.add(185)
             # 1010:4AAD  2c30         sub
             _a = cpu.get_reg8(0)
             _b = 0x30
@@ -2408,31 +2530,31 @@ def lifted_1010_4566(cpu):
             # 1010:4AAF  a20520       mov moffs
             mem.wb(s.ds, 0x2005, s.ax & 0xFF)
             # 1010:4AB2  e94cf9       jmp
+            cpu.instruction_count += 3
             bb = 71
         elif bb == 186:
-            BLOCKS_SEEN.add(186)
             # 1010:4AB5  c606a62502   mov rm8,imm8
             _o = 0x25A6
             mem.wb(s.ds, _o, 0x2)
             # 1010:4ABA  e944f9       jmp
+            cpu.instruction_count += 2
             bb = 71
         elif bb == 187:
-            BLOCKS_SEEN.add(187)
             # 1010:4ABD  c606a62500   mov rm8,imm8
             _o = 0x25A6
             mem.wb(s.ds, _o, 0x0)
             # 1010:4AC2  e93cf9       jmp
+            cpu.instruction_count += 2
             bb = 71
         elif bb == 188:
-            BLOCKS_SEEN.add(188)
             # 1010:4DEF  bf0000       mov r16,imm16
             s.di = 0x0000
             # 1010:4DF2  b9606d       mov r16,imm16
             s.cx = 0x6D60
             # 1010:4DF5  eb01         jmp short
+            cpu.instruction_count += 3
             bb = 189
         elif bb == 189:
-            BLOCKS_SEEN.add(189)
             # 1010:4DF8  bac403       mov r16,imm16
             s.dx = 0x03C4
             # 1010:4DFB  b8020f       mov r16,imm16
@@ -2502,8 +2624,14 @@ def lifted_1010_4566(cpu):
             # 1010:4E34  f3aa         stos/lods/scas
             cpu.string_op(0xAA, 0xF3, None)
             # 1010:4E36  c3           ret
+            cpu.instruction_count += 25
             s.ip = cpu.pop()
             return
     raise LiftRuntimeError(
         'lifted_1010_4566' + ' exceeded MAX_ITERATIONS (unbounded internal loop -- likely an environment wait; hook it by hand)')
+
+
+# Virtual-time preservation: this function accounts its own
+# instruction_count per block, so step() must not add its dispatch +1.
+lifted_1010_4566.owns_time = True
 

@@ -19,14 +19,6 @@ ENTRY = (0x2911, 0x03CA)
 SIGNATURE = bytes.fromhex('803f82741a')
 MAX_ITERATIONS = 75000  # runaway guard: fail loud, never hang
 
-BLOCK_COUNT = 4
-BLOCKS_SEEN = set()  # basic blocks that actually executed
-
-
-def coverage():
-    """(len(seen), total) — how much of the function a verify run exercised."""
-    return len(BLOCKS_SEEN), BLOCK_COUNT
-
 
 def lifted_2911_03ca(cpu):
     """Lifted replacement for 2911:03CA."""
@@ -43,7 +35,6 @@ def lifted_2911_03ca(cpu):
     # targets — hook them by hand instead).
     for _guard in range(MAX_ITERATIONS):
         if bb == 0:
-            BLOCKS_SEEN.add(0)
             # 2911:03CA  803f82       grp1 rm8,imm8
             _o = (s.bx) & 0xFFFF
             _a = mem.rb(s.ds, _o)
@@ -51,9 +42,9 @@ def lifted_2911_03ca(cpu):
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 8)
             # 2911:03CD  741a         jz
+            cpu.instruction_count += 2
             bb = 3 if cpu.condition(0x4) else 1
         elif bb == 1:
-            BLOCKS_SEEN.add(1)
             # 2911:03CF  8b7502       mov
             _o = (s.di + 0x2) & 0xFFFF
             s.si = (mem.rw(s.ds, _o)) & 0xFFFF
@@ -73,27 +64,34 @@ def lifted_2911_03ca(cpu):
             # 2911:03DA  90           xchg ax,r16
             pass  # nop
             # 2911:03DB  750c         jnz
+            cpu.instruction_count += 7
             bb = 3 if cpu.condition(0x5) else 2
         elif bb == 2:
-            BLOCKS_SEEN.add(2)
             # 2911:03DD  8b4508       mov
             _o = (s.di + 0x8) & 0xFFFF
             s.ax = (mem.rw(s.ds, _o)) & 0xFFFF
             # 2911:03E0  90           xchg ax,r16
             pass  # nop
             # 2911:03E1  e87501       call
+            cpu.instruction_count += 3
             call_installed_hook_like_near_call(cpu, (0x2911, 0x0559), LINKS["2911:0559"], 0x03E4)
             # 2911:03E4  c6451300     mov rm8,imm8
             _o = (s.di + 0x13) & 0xFFFF
             mem.wb(s.ds, _o, 0x0)
             # 2911:03E8  90           xchg ax,r16
             pass  # nop
+            cpu.instruction_count += 2
             bb = 3
         elif bb == 3:
-            BLOCKS_SEEN.add(3)
             # 2911:03E9  c3           ret
+            cpu.instruction_count += 1
             s.ip = cpu.pop()
             return
     raise LiftRuntimeError(
         'lifted_2911_03ca' + ' exceeded MAX_ITERATIONS (unbounded internal loop -- likely an environment wait; hook it by hand)')
+
+
+# Virtual-time preservation: this function accounts its own
+# instruction_count per block, so step() must not add its dispatch +1.
+lifted_2911_03ca.owns_time = True
 

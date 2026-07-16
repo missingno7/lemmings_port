@@ -17,14 +17,6 @@ ENTRY = (0x1010, 0x80FD)
 SIGNATURE = bytes.fromhex('bac403b8020f36a30800efbace03b805')
 MAX_ITERATIONS = 485000  # runaway guard: fail loud, never hang
 
-BLOCK_COUNT = 14
-BLOCKS_SEEN = set()  # basic blocks that actually executed
-
-
-def coverage():
-    """(len(seen), total) — how much of the function a verify run exercised."""
-    return len(BLOCKS_SEEN), BLOCK_COUNT
-
 
 def lifted_1010_80fd(cpu):
     """Lifted replacement for 1010:80FD."""
@@ -41,7 +33,6 @@ def lifted_1010_80fd(cpu):
     # targets — hook them by hand instead).
     for _guard in range(MAX_ITERATIONS):
         if bb == 0:
-            BLOCKS_SEEN.add(0)
             # 1010:80FD  bac403       mov r16,imm16
             s.dx = 0x03C4
             # 1010:8100  b8020f       mov r16,imm16
@@ -79,13 +70,13 @@ def lifted_1010_80fd(cpu):
             cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(0, _r & 0xFF)
             # 1010:811E  7403         jz
+            cpu.instruction_count += 14
             bb = 2 if cpu.condition(0x4) else 1
         elif bb == 1:
-            BLOCKS_SEEN.add(1)
             # 1010:8120  eb7b         jmp short
+            cpu.instruction_count += 1
             bb = 11
         elif bb == 2:
-            BLOCKS_SEEN.add(2)
             # 1010:8123  1e           push ds
             cpu.push(s.ds)
             # 1010:8124  47           inc r16
@@ -120,22 +111,22 @@ def lifted_1010_80fd(cpu):
             cpu.set_reg8(0, 0x01)
             # 1010:813C  b91400       mov r16,imm16
             s.cx = 0x0014
+            cpu.instruction_count += 11
             bb = 3
         elif bb == 3:
-            BLOCKS_SEEN.add(3)
             # 1010:813F  51           push r16
             cpu.push(s.cx)
             # 1010:8140  b92800       mov r16,imm16
             s.cx = 0x0028
+            cpu.instruction_count += 2
             bb = 4
         elif bb == 4:
-            BLOCKS_SEEN.add(4)
             # 1010:8143  f2ae         stos/lods/scas
             cpu.string_op(0xAE, 0xF2, None)
             # 1010:8145  7419         jz
+            cpu.instruction_count += 2
             bb = 7 if cpu.condition(0x4) else 5
         elif bb == 5:
-            BLOCKS_SEEN.add(5)
             # 1010:8147  59           pop r16
             s.cx = cpu.pop()
             # 1010:8148  81c56001     grp1 rm16,imm16
@@ -151,10 +142,10 @@ def lifted_1010_80fd(cpu):
             cpu.set_add_flags(_a, _b, _r, 16)
             s.si = (_r & 0xFFFF) & 0xFFFF
             # 1010:8150  e2ed         loop
+            cpu.instruction_count += 4
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 3 if (s.cx != 0) else 6
         elif bb == 6:
-            BLOCKS_SEEN.add(6)
             # 1010:8152  1f           pop ds
             cpu.set_sreg(3, cpu.pop())
             # 1010:8153  8b3e2600     mov
@@ -176,10 +167,10 @@ def lifted_1010_80fd(cpu):
             # 1010:815D  f3aa         stos/lods/scas
             cpu.string_op(0xAA, 0xF3, None)
             # 1010:815F  c3           ret
+            cpu.instruction_count += 7
             s.ip = cpu.pop()
             return
         elif bb == 7:
-            BLOCKS_SEEN.add(7)
             # 1010:8160  51           push r16
             cpu.push(s.cx)
             # 1010:8161  f3ae         stos/lods/scas
@@ -253,9 +244,9 @@ def lifted_1010_80fd(cpu):
             cpu.set_sreg(0, cpu.pop())
             # 1010:8185  b008         mov r8,imm8
             cpu.set_reg8(0, 0x08)
+            cpu.instruction_count += 23
             bb = 8
         elif bb == 8:
-            BLOCKS_SEEN.add(8)
             # 1010:8187  51           push r16
             cpu.push(s.cx)
             # 1010:8188  f3a4         movs/cmps
@@ -280,9 +271,9 @@ def lifted_1010_80fd(cpu):
             cpu.set_incdec_flags(_old, _r, 8, dec=True)
             cpu.set_reg8(0, _r)
             # 1010:8191  75f4         jnz
+            cpu.instruction_count += 7
             bb = 8 if cpu.condition(0x5) else 9
         elif bb == 9:
-            BLOCKS_SEEN.add(9)
             # 1010:8193  07           pop es
             cpu.set_sreg(0, cpu.pop())
             # 1010:8194  58           pop r16
@@ -296,13 +287,13 @@ def lifted_1010_80fd(cpu):
             # 1010:8198  59           pop r16
             s.cx = cpu.pop()
             # 1010:8199  e3ac         jcxz
+            cpu.instruction_count += 7
             bb = 5 if (s.cx == 0) else 10
         elif bb == 10:
-            BLOCKS_SEEN.add(10)
             # 1010:819B  eba6         jmp short
+            cpu.instruction_count += 1
             bb = 4
         elif bb == 11:
-            BLOCKS_SEEN.add(11)
             # 1010:819D  26c60500     mov rm8,imm8
             _o = (s.di) & 0xFFFF
             mem.wb(s.es, _o, 0x0)
@@ -335,9 +326,9 @@ def lifted_1010_80fd(cpu):
             cpu.set_sreg(3, s.dx)
             # 1010:81BA  baa000       mov r16,imm16
             s.dx = 0x00A0
+            cpu.instruction_count += 11
             bb = 12
         elif bb == 12:
-            BLOCKS_SEEN.add(12)
             # 1010:81BD  b92c00       mov r16,imm16
             s.cx = 0x002C
             # 1010:81C0  f3a4         movs/cmps
@@ -354,14 +345,20 @@ def lifted_1010_80fd(cpu):
             cpu.set_incdec_flags(_old, _r, 16, dec=True)
             s.dx = _r
             # 1010:81C7  75f4         jnz
+            cpu.instruction_count += 5
             bb = 12 if cpu.condition(0x5) else 13
         elif bb == 13:
-            BLOCKS_SEEN.add(13)
             # 1010:81C9  8edd         mov sreg,rm16
             cpu.set_sreg(3, s.bp)
             # 1010:81CB  c3           ret
+            cpu.instruction_count += 2
             s.ip = cpu.pop()
             return
     raise LiftRuntimeError(
         'lifted_1010_80fd' + ' exceeded MAX_ITERATIONS (unbounded internal loop -- likely an environment wait; hook it by hand)')
+
+
+# Virtual-time preservation: this function accounts its own
+# instruction_count per block, so step() must not add its dispatch +1.
+lifted_1010_80fd.owns_time = True
 

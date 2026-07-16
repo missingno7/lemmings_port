@@ -19,14 +19,6 @@ ENTRY = (0x1010, 0x81CC)
 SIGNATURE = bytes.fromhex('c706761f0000c706781f2025c7067a1f')
 MAX_ITERATIONS = 130000  # runaway guard: fail loud, never hang
 
-BLOCK_COUNT = 1
-BLOCKS_SEEN = set()  # basic blocks that actually executed
-
-
-def coverage():
-    """(len(seen), total) — how much of the function a verify run exercised."""
-    return len(BLOCKS_SEEN), BLOCK_COUNT
-
 
 def lifted_1010_81cc(cpu):
     """Lifted replacement for 1010:81CC."""
@@ -43,7 +35,6 @@ def lifted_1010_81cc(cpu):
     # targets — hook them by hand instead).
     for _guard in range(MAX_ITERATIONS):
         if bb == 0:
-            BLOCKS_SEEN.add(0)
             # 1010:81CC  c706761f0000 mov rm16,imm16
             _o = 0x1F76
             mem.ww(s.ds, _o, 0x0)
@@ -75,6 +66,7 @@ def lifted_1010_81cc(cpu):
             _o = 0x002A
             mem.wb(s.ds, _o, 0xFF)
             # 1010:81FF  e8fbfe       call
+            cpu.instruction_count += 11
             call_installed_hook_like_near_call(cpu, (0x1010, 0x80FD), LINKS["1010:80FD"], 0x8202)
             # 1010:8202  a1781f       mov moffs
             s.ax = mem.rw(s.ds, 0x1F78)
@@ -97,8 +89,10 @@ def lifted_1010_81cc(cpu):
             # 1010:8213  a32800       mov moffs
             mem.ww(s.ds, 0x0028, s.ax)
             # 1010:8216  e8b5b7       call
+            cpu.instruction_count += 7
             call_installed_hook_like_near_call(cpu, (0x1010, 0x39CE), LINKS["1010:39CE"], 0x8219)
             # 1010:8219  e8e1fe       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x80FD), LINKS["1010:80FD"], 0x821C)
             # 1010:821C  b86001       mov r16,imm16
             s.ax = 0x0160
@@ -108,6 +102,7 @@ def lifted_1010_81cc(cpu):
             _o = 0x1F76
             s.dx = (mem.rw(s.ds, _o)) & 0xFFFF
             # 1010:8226  9a08881010   call far
+            cpu.instruction_count += 4
             emulate_far_call(cpu, 0x1010, 0x8808, 0x1010, 0x822B)
             # 1010:822B  c7060800c0d2 mov rm16,imm16
             _o = 0x0008
@@ -116,8 +111,14 @@ def lifted_1010_81cc(cpu):
             _o = 0x000A
             mem.ww(s.ds, _o, 0xD2F0)
             # 1010:8237  c3           ret
+            cpu.instruction_count += 3
             s.ip = cpu.pop()
             return
     raise LiftRuntimeError(
         'lifted_1010_81cc' + ' exceeded MAX_ITERATIONS (unbounded internal loop -- likely an environment wait; hook it by hand)')
+
+
+# Virtual-time preservation: this function accounts its own
+# instruction_count per block, so step() must not add its dispatch +1.
+lifted_1010_81cc.owns_time = True
 

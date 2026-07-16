@@ -17,14 +17,6 @@ ENTRY = (0x1010, 0x8343)
 SIGNATURE = bytes.fromhex('1e0e1fbb8f18b90a0032c02ea2b9832e')
 MAX_ITERATIONS = 70000  # runaway guard: fail loud, never hang
 
-BLOCK_COUNT = 3
-BLOCKS_SEEN = set()  # basic blocks that actually executed
-
-
-def coverage():
-    """(len(seen), total) — how much of the function a verify run exercised."""
-    return len(BLOCKS_SEEN), BLOCK_COUNT
-
 
 def lifted_1010_8343(cpu):
     """Lifted replacement for 1010:8343."""
@@ -41,7 +33,6 @@ def lifted_1010_8343(cpu):
     # targets — hook them by hand instead).
     for _guard in range(MAX_ITERATIONS):
         if bb == 0:
-            BLOCKS_SEEN.add(0)
             # 1010:8343  1e           push ds
             cpu.push(s.ds)
             # 1010:8344  0e           push cs
@@ -65,9 +56,9 @@ def lifted_1010_8343(cpu):
             # 1010:8356  2e891ebb83   mov
             _o = 0x83BB
             mem.ww(s.cs, _o, s.bx)
+            cpu.instruction_count += 9
             bb = 1
         elif bb == 1:
-            BLOCKS_SEEN.add(1)
             # 1010:835B  2e3207       xor
             _o = (s.bx) & 0xFFFF
             _a = cpu.get_reg8(0)
@@ -81,15 +72,21 @@ def lifted_1010_8343(cpu):
             cpu.set_incdec_flags(_old, _r, 16, dec=False)
             s.bx = _r
             # 1010:835F  e2fa         loop
+            cpu.instruction_count += 3
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 1 if (s.cx != 0) else 2
         elif bb == 2:
-            BLOCKS_SEEN.add(2)
             # 1010:8361  1f           pop ds
             cpu.set_sreg(3, cpu.pop())
             # 1010:8362  c3           ret
+            cpu.instruction_count += 2
             s.ip = cpu.pop()
             return
     raise LiftRuntimeError(
         'lifted_1010_8343' + ' exceeded MAX_ITERATIONS (unbounded internal loop -- likely an environment wait; hook it by hand)')
+
+
+# Virtual-time preservation: this function accounts its own
+# instruction_count per block, so step() must not add its dispatch +1.
+lifted_1010_8343.owns_time = True
 

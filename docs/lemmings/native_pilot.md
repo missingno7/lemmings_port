@@ -622,3 +622,75 @@ Owner sharpened 2.0 (all landed in dos_re/docs/dos_re_2.0.md on dos-re-2.0):
   * docs/README.md here now carries the AUTHORITY WARNING: template-inherited
     docs in this repo are stale where they conflict with 2.0; authority order
     is dos_re_2.0.md → this ledger → everything else.
+
+## CONVERGENCE CAMPAIGN: live-session blockers -> 4 generic capabilities + 2 facts (2026-07-17)
+
+The owner's first live play of the VMless graph produced three blockers
+(crash at lifted 1010:03E7 MAX_ITERATIONS on level load; fade crawl at ~1
+frame/several seconds; the known deferred mid-frame-palette garbage on the
+briefing).  Running the 2.0 loop on them — classify, fix the TOOLCHAIN or
+record a FACT, regenerate, re-verify — surfaced and closed a chain of real
+capability gaps.  Every one is now a permanent dos_re capability or an
+explicit recovery fact; zero hand-edits to generated code.
+
+1. RECOVERY FACT — 1010:03E7 is the speed-calibration routine; blocks 3-7
+   spin on DS:1FCF for timer-ISR tick edges.  An ISR-fed wait cannot progress
+   inside a lifted body (no IRQ mid-function).  -> lemmings/recovery_facts.json
+   (keep_interpreted, evidence attached); lemmings/facts.py loads it;
+   vmless_skip_set = computed boundary shadows ∪ facts ∪ sentinel entries.
+2. GENERIC — liftlink --exclude-callees: a linked edge binds the callee's
+   lifted body DIRECTLY (LINKS default), bypassing install-time skips; edges
+   into keep-interpreted entries are now blocked ("excluded-callee").  The
+   fade crawl was exactly this: the fade's linked call into excluded 46B9 ran
+   its lifted body where the 46D7 sentinel could never fire, so whole
+   wall-paced fades ran inside ONE boundary with zero frame presents.
+3. GENERIC — the clock, twice:
+   a) pass-counted parks (PASSES_PER_BOUNDARY=128): parking on EVERY head
+      pass made each delay iteration its own boundary (the crawl's other
+      half); an instruction-count threshold was wrong too (step counts are
+      host-asymmetric).  A boundary is now the Nth registered-head pass — a
+      pure GAME event, identical on every runtime, v1 pacing.
+   b) no mode-change break: breaks at run-chunk edges are host-asymmetric
+      (the b94 level-load divergence).  Every boundary now ends at an exact
+      park; the calibration wait head 1010:04AA joined the input-wait
+      registry (SENTINEL_KEYS now DERIVES from that registry).
+4. GENERIC — VIRTUAL-TIME PRESERVATION (the big one): the PIT counter model
+   derives from cpu.instruction_count, and lifted hooks advanced it 1/call
+   vs the oracle's 1/instruction — every time-derived observable (the game
+   reads port 40h in 1010:1602!) silently diverged.  emit.py
+   count_instructions now: composes with link_map, marks functions
+   owns_time=True (step() skips its dispatch +1 for them), and FLUSHES the
+   pending count BEFORE every call-family line so a mid-block boundary park
+   never loses executed instructions.  liftemit/liftlink emit counting by
+   default; the differential test harness now asserts instruction_count
+   equality on every lift.
+5. GENERIC — sentinel entries excluded from linking (b0 divergence): 7CE6 is
+   both a census entry and a sentinel address; a linked call binds the
+   installed hook = the SENTINEL, whose contract is "interpret ONE
+   instruction" — a non-parking pass returned to the lifted caller with the
+   callee half-entered.  Sentinel addresses now join vmless_skip_set.
+6. Census expansion (mechanical): seam inventory (artifacts/lift/
+   seam_inventory.json) classified all interpreter seams; 39 near-call
+   targets joined the census -> 202/202 entries lift clean, 270 edges into
+   77 callers, emulate_call sites in re-emitted callers 525 -> 32.  Residue:
+   10 second-generation targets (next sweep), 24 far-call sites (liftlink
+   far-link capability TODO), INT vectors 21h/33h/10h/1Ah/60h/61h = the
+   platform-effect map for adapter binding.
+
+VERDICT (all byte-exact, full guest state + virtual time, per boundary):
+  * 300 driven boundaries END-TO-END: boot -> menu -> F1 -> fade -> briefing
+    -> click -> LEVEL LOAD (03E7 calibration) -> GAMEPLAY (mode 0D) — the
+    exact path that crashed and crawled live.  CLEAN.
+  * gameplay_settled / gameplay_start snapshots: CLEAN 60 boundaries each.
+  * VMless wall: HOLDS (0 interp_one sites, 202 modules).
+  * dos_re suite 449 passed; lint clean.
+  * Wall clock over the driven 300: oracle 282s vs VMless graph 147s — the
+    lifted graph is now ~1.9x FASTER than interpretation headless (coverage
+    instrumentation off in the production corpus; verification-tier only).
+  * Briefing garbage screen: the KNOWN deferred mid-frame raster-palette
+    artifact (display-only; state byte-exact) — properly solved at the video
+    adapter stage.
+
+Clock/demo note: the boundary definition changed (pass-counted, no
+mode-break) — old demos are void as expected; re-record after play.py is
+reconciled onto tick_clock.

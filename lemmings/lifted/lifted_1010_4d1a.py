@@ -17,14 +17,6 @@ ENTRY = (0x1010, 0x4D1A)
 SIGNATURE = bytes.fromhex('8d36780f33dbb95300f600807506')
 MAX_ITERATIONS = 120000  # runaway guard: fail loud, never hang
 
-BLOCK_COUNT = 9
-BLOCKS_SEEN = set()  # basic blocks that actually executed
-
-
-def coverage():
-    """(len(seen), total) — how much of the function a verify run exercised."""
-    return len(BLOCKS_SEEN), BLOCK_COUNT
-
 
 def lifted_1010_4d1a(cpu):
     """Lifted replacement for 1010:4D1A."""
@@ -41,7 +33,6 @@ def lifted_1010_4d1a(cpu):
     # targets — hook them by hand instead).
     for _guard in range(MAX_ITERATIONS):
         if bb == 0:
-            BLOCKS_SEEN.add(0)
             # 1010:4D1A  8d36780f     lea
             _o = 0x0F78
             s.si = _o
@@ -53,34 +44,34 @@ def lifted_1010_4d1a(cpu):
             s.bx = (_r & 0xFFFF) & 0xFFFF
             # 1010:4D20  b95300       mov r16,imm16
             s.cx = 0x0053
+            cpu.instruction_count += 3
             bb = 1
         elif bb == 1:
-            BLOCKS_SEEN.add(1)
             # 1010:4D23  f60080       grp3 rm8
             _o = (s.bx + s.si) & 0xFFFF
             _v = mem.rb(s.ds, _o)
             cpu.set_logic_flags(_v & 0x80, 8)
             # 1010:4D26  7506         jnz
+            cpu.instruction_count += 2
             bb = 4 if cpu.condition(0x5) else 2
         elif bb == 2:
-            BLOCKS_SEEN.add(2)
             # 1010:4D28  43           inc r16
             _old = s.bx
             _r = (_old + 1) & 0xFFFF
             cpu.set_incdec_flags(_old, _r, 16, dec=False)
             s.bx = _r
             # 1010:4D29  e2f8         loop
+            cpu.instruction_count += 2
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 1 if (s.cx != 0) else 3
         elif bb == 3:
-            BLOCKS_SEEN.add(3)
             # 1010:4D2B  b0ff         mov r8,imm8
             cpu.set_reg8(0, 0xFF)
             # 1010:4D2D  c3           ret
+            cpu.instruction_count += 2
             s.ip = cpu.pop()
             return
         elif bb == 4:
-            BLOCKS_SEEN.add(4)
             # 1010:4D2E  8a00         mov
             _o = (s.bx + s.si) & 0xFFFF
             cpu.set_reg8(0, mem.rb(s.ds, _o))
@@ -102,9 +93,9 @@ def lifted_1010_4d1a(cpu):
             cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(0, _r & 0xFF)
             # 1010:4D36  740a         jz
+            cpu.instruction_count += 5
             bb = 7 if cpu.condition(0x4) else 5
         elif bb == 5:
-            BLOCKS_SEEN.add(5)
             # 1010:4D38  0c80         or
             _a = cpu.get_reg8(0)
             _b = 0x80
@@ -120,19 +111,19 @@ def lifted_1010_4d1a(cpu):
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 8)
             # 1010:4D3E  7405         jz
+            cpu.instruction_count += 4
             bb = 8 if cpu.condition(0x4) else 6
         elif bb == 6:
-            BLOCKS_SEEN.add(6)
             # 1010:4D40  ebe6         jmp short
+            cpu.instruction_count += 1
             bb = 2
         elif bb == 7:
-            BLOCKS_SEEN.add(7)
             # 1010:4D42  c60086       mov rm8,imm8
             _o = (s.bx + s.si) & 0xFFFF
             mem.wb(s.ds, _o, 0x86)
+            cpu.instruction_count += 1
             bb = 8
         elif bb == 8:
-            BLOCKS_SEEN.add(8)
             # 1010:4D45  8ac3         mov
             cpu.set_reg8(0, cpu.get_reg8(3))
             # 1010:4D47  8d1e2e20     lea
@@ -141,8 +132,14 @@ def lifted_1010_4d1a(cpu):
             # 1010:4D4B  d7           xlat
             cpu.set_reg8(0, mem.rb(s.ds, (s.bx + (s.ax & 0xFF)) & 0xFFFF))
             # 1010:4D4C  c3           ret
+            cpu.instruction_count += 4
             s.ip = cpu.pop()
             return
     raise LiftRuntimeError(
         'lifted_1010_4d1a' + ' exceeded MAX_ITERATIONS (unbounded internal loop -- likely an environment wait; hook it by hand)')
+
+
+# Virtual-time preservation: this function accounts its own
+# instruction_count per block, so step() must not add its dispatch +1.
+lifted_1010_4d1a.owns_time = True
 

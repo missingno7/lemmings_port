@@ -17,14 +17,6 @@ ENTRY = (0x1010, 0x7900)
 SIGNATURE = bytes.fromhex('8cdd8b3e761f81c7722183c702be20d3')
 MAX_ITERATIONS = 215000  # runaway guard: fail loud, never hang
 
-BLOCK_COUNT = 3
-BLOCKS_SEEN = set()  # basic blocks that actually executed
-
-
-def coverage():
-    """(len(seen), total) — how much of the function a verify run exercised."""
-    return len(BLOCKS_SEEN), BLOCK_COUNT
-
 
 def lifted_1010_7900(cpu):
     """Lifted replacement for 1010:7900."""
@@ -41,7 +33,6 @@ def lifted_1010_7900(cpu):
     # targets — hook them by hand instead).
     for _guard in range(MAX_ITERATIONS):
         if bb == 0:
-            BLOCKS_SEEN.add(0)
             # 1010:7900  8cdd         mov rm16,sreg
             s.bp = (s.ds) & 0xFFFF
             # 1010:7902  8b3e761f     mov
@@ -149,9 +140,9 @@ def lifted_1010_7900(cpu):
                 cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 16)
             # 1010:795E  ba1300       mov r16,imm16
             s.dx = 0x0013
+            cpu.instruction_count += 36
             bb = 1
         elif bb == 1:
-            BLOCKS_SEEN.add(1)
             # 1010:7961  b90d00       mov r16,imm16
             s.cx = 0x000D
             # 1010:7964  f3a4         movs/cmps
@@ -168,14 +159,20 @@ def lifted_1010_7900(cpu):
             cpu.set_incdec_flags(_old, _r, 16, dec=True)
             s.dx = _r
             # 1010:796A  75f5         jnz
+            cpu.instruction_count += 5
             bb = 1 if cpu.condition(0x5) else 2
         elif bb == 2:
-            BLOCKS_SEEN.add(2)
             # 1010:796C  8edd         mov sreg,rm16
             cpu.set_sreg(3, s.bp)
             # 1010:796E  c3           ret
+            cpu.instruction_count += 2
             s.ip = cpu.pop()
             return
     raise LiftRuntimeError(
         'lifted_1010_7900' + ' exceeded MAX_ITERATIONS (unbounded internal loop -- likely an environment wait; hook it by hand)')
+
+
+# Virtual-time preservation: this function accounts its own
+# instruction_count per block, so step() must not add its dispatch +1.
+lifted_1010_7900.owns_time = True
 

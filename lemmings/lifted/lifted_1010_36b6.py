@@ -13,19 +13,11 @@ from dos_re.hooks import self_disable_if_patched
 from dos_re.hooks import call_installed_hook_like_near_call
 from dos_re.lift.runtime import (LiftRuntimeError, emulate_call, emulate_far_call,
                                  emulate_int, interp_one)
-LINKS = {"1010:368E": None, "1010:36AD": None, "1010:378A": None, "1010:37C2": None, "1010:3839": None, "1010:389F": None, "1010:796F": None, "1010:7C67": None}  # linked callees; bound by dos_re.lift.install.resolve_links
+LINKS = {"1010:1A7B": None, "1010:368E": None, "1010:36AD": None, "1010:378A": None, "1010:37C2": None, "1010:3839": None, "1010:389F": None, "1010:796F": None, "1010:7C67": None}  # linked callees; bound by dos_re.lift.install.resolve_links
 
 ENTRY = (0x1010, 0x36B6)
 SIGNATURE = bytes.fromhex('e8d5ffbf')
 MAX_ITERATIONS = 380000  # runaway guard: fail loud, never hang
-
-BLOCK_COUNT = 8
-BLOCKS_SEEN = set()  # basic blocks that actually executed
-
-
-def coverage():
-    """(len(seen), total) — how much of the function a verify run exercised."""
-    return len(BLOCKS_SEEN), BLOCK_COUNT
 
 
 def lifted_1010_36b6(cpu):
@@ -43,8 +35,8 @@ def lifted_1010_36b6(cpu):
     # targets — hook them by hand instead).
     for _guard in range(MAX_ITERATIONS):
         if bb == 0:
-            BLOCKS_SEEN.add(0)
             # 1010:36B6  e8d5ff       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x368E), LINKS["1010:368E"], 0x36B9)
             # 1010:36B9  bfcb0f       mov r16,imm16
             s.di = 0x0FCB
@@ -186,20 +178,21 @@ def lifted_1010_36b6(cpu):
             cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(0, _r & 0xFF)
             # 1010:3747  7406         jz
+            cpu.instruction_count += 50
             bb = 2 if cpu.condition(0x4) else 1
         elif bb == 1:
-            BLOCKS_SEEN.add(1)
             # 1010:3749  e82fe3       call
-            emulate_call(cpu, 0x1010, 0x1A7B, 0x374C)
+            cpu.instruction_count += 1
+            call_installed_hook_like_near_call(cpu, (0x1010, 0x1A7B), LINKS["1010:1A7B"], 0x374C)
             # 1010:374C  eb1c         jmp short
+            cpu.instruction_count += 1
             bb = 5
         elif bb == 2:
-            BLOCKS_SEEN.add(2)
             # 1010:374F  beeb10       mov r16,imm16
             s.si = 0x10EB
+            cpu.instruction_count += 1
             bb = 3
         elif bb == 3:
-            BLOCKS_SEEN.add(3)
             # 1010:3752  8a24         mov
             _o = (s.si) & 0xFFFF
             cpu.set_reg8(4, mem.rb(s.ds, _o))
@@ -224,48 +217,61 @@ def lifted_1010_36b6(cpu):
             _r = _a - _b
             cpu.set_sub_flags(_a, _b, _r, 16)
             # 1010:3763  7405         jz
+            cpu.instruction_count += 7
             bb = 5 if cpu.condition(0x4) else 4
         elif bb == 4:
-            BLOCKS_SEEN.add(4)
             # 1010:3765  e8ff44       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x7C67), LINKS["1010:7C67"], 0x3768)
             # 1010:3768  ebe8         jmp short
+            cpu.instruction_count += 1
             bb = 3
         elif bb == 5:
-            BLOCKS_SEEN.add(5)
             # 1010:376A  e81d00       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x378A), LINKS["1010:378A"], 0x376D)
             # 1010:376D  e8c900       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x3839), LINKS["1010:3839"], 0x3770)
             # 1010:3770  e84f00       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x37C2), LINKS["1010:37C2"], 0x3773)
             # 1010:3773  e82901       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x389F), LINKS["1010:389F"], 0x3776)
             # 1010:3776  e834ff       call
+            cpu.instruction_count += 1
             call_installed_hook_like_near_call(cpu, (0x1010, 0x36AD), LINKS["1010:36AD"], 0x3779)
             # 1010:3779  b90d00       mov r16,imm16
             s.cx = 0x000D
+            cpu.instruction_count += 1
             bb = 6
         elif bb == 6:
-            BLOCKS_SEEN.add(6)
             # 1010:377C  51           push r16
             cpu.push(s.cx)
             # 1010:377D  e8ef41       call
+            cpu.instruction_count += 2
             call_installed_hook_like_near_call(cpu, (0x1010, 0x796F), LINKS["1010:796F"], 0x3780)
             # 1010:3780  59           pop r16
             s.cx = cpu.pop()
             # 1010:3781  e2f9         loop
+            cpu.instruction_count += 2
             s.cx = (s.cx - 1) & 0xFFFF
             bb = 6 if (s.cx != 0) else 7
         elif bb == 7:
-            BLOCKS_SEEN.add(7)
             # 1010:3783  a1f01f       mov moffs
             s.ax = mem.rw(s.ds, 0x1FF0)
             # 1010:3786  a3e41f       mov moffs
             mem.ww(s.ds, 0x1FE4, s.ax)
             # 1010:3789  c3           ret
+            cpu.instruction_count += 3
             s.ip = cpu.pop()
             return
     raise LiftRuntimeError(
         'lifted_1010_36b6' + ' exceeded MAX_ITERATIONS (unbounded internal loop -- likely an environment wait; hook it by hand)')
+
+
+# Virtual-time preservation: this function accounts its own
+# instruction_count per block, so step() must not add its dispatch +1.
+lifted_1010_36b6.owns_time = True
 

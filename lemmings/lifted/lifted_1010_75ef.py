@@ -19,14 +19,6 @@ ENTRY = (0x1010, 0x75EF)
 SIGNATURE = bytes.fromhex('8b3e761f81c7421ee80800')
 MAX_ITERATIONS = 110000  # runaway guard: fail loud, never hang
 
-BLOCK_COUNT = 1
-BLOCKS_SEEN = set()  # basic blocks that actually executed
-
-
-def coverage():
-    """(len(seen), total) — how much of the function a verify run exercised."""
-    return len(BLOCKS_SEEN), BLOCK_COUNT
-
 
 def lifted_1010_75ef(cpu):
     """Lifted replacement for 1010:75EF."""
@@ -43,7 +35,6 @@ def lifted_1010_75ef(cpu):
     # targets — hook them by hand instead).
     for _guard in range(MAX_ITERATIONS):
         if bb == 0:
-            BLOCKS_SEEN.add(0)
             # 1010:75EF  8b3e761f     mov
             _o = 0x1F76
             s.di = (mem.rw(s.ds, _o)) & 0xFFFF
@@ -54,6 +45,7 @@ def lifted_1010_75ef(cpu):
             cpu.set_add_flags(_a, _b, _r, 16)
             s.di = (_r & 0xFFFF) & 0xFFFF
             # 1010:75F7  e80800       call
+            cpu.instruction_count += 3
             call_installed_hook_like_near_call(cpu, (0x1010, 0x7602), LINKS["1010:7602"], 0x75FA)
             # 1010:75FA  8b3e781f     mov
             _o = 0x1F78
@@ -101,8 +93,14 @@ def lifted_1010_75ef(cpu):
             # 1010:7628  1f           pop ds
             cpu.set_sreg(3, cpu.pop())
             # 1010:7629  c3           ret
+            cpu.instruction_count += 19
             s.ip = cpu.pop()
             return
     raise LiftRuntimeError(
         'lifted_1010_75ef' + ' exceeded MAX_ITERATIONS (unbounded internal loop -- likely an environment wait; hook it by hand)')
+
+
+# Virtual-time preservation: this function accounts its own
+# instruction_count per block, so step() must not add its dispatch +1.
+lifted_1010_75ef.owns_time = True
 

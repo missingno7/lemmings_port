@@ -19,14 +19,6 @@ ENTRY = (0x1010, 0x417B)
 SIGNATURE = bytes.fromhex('ac22c0740b')
 MAX_ITERATIONS = 55000  # runaway guard: fail loud, never hang
 
-BLOCK_COUNT = 3
-BLOCKS_SEEN = set()  # basic blocks that actually executed
-
-
-def coverage():
-    """(len(seen), total) — how much of the function a verify run exercised."""
-    return len(BLOCKS_SEEN), BLOCK_COUNT
-
 
 def lifted_1010_417b(cpu):
     """Lifted replacement for 1010:417B."""
@@ -43,7 +35,6 @@ def lifted_1010_417b(cpu):
     # targets — hook them by hand instead).
     for _guard in range(MAX_ITERATIONS):
         if bb == 0:
-            BLOCKS_SEEN.add(0)
             # 1010:417B  ac           stos/lods/scas
             cpu.string_op(0xAC, None, None)
             # 1010:417C  22c0         and
@@ -53,14 +44,15 @@ def lifted_1010_417b(cpu):
             cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(0, _r & 0xFF)
             # 1010:417E  740b         jz
+            cpu.instruction_count += 3
             bb = 2 if cpu.condition(0x4) else 1
         elif bb == 1:
-            BLOCKS_SEEN.add(1)
             # 1010:4180  50           push r16
             cpu.push(s.ax)
             # 1010:4181  56           push r16
             cpu.push(s.si)
             # 1010:4182  e88335       call
+            cpu.instruction_count += 3
             call_installed_hook_like_near_call(cpu, (0x1010, 0x7708), LINKS["1010:7708"], 0x4185)
             # 1010:4185  5e           pop r16
             s.si = cpu.pop()
@@ -72,12 +64,18 @@ def lifted_1010_417b(cpu):
             cpu.set_incdec_flags(_old, _r, 8, dec=False)
             cpu.set_reg8(4, _r)
             # 1010:4189  ebf0         jmp short
+            cpu.instruction_count += 4
             bb = 0
         elif bb == 2:
-            BLOCKS_SEEN.add(2)
             # 1010:418B  c3           ret
+            cpu.instruction_count += 1
             s.ip = cpu.pop()
             return
     raise LiftRuntimeError(
         'lifted_1010_417b' + ' exceeded MAX_ITERATIONS (unbounded internal loop -- likely an environment wait; hook it by hand)')
+
+
+# Virtual-time preservation: this function accounts its own
+# instruction_count per block, so step() must not add its dispatch +1.
+lifted_1010_417b.owns_time = True
 

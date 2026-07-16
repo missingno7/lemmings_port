@@ -17,14 +17,6 @@ ENTRY = (0x1010, 0x4BBE)
 SIGNATURE = bytes.fromhex('32dbebcf')
 MAX_ITERATIONS = 120000  # runaway guard: fail loud, never hang
 
-BLOCK_COUNT = 8
-BLOCKS_SEEN = set()  # basic blocks that actually executed
-
-
-def coverage():
-    """(len(seen), total) — how much of the function a verify run exercised."""
-    return len(BLOCKS_SEEN), BLOCK_COUNT
-
 
 def lifted_1010_4bbe(cpu):
     """Lifted replacement for 1010:4BBE."""
@@ -41,7 +33,6 @@ def lifted_1010_4bbe(cpu):
     # targets — hook them by hand instead).
     for _guard in range(MAX_ITERATIONS):
         if bb == 0:
-            BLOCKS_SEEN.add(0)
             # 1010:4B91  c60420       mov rm8,imm8
             _o = (s.si) & 0xFFFF
             mem.wb(s.ds, _o, 0x20)
@@ -54,9 +45,9 @@ def lifted_1010_4bbe(cpu):
             _r = _a ^ _b
             cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(4, _r & 0xFF)
+            cpu.instruction_count += 3
             bb = 1
         elif bb == 1:
-            BLOCKS_SEEN.add(1)
             # 1010:4B9A  fec4         grp4
             _old = cpu.get_reg8(4)
             _r = (_old + 1) & 0xFF
@@ -69,9 +60,9 @@ def lifted_1010_4bbe(cpu):
             cpu.set_sub_flags(_a, _b, _r, 8)
             cpu.set_reg8(0, _r & 0xFF)
             # 1010:4B9E  73fa         jnb
+            cpu.instruction_count += 3
             bb = 1 if cpu.condition(0x3) else 2
         elif bb == 2:
-            BLOCKS_SEEN.add(2)
             # 1010:4BA0  040a         add
             _a = cpu.get_reg8(0)
             _b = 0xA
@@ -90,9 +81,9 @@ def lifted_1010_4bbe(cpu):
             cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(4, _r & 0xFF)
             # 1010:4BA6  7508         jnz
+            cpu.instruction_count += 4
             bb = 5 if cpu.condition(0x5) else 3
         elif bb == 3:
-            BLOCKS_SEEN.add(3)
             # 1010:4BA8  22db         and
             _a = cpu.get_reg8(3)
             _b = cpu.get_reg8(3)
@@ -100,15 +91,15 @@ def lifted_1010_4bbe(cpu):
             cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(3, _r & 0xFF)
             # 1010:4BAA  7504         jnz
+            cpu.instruction_count += 2
             bb = 5 if cpu.condition(0x5) else 4
         elif bb == 4:
-            BLOCKS_SEEN.add(4)
             # 1010:4BAC  b420         mov r8,imm8
             cpu.set_reg8(4, 0x20)
             # 1010:4BAE  eb08         jmp short
+            cpu.instruction_count += 2
             bb = 6
         elif bb == 5:
-            BLOCKS_SEEN.add(5)
             # 1010:4BB0  80c430       grp1 rm8,imm8
             _a = cpu.get_reg8(4)
             _b = 0x30
@@ -128,9 +119,9 @@ def lifted_1010_4bbe(cpu):
             _r = (_old + 1) & 0xFFFF
             cpu.set_incdec_flags(_old, _r, 16, dec=False)
             s.si = _r
+            cpu.instruction_count += 4
             bb = 6
         elif bb == 6:
-            BLOCKS_SEEN.add(6)
             # 1010:4BB8  0430         add
             _a = cpu.get_reg8(0)
             _b = 0x30
@@ -146,10 +137,10 @@ def lifted_1010_4bbe(cpu):
             cpu.set_incdec_flags(_old, _r, 16, dec=False)
             s.si = _r
             # 1010:4BBD  c3           ret
+            cpu.instruction_count += 4
             s.ip = cpu.pop()
             return
         elif bb == 7:
-            BLOCKS_SEEN.add(7)
             # 1010:4BBE  32db         xor
             _a = cpu.get_reg8(3)
             _b = cpu.get_reg8(3)
@@ -157,7 +148,13 @@ def lifted_1010_4bbe(cpu):
             cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(3, _r & 0xFF)
             # 1010:4BC0  ebcf         jmp short
+            cpu.instruction_count += 2
             bb = 0
     raise LiftRuntimeError(
         'lifted_1010_4bbe' + ' exceeded MAX_ITERATIONS (unbounded internal loop -- likely an environment wait; hook it by hand)')
+
+
+# Virtual-time preservation: this function accounts its own
+# instruction_count per block, so step() must not add its dispatch +1.
+lifted_1010_4bbe.owns_time = True
 
