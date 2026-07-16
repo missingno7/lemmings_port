@@ -43,7 +43,7 @@ def lifted_1010_7ce6(cpu, bb=0):
             s.ax = mem.rw(s.ds, 0x1FF0)
             cpu.instruction_count += 1
             if cpu.boundary_hook is not None:
-                cpu.boundary_hook(cpu, 0x1010, 0x7CE9)
+                cpu.boundary_hook(cpu, 0x1010, 0x7CE6, 0x7CE9)
             bb = 1
         elif bb == 1:
             # 1010:7CE9  a3e41f       mov moffs

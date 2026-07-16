@@ -101,3 +101,22 @@ def is_input_wait(addr: tuple[int, int]) -> bool:
 
     return addr in INPUT_WAIT_HEADS
 
+#: Head KINDS — how the clock paces each head (owner-reported menu-pacing
+#: defect, 2026-07-16: uniform pass costs let the menu loop iterate ~128x per
+#: presented frame, so one arrow tap stepped the episode selector dozens of
+#: times and menu animation ran fast):
+#:   frame_gate   one pass IS one frame/tick (menu scroller pass, gameplay
+#:                tick gate): the boundary parks on the FIRST pass.
+#:   pacing_spin  a delay/poll iteration; many passes make up one frame: each
+#:                pass costs one quota unit (the v1-calibrated 128/boundary).
+HEAD_KINDS: dict[tuple[int, int], str] = {
+    (0x1010, 0x7CE6): "frame_gate",     # menu scroller pass (one per menu frame)
+    (0x1010, 0x0171): "frame_gate",     # gameplay tick gate (one per tick)
+    (0x1010, 0x46D7): "pacing_spin",
+    (0x1010, 0x04AA): "pacing_spin",
+    (0x1010, 0x04BA): "pacing_spin",
+    (0x1010, 0x4453): "pacing_spin",
+    (0x1010, 0x4660): "pacing_spin",
+    (0x1010, 0x47A9): "pacing_spin",
+    (0x1010, 0x47B1): "pacing_spin",
+}

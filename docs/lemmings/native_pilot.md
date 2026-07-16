@@ -806,3 +806,34 @@ proven oracle-identical (byte-identity + demo ORACLE-CLEAN).  Step 6 begins:
 the CPUless analyses operate on the IR — register/flag liveness, stack
 effects, call-signature inference — alongside scheduler-effect recognition
 to dissolve the 4-function keep-interpreted queue.
+
+## MENU PACING FIX + per-head park costs (owner report, 2026-07-16)
+
+Owner testing play_vmless: menu animation paced wrong and holding an arrow to
+change the rating "jumped from first to last instantly."  Root cause: the
+tick clock charged EVERY boundary head a uniform 1-pass cost, so the menu's
+per-frame scroller pass (1010:7CE6) and its input-poll spin (1010:46D7) were
+paced identically — the boundary spanned ~128 scroller frames, and one held
+arrow was sampled dozens of times per presented frame.
+
+Fix (generic clock capability): input_waits.HEAD_KINDS classifies each head —
+`frame_gate` (one pass IS one frame/tick: 7CE6 menu scroller, 0171 gameplay
+tick) vs `pacing_spin` (a delay/poll iteration; 46D7 and the calibration /
+debrief waits).  tick_clock._park_costs charges a frame_gate head the WHOLE
+per-boundary quota (parks on its FIRST pass — one menu frame / one game tick
+per boundary, the original cadence) and a pacing_spin head 1 unit.  The
+emitted boundary observer now passes the head identity (4-arg ABI:
+cpu.boundary_hook(cpu, head_cs, head_ip, resume_ip)) so the clock applies the
+right cost per head.
+
+Validated on the oracle (this demo, demo_lemmings_20260716_122445): the main
+menu renders correctly and the rating selector steps Fun -> TRICKY under the
+recorded arrow taps (NOT jumped to last); the demo reaches a Tricky gameplay
+level.  70 menu boundaries now replay in ~11s (frame-gated) vs a prior
+timeout.
+
+Palette note (owner): the level-entry / "TRICKY" briefing shows a wrong
+palette on half the screen — the KNOWN deferred mid-frame palette-switch
+artifact (display-only; guest state stays byte-exact, both demo differentials
+pass through it).  Proper fix is per-scanline palette at the VIDEO ADAPTER
+stage, not the reverted raster prototype.

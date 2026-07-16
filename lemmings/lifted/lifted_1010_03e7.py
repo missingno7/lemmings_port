@@ -252,7 +252,7 @@ def lifted_1010_03e7(cpu, bb=0):
             cpu.set_sub_flags(_a, _b, _r, 8)
             cpu.instruction_count += 1
             if cpu.boundary_hook is not None:
-                cpu.boundary_hook(cpu, 0x1010, 0x04AF)
+                cpu.boundary_hook(cpu, 0x1010, 0x04AA, 0x04AF)
             bb = 19
         elif bb == 19:
             # 1010:04AF  75f9         jnz
@@ -287,7 +287,7 @@ def lifted_1010_03e7(cpu, bb=0):
             cpu.set_sub_flags(_a, _b, _r, 8)
             cpu.instruction_count += 1
             if cpu.boundary_hook is not None:
-                cpu.boundary_hook(cpu, 0x1010, 0x04BF)
+                cpu.boundary_hook(cpu, 0x1010, 0x04BA, 0x04BF)
             bb = 24
         elif bb == 24:
             # 1010:04BF  75f5         jnz

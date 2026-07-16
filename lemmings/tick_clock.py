@@ -67,6 +67,16 @@ def _sentinel_keys() -> tuple[tuple[int, int], ...]:
 SENTINEL_KEYS: tuple[tuple[int, int], ...] = _sentinel_keys()
 
 
+def _park_costs(quota: int) -> dict[tuple[int, int], int]:
+    """Per-head quota cost (input_waits.HEAD_KINDS): a frame_gate head
+    consumes the WHOLE quota (the boundary parks on its first pass — one
+    menu frame / one game tick per boundary, the original pacing); a
+    pacing_spin head costs one unit (128 delay iterations per boundary)."""
+    from lemmings.input_waits import HEAD_KINDS
+    return {k: (quota if HEAD_KINDS.get(k) == "frame_gate" else 1)
+            for k in SENTINEL_KEYS}
+
+
 def boundary_shadowed_entries(lift_dir):
     """Entries whose lifted body would SHADOW a boundary — must not be installed
     as lifted replacements (any VMless/CPUless candidate).
@@ -125,10 +135,11 @@ def ensure_boundary_sentinels(rt) -> None:
     # that takes it to zero parks exactly there.  Reset by advance_boundary.
     rt._lem_passes_left = [1]
     passes_left = rt._lem_passes_left
+    costs = _park_costs(PASSES_PER_BOUNDARY)
     for key in SENTINEL_KEYS:
-        def sentinel(cpu):
+        def sentinel(cpu, _cost=costs[key]):
             interpret_current_instruction_without_hook(cpu)
-            passes_left[0] -= 1
+            passes_left[0] -= _cost
             if passes_left[0] <= 0:
                 raise _BoundaryReached
 
@@ -163,10 +174,12 @@ def ensure_boundary_observer_hook(rt) -> None:
         rt._lem_passes_left = [1]
     passes_left = rt._lem_passes_left
 
-    def boundary_hook(cpu, resume_cs, resume_ip):
-        passes_left[0] -= 1
+    costs = _park_costs(PASSES_PER_BOUNDARY)
+
+    def boundary_hook(cpu, head_cs, head_ip, resume_ip):
+        passes_left[0] -= costs.get((head_cs, head_ip), 1)
         if passes_left[0] <= 0:
-            cpu.s.cs = resume_cs & 0xFFFF
+            cpu.s.cs = head_cs & 0xFFFF
             cpu.s.ip = resume_ip & 0xFFFF
             raise _BoundaryReached
 

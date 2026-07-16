@@ -143,3 +143,29 @@ def load_lemmings_snapshot(
     game_root: str | Path | None = None,
 ) -> Runtime:
     return load_snapshot(exe_path, snapshot_dir, game_root=game_root)
+
+
+#: PKLITE boot-time stack segment — the loader/self-extraction phase.  The
+#: VMless wall holds only FROM the canonical post-decompression entry (the
+#: game code segment reached with the game's own stack); the PKLITE
+#: self-extractor is the loader that materializes the original game image, not
+#: part of the recovered runtime (docs/lemmings/native_pilot.md).
+_PKLITE_BOOT_SS = 0x180F
+
+
+def run_to_canonical_entry(rt: Runtime, *, max_steps: int = 80_000_000) -> int:
+    """Advance the interpreter (the loader/oracle) from a PKLITE-stage state to
+    the canonical post-decompression entry — the game code segment (CS=0x1010)
+    reached with the game's own stack — and return the instruction count spent.
+
+    A no-op when the runtime is already past decompression (e.g. a mid-game
+    snapshot).  This is where a strict VMless candidate arms its wall: the
+    loader phase interprets the self-extractor; everything after is the
+    recovered corpus."""
+    cpu = rt.cpu
+    start = cpu.instruction_count
+    for _ in range(max_steps):
+        if (cpu.s.cs & 0xFFFF) == CODE_SEG and (cpu.s.ss & 0xFFFF) != _PKLITE_BOOT_SS:
+            return cpu.instruction_count - start
+        cpu.step()
+    raise RuntimeError("never reached the canonical post-decompression entry")

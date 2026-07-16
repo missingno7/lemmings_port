@@ -21,7 +21,7 @@ MAX_ITERATIONS = 165000  # runaway guard: fail loud, never hang
 #: boundary-park resume entries (head successors + every call-site
 #: continuation — the unwind re-entry rule): address -> dispatch
 #: block index; the installer registers re-entry hooks at each.
-RESUME_ENTRIES = {"1010:4C63": 2, "1010:4C75": 5}
+RESUME_ENTRIES = {"1010:4C63": 2, "1010:4C70": 4, "1010:4C75": 5}
 
 
 def lifted_1010_4c47(cpu, bb=0):

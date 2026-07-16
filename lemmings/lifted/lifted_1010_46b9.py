@@ -21,7 +21,7 @@ MAX_ITERATIONS = 140000  # runaway guard: fail loud, never hang
 #: boundary-park resume entries (head successors + every call-site
 #: continuation — the unwind re-entry rule): address -> dispatch
 #: block index; the installer registers re-entry hooks at each.
-RESUME_ENTRIES = {"1010:46D2": 4, "1010:46D8": 6, "1010:46E9": 10}
+RESUME_ENTRIES = {"1010:46D2": 4, "1010:46D7": 5, "1010:46D8": 6, "1010:46E9": 10}
 
 
 def lifted_1010_46b9(cpu, bb=0):
@@ -95,7 +95,7 @@ def lifted_1010_46b9(cpu, bb=0):
             cpu.set_reg8(0, _val)
             cpu.instruction_count += 1
             if cpu.boundary_hook is not None:
-                cpu.boundary_hook(cpu, 0x1010, 0x46D8)
+                cpu.boundary_hook(cpu, 0x1010, 0x46D7, 0x46D8)
             bb = 6
         elif bb == 6:
             # 1010:46D8  a801         test al,imm8

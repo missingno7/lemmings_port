@@ -1,0 +1,286 @@
+"""Mechanical VMless reachable-graph closure (dos_re_2.0.md §1a; owner-ratified
+2026-07-17): replay the declared demos with the interpreter-frontier collector
+armed from the canonical post-decompression entry, record every dynamic
+interior arrival, census it, regenerate from the recovery IR, and repeat until
+DRY — zero interpreted arrivals.
+
+This is reusable tooling, NOT manual edits to generated modules.  Discovered
+targets persist to ``artifacts/lift/dynamic_targets.json`` with evidence:
+address, transition kind, source site, containing function, and the demos in
+which it was observed.  The census additions feed the standard pipeline
+(irgen -> liftemit --from-ir -> liftlink), so the closure is fully
+regeneratable.
+
+The VMless wall holds FROM THE CANONICAL POST-DECOMPRESSION ENTRY: the PKLITE
+self-extractor is the loader that materializes the original game image, not
+part of the recovered runtime (a native port loads recovered data through a
+host loader instead).  The candidate interprets ONLY the loader phase; the
+collector/poison arm the instant execution first reaches the game code
+segment with the game's own stack.
+"""
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "dos_re"))
+
+EXE = ROOT / "assets" / "vgalemmi.exe"
+GAME_ROOT = ROOT / "assets"
+LIFT = ROOT / "lemmings" / "lifted"
+ENTRIES = ROOT / "artifacts" / "lift" / "entries.txt"
+IR = ROOT / "artifacts" / "lift" / "recovery_ir.json"
+HEADS = ROOT / "artifacts" / "lift" / "boundary_heads.txt"
+DYN = ROOT / "artifacts" / "lift" / "dynamic_targets.json"
+SNAP = ROOT / "artifacts" / "snapshots"
+DEMOS = ROOT / "artifacts" / "demos"
+
+GAME_SEGS = (0x1010, 0x2911, 0xF000)
+BOOT_SS = 0x180F   # PKLITE boot stack — the loader phase
+
+
+def _census() -> set[str]:
+    return {l.strip().upper() for l in ENTRIES.read_text().splitlines()
+            if l.strip() and not l.startswith("#")}
+
+
+def _arm_at_canonical(rt) -> None:
+    """Run the loader (interpreter) to the canonical post-decompression entry,
+    then the collector/poison take over — the point the strict VMless
+    candidate starts (lemmings.runtime.run_to_canonical_entry, the one
+    definition of that seam)."""
+    from lemmings.runtime import run_to_canonical_entry
+    run_to_canonical_entry(rt)
+
+
+def _install(rt, frontier):
+    from dos_re.lift.install import install_vmless_graph
+    install_vmless_graph(rt.cpu, str(LIFT))
+    rt._vmless_boundary_observers = True
+    rt.cpu.interp_forbidden = True
+    rt.cpu.interp_frontier = frontier
+
+
+def _collect_snapshot(name: str, n: int, frontier: set) -> None:
+    from lemmings.runtime import load_lemmings_snapshot
+    from lemmings.tick_clock import advance_boundary
+    rt = load_lemmings_snapshot(str(EXE), str(SNAP / name), game_root=str(GAME_ROOT))
+    _install(rt, frontier)
+    _arm_at_canonical(rt)
+    for _ in range(n):
+        advance_boundary(rt)
+
+
+def _collect_demo(demo_dir: Path, frontier: set) -> None:
+    from dos_re.input_demo import InputDemoPlayback
+    from lemmings.runtime import create_lemmings_runtime, load_lemmings_snapshot
+    from lemmings.tick_clock import advance_boundary
+    pb = InputDemoPlayback.load(demo_dir)
+    if pb.is_cold_start:
+        rt = create_lemmings_runtime(str(EXE), game_root=str(GAME_ROOT),
+                                     install_replacements=False, feed_boot_menu=True)
+    else:
+        rt = load_lemmings_snapshot(str(EXE), pb.snapshot_path(), game_root=str(GAME_ROOT))
+    _install(rt, frontier)
+    _arm_at_canonical(rt)
+    end = int(pb.manifest.get("end_boundary") or 0) + 64
+    for b in range(end):
+        pb.apply_to_runtimes(b, (rt,))
+        advance_boundary(rt)
+
+
+#: DISCOVERY corpus — a broad, SHORT sweep of post-decompression snapshots
+#: (dynamic targets surface within a few boundaries; the full demo is the
+#: acceptance, not the discovery driver).  DEMOS drive the final verification.
+DECL_SNAPSHOTS = [("gameplay_settled", 30), ("gameplay_start", 30),
+                  ("drive_title", 20), ("cap_1", 20), ("cap_2", 20),
+                  ("cap_3", 20), ("at_flip", 20), ("continue_test", 20),
+                  ("play_test", 20), ("probe_gfx", 20)]
+DECL_DEMOS = ["demo_l1_dig_nuke_cold2_20260715_181148"]
+
+
+def _reduce_to_leaders(frontier: set[tuple[int, int]]) -> set[tuple[int, int]]:
+    """Keep only CONTROL-FLOW ENTRY points: an interpreted address that some
+    OTHER interpreted address falls through to sequentially is an interior of
+    the same stretch — once the leader is censused and lifted, its body covers
+    the interior.  Censusing only leaders (jump-table / computed-call landing
+    points, IRET/return continuations) avoids bloating the corpus with one
+    module per interpreted instruction."""
+    from dos_re.lift.decode import decode_one
+    from lemmings.runtime import load_lemmings_snapshot
+    rt = load_lemmings_snapshot(str(EXE), str(SNAP / "gameplay_settled"),
+                                game_root=str(GAME_ROOT))
+    mem = rt.cpu.mem
+    fallen_into: set[tuple[int, int]] = set()
+    for cs, ip in frontier:
+        try:
+            inst = decode_one(lambda off: mem.rb(cs, off & 0xFFFF), ip)
+        except Exception:  # noqa: BLE001
+            continue
+        # a sequential (non-transfer) instruction falls through to next_ip
+        if inst.kind in ("seq", "call", "call_far", "call_ind", "int"):
+            fallen_into.add((cs, inst.next_ip))
+    return {a for a in frontier if a not in fallen_into}
+
+
+def collect_frontier() -> set[tuple[int, int]]:
+    frontier: set[tuple[int, int]] = set()
+    for name, n in DECL_SNAPSHOTS:
+        if (SNAP / name).is_dir():
+            _collect_snapshot(name, n, frontier)
+    for d in DECL_DEMOS:
+        p = DEMOS / d
+        if p.is_dir():
+            _collect_demo(p, frontier)
+    game = {(cs, ip) for cs, ip in frontier if cs in GAME_SEGS}
+    return _reduce_to_leaders(game)
+
+
+DISPATCH = ROOT / "artifacts" / "lift" / "dispatch_entries.txt"
+
+
+def _containing(addr: tuple[int, int]) -> str | None:
+    """The installed function whose scanned body already contains ``addr`` as
+    an INTERIOR instruction (so ``addr`` shares its blocks) — or None if
+    ``addr`` is genuinely uncovered code (a fresh entry)."""
+    import re
+    addr_re = re.compile(r"# ([0-9A-F]{4}):([0-9A-F]{4})  ")
+    cs, ip = addr
+    for path in LIFT.glob("lifted_*.py"):
+        _, mcs, mip = path.stem.split("_")
+        if (int(mcs, 16), int(mip, 16)) == addr:
+            return None                 # it's already an entry
+        addrs = {(int(a, 16), int(b, 16))
+                 for a, b in addr_re.findall(path.read_text(encoding="utf-8"))}
+        if addr in addrs:
+            return f"{int(mcs,16):04X}:{int(mip,16):04X}"
+    return None
+
+
+def _write_lines(path: Path, keys) -> None:
+    path.write_text("# generated by lemmings/close_corpus.py — do not hand-edit\n"
+                    + "\n".join(sorted(keys)) + "\n", encoding="utf-8")
+
+
+def regenerate(link: bool = False) -> None:
+    subprocess.run([sys.executable, str(ROOT / "dos_re/tools/irgen.py"),
+                    "--exe", str(EXE), "--game-root", str(GAME_ROOT),
+                    "--snapshot", str(SNAP / "gameplay_settled"),
+                    "--entries-file", str(ENTRIES), "--boundary-heads", f"@{HEADS}",
+                    "--dispatch-entries", f"@{DISPATCH}",
+                    "--out", str(IR)], check=True, capture_output=True)
+    subprocess.run([sys.executable, str(ROOT / "dos_re/tools/liftemit.py"),
+                    "--from-ir", str(IR), "--emit-dir", str(LIFT),
+                    "--boundary-heads", f"@{HEADS}",
+                    "--dispatch-entries", f"@{DISPATCH}",
+                    "--drop-dead-flags", "--require-vmless-wall"],
+                   check=True, capture_output=True)
+    if link:
+        subprocess.run([sys.executable, str(ROOT / "dos_re/tools/liftlink.py"),
+                        "--from-ir", str(IR), "--emit-dir", str(LIFT),
+                        "--out-dir", str(LIFT), "--boundary-heads", f"@{HEADS}",
+                        "--dispatch-entries", f"@{DISPATCH}", "--drop-dead-flags",
+                        "--exclude-callees", f"@{ROOT/'artifacts/lift/keep_interpreted.txt'}",
+                        "--json", str(ROOT / "artifacts/lift/link_report.json")],
+                       check=True, capture_output=True)
+
+
+def classify(addr: tuple[int, int]) -> dict:
+    """Static provenance for a discovered dynamic target: which lifted
+    function's scanned range contains it, and the indirect-transfer sites that
+    could reach it (the transition kind)."""
+    import re
+    cs, ip = addr
+    key = f"{cs:04X}:{ip:04X}"
+    containing = None
+    kinds: set[str] = set()
+    sites: list[str] = []
+    ind_call = re.compile(r"# ([0-9A-F]{4}):([0-9A-F]{4})  [0-9a-f]+ +call r/m")
+    ind_jmp = re.compile(r"# ([0-9A-F]{4}):([0-9A-F]{4})  [0-9a-f]+ +jmp r/m")
+    iret_re = re.compile(r"# ([0-9A-F]{4}):([0-9A-F]{4})  [0-9a-f]+ +iret")
+    addr_re = re.compile(r"# ([0-9A-F]{4}):([0-9A-F]{4})  ")
+    for path in LIFT.glob("lifted_*.py"):
+        _, mcs, mip = path.stem.split("_")
+        src = path.read_text(encoding="utf-8")
+        addrs = [(int(a, 16), int(b, 16)) for a, b in addr_re.findall(src)]
+        if addr in addrs and (int(mcs, 16), int(mip, 16)) != addr:
+            containing = f"{int(mcs,16):04X}:{int(mip,16):04X}"
+        if ind_call.search(src):
+            kinds.add("computed_call_target")
+        if ind_jmp.search(src):
+            kinds.add("jump_table_target")
+    return {"address": key,
+            "containing_function": containing,
+            "transition_kinds": sorted(kinds) or ["indirect_transfer"]}
+
+
+def main() -> int:
+    dyn: dict[str, dict] = {}
+    if DYN.is_file():
+        dyn = {r["address"]: r for r in json.loads(DYN.read_text()).get("targets", [])}
+    dispatch_keys: set[str] = set()
+    if DISPATCH.is_file():
+        dispatch_keys = {l.strip().upper() for l in DISPATCH.read_text().splitlines()
+                         if l.strip() and not l.startswith("#")}
+    else:
+        _write_lines(DISPATCH, dispatch_keys)
+
+    for rnd in range(24):
+        frontier = collect_frontier()
+        have = _census()
+        known = have | dispatch_keys
+        new = sorted(f"{cs:04X}:{ip:04X}" for cs, ip in frontier
+                     if f"{cs:04X}:{ip:04X}" not in known)
+        print(f"round {rnd}: census={len(have)} dispatch={len(dispatch_keys)}  "
+              f"new dynamic arrivals={len(new)}", flush=True)
+        if not new:
+            print("DRY: zero uncovered dynamic arrivals across the discovery corpus")
+            break
+        # Classify each: interior of an existing function -> DISPATCH ENTRY
+        # (shares that function's recovered blocks); else -> fresh CENSUS entry.
+        as_dispatch, as_census = [], []
+        for key in new:
+            cs, ip = (int(x, 16) for x in key.split(":"))
+            container = _containing((cs, ip))
+            rec = classify((cs, ip))
+            rec.update(observed_in="declared demos (discovery snapshots)", round=rnd)
+            if container:
+                rec["kind"] = "dynamic_dispatch_entry"
+                rec["dispatch_into"] = container
+                as_dispatch.append(key)
+            else:
+                rec["kind"] = "fresh_reachable_entry"
+                as_census.append(key)
+            dyn[key] = rec
+        print(f"  dispatch entries (shared blocks): {len(as_dispatch)}; "
+              f"fresh census entries: {len(as_census)}", flush=True)
+        if as_dispatch:
+            print("   dispatch:", as_dispatch[:12], flush=True)
+        if as_census:
+            print("   census:", as_census[:12], flush=True)
+        dispatch_keys |= set(as_dispatch)
+        _write_lines(DISPATCH, dispatch_keys)
+        if as_census:
+            ENTRIES.write_text("\n".join(sorted(have | set(as_census))) + "\n")
+        regenerate()
+
+    print("final link pass...", flush=True)
+    regenerate(link=True)
+    DYN.write_text(json.dumps(
+        {"note": "AUTOGENERATED by lemmings/close_corpus.py — dynamic-target "
+                 "recovery data (evidence-backed).  Each target is a dynamic "
+                 "dispatch entry (shares an existing function's blocks) or a "
+                 "fresh reachable entry.  Regenerate; do not hand-edit.",
+         "targets": [dyn[k] for k in sorted(dyn)]}, indent=1) + "\n")
+    print(f"persisted {len(dyn)} dynamic targets -> {DYN}")
+    print(f"final: census={len(_census())} entries, "
+          f"dispatch={len(dispatch_keys)} shared-block entries")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

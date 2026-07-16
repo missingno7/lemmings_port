@@ -4,6 +4,14 @@ tick-v1 clock.  DOS_RE 2.0 stage 1 (dos_re/docs/dos_re_2.0.md): the VM
 detachment.  The CPU carrier and the historical DOS memory model are still
 present.
 
+SCOPE (precise): the VMless wall holds FROM THE CANONICAL POST-DECOMPRESSION
+ENTRY.  The original executable is PKLITE-packed; that self-extractor is the
+LOADER that materializes the game image (a native port loads recovered data
+through a host loader instead) and is interpreted, not part of the recovered
+runtime.  This runner is NOT VMless from process start; it is VMless from the
+moment the game code segment is first entered with the game's own stack
+(lemmings.runtime.run_to_canonical_entry).
+
 THE RUNNER NAMING CONTRACT (dos_re_2.0.md §1a — hard execution walls):
 this runner is named for the wall its artifacts satisfy.  play_cpuless.py
 will be the output of the automated CPUless transformation and
