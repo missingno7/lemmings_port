@@ -69,7 +69,7 @@ CODE_SEG = 0x1010
 # The proof passes whose ORACLE_PASSING routines are auto-installed as hybrid
 # replacements (native-recovery pilot — every one verified byte-exact vs the
 # oracle).  Emitted modules live in lemmings/lifted/.
-_LIFT_DIR = Path(__file__).resolve().parent / "lifted"
+_LIFT_DIR = Path(__file__).resolve().parent / "lifted" / "functions"
 _LIFT_MANIFESTS = tuple(
     Path(__file__).resolve().parents[1] / "artifacts" / "lift" / m
     for m in ("manifest_fulldrive.json", "manifest_gameplay.json",

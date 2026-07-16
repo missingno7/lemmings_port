@@ -1,4 +1,4 @@
-"""Loader for the structured recovery facts (lemmings/recovery_facts.json).
+"""Loader for the structured recovery facts (lemmings/recovery_facts/recovery_facts.json).
 
 The 2.0 rule (dos_re/docs/dos_re_2.0.md §3): game-specific knowledge lives in
 explicit, evidence-backed, versioned declarations that the PIPELINE consumes —
@@ -17,7 +17,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-_FACTS_PATH = Path(__file__).resolve().parent / "recovery_facts.json"
+_FACTS_PATH = (Path(__file__).resolve().parent / "recovery_facts"
+               / "recovery_facts.json")
 
 
 def load_facts() -> dict:

@@ -65,7 +65,7 @@ from lemmings.runtime import create_lemmings_runtime, load_lemmings_snapshot  # 
 from lemmings import render as lemmings_render  # noqa: E402
 from lemmings import tick_clock  # noqa: E402
 
-LIFT_DIR = ROOT / "lemmings" / "lifted"
+LIFT_DIR = ROOT / "lemmings" / "lifted" / "functions"
 
 
 def _install_vmless(rt) -> dict:

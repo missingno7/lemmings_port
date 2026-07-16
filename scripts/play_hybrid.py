@@ -6,7 +6,7 @@ start while any reachable routine is configured for interpreted execution —
 the VMless wall means interpretation is impossible, not merely uncommon.
 This runner is the permitted escape hatch for transitional and diagnostic
 sessions: it installs the lifted graph MINUS the declared keep-interpreted
-set (lemmings/recovery_facts.json — the automation-gap queue) and observes
+set (lemmings/recovery_facts/recovery_facts.json — the automation-gap queue) and observes
 boundaries with interpreter sentinels.  Every session it runs is a reminder
 that the queue is not empty; the goal state is that this file is never
 needed.
@@ -33,7 +33,7 @@ from lemmings.facts import vmless_skip_set  # noqa: E402
 from lemmings import render as lemmings_render  # noqa: E402
 from lemmings import tick_clock  # noqa: E402
 
-LIFT_DIR = ROOT / "lemmings" / "lifted"
+LIFT_DIR = ROOT / "lemmings" / "lifted" / "functions"
 
 
 def _install_hybrid(rt) -> tuple[dict, set]:

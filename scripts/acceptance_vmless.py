@@ -32,7 +32,7 @@ from lemmings.runtime import create_lemmings_runtime, load_lemmings_snapshot  # 
 from lemmings.facts import vmless_skip_set  # noqa: E402
 from lemmings import tick_clock  # noqa: E402
 
-LIFT_DIR = ROOT / "lemmings" / "lifted"
+LIFT_DIR = ROOT / "lemmings" / "lifted" / "functions"
 DEMO = ROOT / "artifacts" / "demos" / "demo_l1_dig_nuke_cold2_20260715_181148"
 
 

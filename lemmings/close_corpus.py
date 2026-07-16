@@ -31,7 +31,7 @@ sys.path.insert(0, str(ROOT / "dos_re"))
 
 EXE = ROOT / "assets" / "vgalemmi.exe"
 GAME_ROOT = ROOT / "assets"
-LIFT = ROOT / "lemmings" / "lifted"
+LIFT = ROOT / "lemmings" / "lifted" / "functions"
 ENTRIES = ROOT / "artifacts" / "lift" / "entries.txt"
 IR = ROOT / "artifacts" / "lift" / "recovery_ir.json"
 HEADS = ROOT / "artifacts" / "lift" / "boundary_heads.txt"

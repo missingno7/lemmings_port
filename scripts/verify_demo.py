@@ -45,7 +45,7 @@ from lemmings import tick_clock  # noqa: E402
 
 EXE = ROOT / "assets" / "vgalemmi.exe"
 GAME_ROOT = ROOT / "assets"
-LIFT_DIR = ROOT / "lemmings" / "lifted"
+LIFT_DIR = ROOT / "lemmings" / "lifted" / "functions"
 
 
 def _digest(rt) -> str:

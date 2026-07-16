@@ -39,11 +39,11 @@ def _entries_file() -> Path:
     """The census entry list.  Prefer a committed one; fall back to deriving it
     from the on-disk lifted modules (their filenames ARE the entries)."""
     for cand in (ROOT / "artifacts" / "lift" / "entries.txt",
-                 ROOT / "lemmings" / "lifted" / "entries.txt"):
+                 ROOT / "lemmings" / "lifted" / "functions" / "entries.txt"):
         if cand.is_file():
             return cand
     # derive from module filenames
-    derived = ROOT / "lemmings" / "lifted"
+    derived = ROOT / "lemmings" / "lifted" / "functions"
     out = Path(os.environ.get("TEMP", "/tmp")) / "lem_entries_derived.txt"
     keys = []
     for p in sorted(derived.glob("lifted_*.py")):
