@@ -118,7 +118,10 @@ def _palette(dos):
     return np.asarray(dac[:256], dtype=np.uint8)
 
 
-def _decode(mem, planes, palette16, width, height, visible_bytes, stride, start):
+def _decode_indices(mem, planes, width, height, visible_bytes, stride, start):
+    """The frame as ATTRIBUTE INDICES (H, W) -- the expensive half: four plane
+    gathers and a bit unpack.  Kept separate from the palette lookup because a
+    banded frame needs these ONCE and the palettes many times."""
     import numpy as np
     offs = (start + np.arange(height)[:, None] * stride
             + np.arange(visible_bytes)[None, :]) & 0xFFFF          # (H, visible_bytes)
@@ -126,32 +129,53 @@ def _decode(mem, planes, palette16, width, height, visible_bytes, stride, start)
     for p in range(4):
         bits = np.unpackbits(planes[p][offs].reshape(height, visible_bytes, 1), axis=2)
         idx |= bits << p
-    return palette16[idx.reshape(height, width)]
+    return idx.reshape(height, width)
+
+
+def _decode(mem, planes, palette16, width, height, visible_bytes, stride, start):
+    return palette16[_decode_indices(mem, planes, width, height, visible_bytes,
+                                     stride, start)]
 
 
 def _decode_banded(rt, attr_map, width, height, visible_bytes, stride):
     """Decode a planar frame, composing the classified palette bands: the
     original hardware technique (mid-frame DAC rewrites) becomes a native
     per-band RGB composition.  Band palettes overlay CUMULATIVELY in raster
-    order -- exactly as the DAC state evolved while the frame displayed."""
+    order -- exactly as the DAC state evolved while the frame displayed.
+
+    The pixels are decoded ONCE and each row painted ONCE.  Bands differ only
+    in their palette, and the planar decode does not depend on the palette at
+    all -- so the first cut of this re-decoded the whole frame per band and
+    threw away everything above the split, doing the expensive half twice on
+    every split screen (measured 2x the render cost of a plain frame)."""
     import numpy as np
     mem = rt.cpu.mem
     dac = _palette(rt.dos)
-    planes = _planes(mem)
     start = mem.ega_display_start & 0xFFFF
-    frame = None
+    idx = _decode_indices(mem, _planes(mem), width, height, visible_bytes,
+                          stride, start)
+    bands = []                       # [(first_row, effective 16-entry palette)]
     cur = dac.copy()
     for row, updates in _band_rows(rt, height):
-        for idx, rgb in updates.items():
-            if idx < 256:
-                cur[idx] = rgb
+        for i, rgb in updates.items():
+            if i < 256:
+                cur[i] = rgb
         eff = np.asarray([cur[attr_map[i]] for i in range(16)], dtype=np.uint8)
-        if frame is None:
-            frame = _decode(mem, planes, eff, width, height,
-                            visible_bytes, stride, start)
-        elif updates:
-            frame[row:] = _decode(mem, planes, eff, width, height,
-                                  visible_bytes, stride, start)[row:]
+        if bands and bands[-1][0] == row:
+            bands[-1] = (row, eff)   # same row twice: the later state wins
+        else:
+            bands.append((row, eff))
+    if not bands:                    # no plan at all (a resumed snapshot)
+        eff = np.asarray([dac[attr_map[i]] for i in range(16)], dtype=np.uint8)
+        return eff[idx]
+    frame = np.empty((height, width, 3), dtype=np.uint8)
+    if bands[0][0] > 0:              # rows above the first band: the live palette
+        eff0 = np.asarray([dac[attr_map[i]] for i in range(16)], dtype=np.uint8)
+        frame[:bands[0][0]] = eff0[idx[:bands[0][0]]]
+    for n, (row, eff) in enumerate(bands):
+        end = bands[n + 1][0] if n + 1 < len(bands) else height
+        if end > row:
+            frame[row:end] = eff[idx[row:end]]
     return frame
 
 
