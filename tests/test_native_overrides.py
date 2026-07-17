@@ -108,30 +108,63 @@ def test_the_override_was_actually_installed():
         "the recovered name did not resolve to the override"
 
 
-def test_override_untouched_lines_match_the_recovered_source():
-    """Only dead-flag lines in the hot blocks may differ; everything else must
-    be verbatim.  Compares the two files block by block."""
-    rec = (ROOT / "lemmings" / "recovered" / "func_1010_7d0d.py").read_text(
-        encoding="utf-8").splitlines()
-    ovr = (ROOT / "lemmings" / "native" / "overrides"
-           / "func_1010_7d0d.py").read_text(encoding="utf-8").splitlines()
-    HOT = {"bb == 12", "bb == 13", "bb == 14", "bb == 15"}
+def _blocks(lines):
+    """Map block number -> its source lines, for one recovered/override file."""
+    import re
+    starts = [(int(re.match(r"\s{8}if bb == (\d+):", ln).group(1)), i)
+              for i, ln in enumerate(lines) if re.match(r"\s{8}if bb == \d+:", ln)]
+    tail = next(i for i, ln in enumerate(lines)
+                if "unreachable dispatch" in ln)
+    out = {}
+    for k, (n, s) in enumerate(starts):
+        e = starts[k + 1][1] if k + 1 < len(starts) else tail
+        out[n] = lines[s:e]
+    return out
 
-    def strip_hot_and_doc(lines):
-        out, i, in_hot = [], 0, False
-        # drop the module docstring (it legitimately differs)
-        assert lines[0].startswith('"""')
-        i = 1
-        while not lines[i - 1].rstrip().endswith('"""') or i == 1:
-            i += 1
-        for ln in lines[i:]:
-            import re
-            m = re.match(r"\s{8}if (bb == \d+):", ln)
-            if m:
-                in_hot = m.group(1) in HOT
-            if not in_hot:
-                out.append(ln)
-        return out
 
-    assert strip_hot_and_doc(ovr) == strip_hot_and_doc(rec), \
-        "the override changed a line outside the hot blocks -- regenerate it"
+def test_the_contract_bearing_blocks_are_verbatim():
+    """The fused override keeps the outer/middle scaffolding EXACTLY -- the
+    stack push/pop of cx/di, the stride arithmetic, the final flags -- so those
+    blocks must be byte-identical to the live recovered source.  Only the inner
+    loop (12-15) and the head (docstring + _ROT4 + guard) may differ."""
+    rec = _blocks((ROOT / "lemmings" / "recovered" / "func_1010_7d0d.py")
+                  .read_text(encoding="utf-8").splitlines())
+    ovr = _blocks((ROOT / "lemmings" / "native" / "overrides"
+                   / "func_1010_7d0d.py").read_text(encoding="utf-8").splitlines())
+    VERBATIM = (0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 16, 17, 18)
+    for n in VERBATIM:
+        assert ovr[n] == rec[n], f"block {n} is not verbatim -- regenerate the override"
+    for n in (12, 13, 14, 15):
+        assert ovr[n] != rec[n], f"inner-loop block {n} should have been rewritten"
+
+
+def test_rot4_table_matches_the_recovered_rotate():
+    """_ROT4 must reproduce the recovered shl+rcl+rcl+rcl of 0x00YY exactly, for
+    every byte -- it is the whole arithmetic content of the fused loop."""
+    import importlib
+    ovr = importlib.import_module(
+        "lemmings.native.overrides.func_1010_7d0d")
+
+    def recovered_rotate(yy):
+        ax = yy & 0xFF                      # al = yy, ah = 0 (xor ah,ah)
+        cf = (ax >> 15) & 1                 # shl ax,1
+        ax = (ax << 1) & 0xFFFF
+        for _ in range(3):                  # rcl ax,1  x3
+            c = ((1 if cf else 0) << 16) | ax
+            c = ((c << 1) | (c >> 16)) & 0x1FFFF
+            ax = c & 0xFFFF
+            cf = (c >> 16) & 1
+        return ax & 0xFF, (ax >> 8) & 0xFF
+
+    for yy in range(256):
+        assert ovr._ROT4[yy] == recovered_rotate(yy), f"_ROT4 wrong for {yy:#04x}"
+
+
+def test_mid_rotation_dynamic_entry_fails_loud():
+    """The fused loop cannot serve a dynamic arrival inside one iteration; it
+    must RAISE, never return a wrong answer.  (Never reached at runtime.)"""
+    import importlib
+    ovr = importlib.import_module("lemmings.native.overrides.func_1010_7d0d")
+    from dos_re.memory import Memory
+    with pytest.raises(NotImplementedError):
+        ovr.func_1010_7d0d(Memory(), None, _entry_ip=0x7D69)
