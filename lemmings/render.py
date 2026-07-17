@@ -42,6 +42,18 @@ GAME_ROW_STRIDE = 44                   # observed logical line width (352px)
 ATTR_MODE0DH = (0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07,
                 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17)
 
+#: RASTER SPLIT (evidence, 2026-07-17, machine-type-2 demo): each gameplay tick
+#: loads DAC 16..23 with the CONTROL-BAR palette late in the display frame,
+#: then reloads 0..7 + 16..23 with the LEVEL palette at the observed vertical
+#: retrace -- attributes 8..15 mean different colors in the level area vs the
+#: panel (a copper-style split; captured generically by the device's raster
+#: palette journal, dos_re.dos.raster_split_palette).  The journal knows the
+#: ORDER but not the scanline (the game syncs to the retrace edge only), so
+#: the split row is a PORT FACT: the level viewport is 160 rows, the skill
+#: panel starts at y=160 (the game composites them as separate regions; the
+#: panel graphics live below the 160-row level window).
+GAME_RASTER_SPLIT_Y = 160
+
 
 def _planes(mem):
     from dos_re.memory import EGA_APERTURE, EGA_PLANE_STRIDE
@@ -80,13 +92,34 @@ def decode_menu_frame(rt):
 
 
 def decode_gameplay_frame(rt):
-    """Mode 0Dh (320x200) gameplay: 44-byte logical line, mode-0Dh attribute map."""
+    """Mode 0Dh (320x200) gameplay: 44-byte logical line, mode-0Dh attribute map.
+
+    Composes the mid-frame palette split: the level area (rows < 160) uses the
+    live (post-retrace) palette, the skill panel (rows >= 160) the late-frame
+    palette from the device's raster journal.  With no journal (a resumed
+    snapshot's first frame, or a screen without the discipline) this is the
+    plain single-palette render."""
     import numpy as np
     mem = rt.cpu.mem
     dac = _palette(rt.dos)
     eff = np.asarray([dac[ATTR_MODE0DH[i]] for i in range(16)], dtype=np.uint8)
-    return _decode(mem, _planes(mem), eff, GAME_WIDTH, GAME_HEIGHT,
-                   GAME_VISIBLE_BYTES, GAME_ROW_STRIDE, mem.ega_display_start & 0xFFFF)
+    frame = _decode(mem, _planes(mem), eff, GAME_WIDTH, GAME_HEIGHT,
+                    GAME_VISIBLE_BYTES, GAME_ROW_STRIDE,
+                    mem.ega_display_start & 0xFFFF)
+    late = getattr(rt.dos, "raster_split_palette", lambda: {})()
+    if late:
+        dac2 = dac.copy()
+        for idx, rgb in late.items():
+            if idx < 256:
+                dac2[idx] = rgb
+        eff2 = np.asarray([dac2[ATTR_MODE0DH[i]] for i in range(16)],
+                          dtype=np.uint8)
+        if not np.array_equal(eff, eff2):
+            frame[GAME_RASTER_SPLIT_Y:] = _decode(
+                mem, _planes(mem), eff2, GAME_WIDTH, GAME_HEIGHT,
+                GAME_VISIBLE_BYTES, GAME_ROW_STRIDE,
+                mem.ega_display_start & 0xFFFF)[GAME_RASTER_SPLIT_Y:]
+    return frame
 
 
 def decode_frame(rt):
