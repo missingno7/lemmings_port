@@ -19,8 +19,9 @@ the CPUless runtime, and nothing else.
 - ✅ **No game data in the APK** — neither the `.DAT` files *nor* the generated boot image. See
   "Game data" below; this is a rights constraint, not a packaging preference.
 - ✅ **APK built** — `lemmings-0.1.0-arm64-v8a-debug.apk` (26 MB), built in WSL from the recipe below.
-  Audited: the bundle carries **281 recovered game modules + the CPUless runtime**, and **zero**
-  interpreter (`cpu.pyc`/`cpu386.pyc`), **zero** lifted graph, **zero** game data.
+  A **release payload**: the bundle carries **281 recovered game modules + 33 runtime files**, and
+  **zero** diagnostics, **zero** VM (no interpreter, no lifted graph, no viewer), **zero** game data.
+  See "What ships" below — the list is derived, not hand-picked.
 - ✅ **RUNS ON A DEVICE** (Galaxy S24 Ultra, Android 16, arm64-v8a, 2026-07-17). Boots to gameplay and
   is playable by touch; terrain and control-bar palettes render correctly (the raster-split recovery
   holds on device). The log line the phone prints says it all:
@@ -61,6 +62,34 @@ mode later changes shape is letterboxed for the rest of the session: VGA Lemming
 at row 22 of 350 instead of row 0 — the pointer could not reach either edge, while the centre stayed
 correct (which is what made it easy to miss). Fixed in `dos_re.player` (all viewers) and
 `play_cpuless`; `pm_player` is unaffected because it stretches the frame to fill the window.
+
+## What ships (the release payload)
+
+The APK contains the **game and the runtime it needs**, and nothing else — no acceptance harness, no
+lints, no verify/probe/bisect tooling, no VM, no data. That list is **derived, not hand-maintained**:
+
+```
+dos_re/tools/lint_cpuless.py --print-payload     # every module the runtime can import
++ lemmings/recovered/*.py                        # imported BY NAME at runtime; no walk sees them
+```
+
+`buildozer.spec` encodes it as a true **allowlist** (`exclude_patterns = *` then re-include), because a
+denylist ships the next diagnostic somebody adds. `tests/test_android_release_payload.py` regenerates
+the payload and fails if the spec drifts — on a desktop, in milliseconds, instead of as an
+ImportError on a phone.
+
+Three things this got wrong first, each caught on the device and now pinned by a test:
+
+| Symptom on device | Cause |
+|---|---|
+| `ModuleNotFoundError: lemmings.input_waits` | The *wall* closure stops following function-local imports below the roots — but `tick_clock._heads()` imports it inside the function and calls it on frame 1. Packaging needs a different walk than wall-proving: follow lazy imports everywhere, prune at the wall. |
+| `ModuleNotFoundError: dos_re.lift.decode` | Package `__init__.py` files are edges, not just files: importing `dos_re.lift.platform` runs `dos_re/lift/__init__.py`, which imports `.decode`. Appending `__init__` paths without *walking* them misses their imports. |
+| (latent) the renderer reached the VM | `render.decode_frame` fell back to `dos_re.player.decode_frame_default`, and the viewer imports the interpreter at module level — a live import path from the standalone runtime to the CPU, invisible to the wall lint and unloadable in a release. The decoder now lives in the leaf `dos_re.framebuffer`. |
+
+Known wart: `dos_re/lift/{decode,cfg}.py` (the static lifter's decoder) ride along because
+`dos_re/lift/__init__.py` eagerly re-exports them and `CPUlessPlatformRuntime` lives in that package.
+Nothing at runtime decodes x86; they are ~2 small files. Moving the platform runtime out of the
+`lift` package would drop them.
 
 ## Game data (the APK ships none)
 

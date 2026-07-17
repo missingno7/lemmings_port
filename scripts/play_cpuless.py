@@ -28,16 +28,22 @@ relative imports arrive at __import__ as 'cpu', which never matched
     ever constructed or stepped.  Covers routes an import graph cannot see.
 
 Completion is measured by the required runtime closure (tools/cpuless_closure.py
-and ``--closure``), not by "all named functions promoted": every function
-reachable from the declared roots must be CPUless, every reached effect must
-have a CPUless implementation, with zero lifted calls / CPU accesses /
-interpreter fallback.
+and ``scripts/cpuless_diag.py --closure``), not by "all named functions
+promoted": every function reachable from the declared roots must be CPUless,
+every reached effect must have a CPUless implementation, with zero lifted calls
+/ CPU accesses / interpreter fallback.
+
+This module PLAYS THE GAME, and that is deliberately all it does.  The
+development instruments (closure report, single-root launch, one-function call)
+live in scripts/cpuless_diag.py, because this runner's import closure IS the
+release payload: the Android APK ships exactly what this file can reach (see
+docs/android.md and tests/test_android_release_payload.py), so a diagnostic
+branch here puts its tooling on every phone.
 
 Usage:
     python scripts/play_cpuless.py               # PLAY (live pygame window)
-    python scripts/play_cpuless.py --closure     # runtime-closure report
-    python scripts/play_cpuless.py --run-root    # launch the root headless
-    python scripts/play_cpuless.py --call CS:IP  # run one promoted root, EXE-free
+    python scripts/play_cpuless.py --boot-dir D --game-root D   # data elsewhere
+    python scripts/cpuless_diag.py --help        # the development instruments
 """
 from __future__ import annotations
 
@@ -232,30 +238,6 @@ def _boot_runtime():
     # restarted at 0 measured a reload 19488 ticks off the oracle (2026-07-17).
     rt.clock = int(meta.get("steps") or 0)
     return rt
-
-
-def _closure() -> int:
-    from tools.cpuless_closure import walk_closure, _promoted_keys
-    import json
-    ir = json.loads(IR.read_text(encoding="utf-8"))
-    promoted = _promoted_keys(RECOVERED_DIR)
-    refusals = {}
-    if CENSUS.is_file():
-        for reason, keys in json.loads(CENSUS.read_text(encoding="utf-8")).get("refused", {}).items():
-            for k in keys:
-                refusals[k.upper()] = reason
-    rep = walk_closure(ir, DECLARED_ROOTS, promoted, refusals)
-    print(f"CPUless runtime closure from roots {DECLARED_ROOTS}:")
-    print(f"  reachable: {rep['reached']}  promoted-reached: "
-          f"{rep['promoted_reached']}  frontier: {len(rep['frontier'])}")
-    from collections import Counter
-    for reason, n in Counter(rep["frontier"].values()).most_common():
-        print(f"    {reason:<34} {n}")
-    print(f"  CLOSURE COMPLETE (standalone-runnable): {rep['closure_complete']}")
-    if not rep["closure_complete"]:
-        first = next(iter(rep["frontier"]))
-        print(f"  first frontier witness: {first} ({rep['frontier'][first]})")
-    return 0
 
 
 class _StopProgram(Exception):
@@ -752,39 +734,6 @@ def _save_cpuless_snapshot(runtime, park_state) -> str:
     return str(out)
 
 
-def _run_root(key: str) -> int:
-    """Launch the standalone CPUless program at a declared root: boot the
-    generated data-only image, take the register file from the boot state,
-    and call the root's recovered function through the dispatch-aware
-    runtime.  Stops at the FIRST unpromoted edge or unknown dynamic selector
-    with a structured witness -- never a CPU/interpreter fallback."""
-    import json
-    runtime = _boot_runtime()
-    meta = json.loads((BOOT_DIR / "state.json").read_text(encoding="utf-8"))
-    boot_regs = meta.get("cpu", {})
-    try:
-        fn = _load_recovered(key)
-        import inspect
-        params = set(inspect.signature(fn).parameters)
-        regs = {r: boot_regs.get(r, 0)
-                for r in ("ax", "bx", "cx", "dx", "si", "di", "bp", "sp",
-                          "ds", "es", "ss", "cs") if r in params}
-        out, compat = runtime.call(fn, **regs)
-    except CpuStandaloneWitness as w:
-        print(f"CPUless standalone STOP (frontier witness): {w}")
-        return 4
-    except Exception as e:                              # noqa: BLE001
-        if type(e).__name__ == "UnknownDispatchTarget":
-            print(f"CPUless standalone STOP (dispatch witness): {e}")
-            print(f"  selector: {getattr(e, 'key', '?')}  "
-                  f"regs: {getattr(e, 'regs', {})}")
-            return 4
-        raise
-    print(f"ran root {key} standalone to completion: outputs={out} "
-          f"cost={compat['cost']} clock={runtime.clock}")
-    return 0
-
-
 #: This runner's one-line summary, for --help.
 #:
 #: NOT ``__doc__.splitlines()[0]``: Python STRIPS docstrings when it compiles
@@ -799,15 +748,6 @@ _SUMMARY = (__doc__ or "play_cpuless.py -- the STANDALONE CPUless runner"
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=_SUMMARY)
-    ap.add_argument("--closure", action="store_true",
-                    help="report the runtime closure from the declared roots")
-    ap.add_argument("--call", default=None,
-                    help="run one promoted root function CS:IP through the "
-                         "standalone CPUless runtime (EXE-free, VM-free)")
-    ap.add_argument("--run-root", action="store_true",
-                    help="launch the program at the declared root with the "
-                         "boot-image register file; stops at the first "
-                         "unpromoted edge with a structured witness")
     ap.add_argument("--scale", type=int, default=2)
     ap.add_argument("--fps", type=int, default=None,
                     help="boundaries presented per second (default: the game's "
@@ -829,27 +769,13 @@ def main(argv=None) -> int:
 
     _install_import_guard()
 
-    # The DEFAULT is to play the game -- a live pygame window driving the
-    # recovered program (no CPU, no interpreter, no lifted graph).  The other
-    # modes are diagnostics, each behind an explicit flag.
-    if args.closure:
-        return _closure()
-
-    if args.run_root:
-        return _run_root(DECLARED_ROOTS[0])
-
-    if args.call:
-        runtime = _boot_runtime()
-        fn = _load_recovered(args.call)
-        import inspect
-        regs = {p: 0 for p in inspect.signature(fn).parameters
-                if p not in ("mem", "plat", "_base", "_entry_ip", "_df")}
-        out, compat = runtime.call(fn, **regs)
-        print(f"ran {args.call} standalone: outputs={out} "
-              f"cost={compat['cost']} clock={runtime.clock}")
-        return 0
-
-    # default: play the game
+    # This runner PLAYS THE GAME, and that is all it does.  The closure report,
+    # the single-root launch and the one-function call live in
+    # scripts/cpuless_diag.py: they are development instruments, and a module
+    # this runner can reach is a module the RELEASE package must carry (the
+    # payload is derived from this runner's import closure -- see
+    # tests/test_android_release_payload.py).  Keeping them here dragged
+    # dos_re/tools/cpuless_closure.py onto every phone.
     return _play(args)
 
 

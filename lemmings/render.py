@@ -187,5 +187,11 @@ def decode_frame(rt):
     # Fall back to the framework default for anything else — that includes the
     # boot "Machine Type Selection" screen (BIOS text mode 3), which the
     # framework renders via dos_re.textmode, and plain mode 13h.
-    from dos_re.player import decode_frame_default
+    #
+    # From the LEAF (dos_re.framebuffer), never from dos_re.player: the viewer
+    # imports the interpreter at module level, so reaching the decoder through
+    # it gave the standalone CPUless runtime a live import path to the VM --
+    # through its own renderer, invisible to the wall lint (a function-local
+    # import below the roots) and unloadable in a release (which ships no CPU).
+    from dos_re.framebuffer import decode_frame_default
     return decode_frame_default(rt)

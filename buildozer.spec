@@ -18,12 +18,43 @@ package.domain = org.lemmingsport
 
 source.dir = .
 # p4a's entry point is always main.py at the source root -- there is no spec key for it.
-# Python sources only. Deliberately NO dat/exe/bin extensions, and assets/ + generated/ excluded, so a
-# built APK can never ship game data even though a local checkout has both for desktop play.
+#
+# RELEASE PAYLOAD = AN ALLOWLIST, NOT A DENYLIST.  The app ships the GAME and nothing else: no
+# acceptance harness, no lint, no verify/probe/bisect tooling, no VM, no game data.  A denylist
+# gets that wrong the moment someone adds a new diagnostic -- it would ship silently.  So:
+# exclude EVERYTHING (`*`), then re-include exactly the payload below.  buildozer applies
+# exclude_patterns first and lets include_patterns override, and it prunes whole DIRECTORIES on a
+# pattern match -- which is why each directory level is re-included too.
+#
+# The payload is not hand-picked, it is DERIVED -- and pinned by tests/test_android_release_payload.py,
+# which regenerates it and fails if this list drifts.  It is:
+#
+#   the runtime payload  `dos_re/tools/lint_cpuless.py --print-payload`: every repo module the
+#                        standalone runtime can import, following function-local imports at every
+#                        level (a lazy import executes) and pruning at the wall (a release ships no
+#                        interpreter, and the paths that name one cannot run here).  Package
+#                        __init__.py files are included: an import graph names modules, not the
+#                        files that make their packages importable.
+#   + the recovered      imported BY NAME at runtime, so no static walk sees them.  They ARE the game.
+#     corpus
+#
+# If the test fails, do not hand-edit: re-run --print-payload and paste.
 source.include_exts = py
-source.exclude_dirs = assets,generated,artifacts,tests,docs,dist,bin,.git,.github,.idea,.pytest_cache,venv,.venv,dos_re/tests,dos_re/docs,dos_re/tools
-# The recovered corpus is thousands of small modules -- keep every one (it IS the game).
-source.exclude_patterns = dos_re/dos_re/cpu.py,dos_re/dos_re/cpu386.py,lemmings/lifted/*
+source.exclude_patterns = *
+source.include_patterns = main.py,
+    scripts/,scripts/play_cpuless.py,
+    lemmings/,lemmings/__init__.py,lemmings/input_waits.py,lemmings/render.py,
+    lemmings/tick_clock.py,
+    lemmings/recovered/,lemmings/recovered/*.py,
+    dos_re/,dos_re/dos_re/,dos_re/dos_re/__init__.py,
+    dos_re/dos_re/audio_sink.py,dos_re/dos_re/boundary_clock.py,dos_re/dos_re/display.py,
+    dos_re/dos_re/dos.py,dos_re/dos_re/framebuffer.py,dos_re/dos_re/hooks.py,
+    dos_re/dos_re/interrupts.py,dos_re/dos_re/memory.py,dos_re/dos_re/mz.py,
+    dos_re/dos_re/opl3_fast.py,dos_re/dos_re/palette_effects.py,dos_re/dos_re/pic.py,
+    dos_re/dos_re/runtime_core.py,dos_re/dos_re/sblaster.py,dos_re/dos_re/snapshot.py,
+    dos_re/dos_re/snapshot_headless.py,dos_re/dos_re/textmode.py,dos_re/dos_re/x86.py,
+    dos_re/dos_re/lift/,dos_re/dos_re/lift/__init__.py,dos_re/dos_re/lift/cfg.py,
+    dos_re/dos_re/lift/decode.py,dos_re/dos_re/lift/platform.py
 
 version = 0.1.0
 
