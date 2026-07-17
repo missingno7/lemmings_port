@@ -109,6 +109,15 @@ Three method classes tried and exhausted for this demo: draw call-tree (hits
 audio), memory diff (hits render buffers / mode transitions / counters), loop-
 count search (hits memcpy). The lemming array is genuinely hard to isolate here.
 
+**ROOT CAUSE, visually confirmed:** this demo's HUD reads **OUT 2** the whole
+run -- only TWO lemmings are ever out (40 available, but the entrance released
+just 2), and they are BUILDING (stationary), not walking. A smooth-motion
+filter over the longest gameplay run (b3749..3818) found only 2 moving words,
+both camera-related (ds:0x12/0x1C). So there is NO walking crowd in this demo to
+reveal the array by motion -- it is a data limitation, not a method failure.
+To pin the lemming array, need a demo/state with MANY lemmings actually WALKING
+(release a crowd, let them walk a level), OR read 4566's movement writer.
+
 **Next approach (either):** (a) a POSITION-targeted data filter -- words in the
 visible x/y range that change by +/-1..4 SMOOTHLY over many ticks, excluding
 0->1 buffer fills and monotonic counters; (b) read 4566's MOVEMENT loop (the
