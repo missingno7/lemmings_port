@@ -26,25 +26,55 @@ from dos_re.snapshot import load_snapshot
 
 EXE_NAME = "vgalemmi.exe"
 
-# The keystrokes the boot menu consumes to launch the VGA game on a PC.  BIOS
-# key words: (scancode << 8) | ASCII.  '1' = VGA game, '1' = PC compatible,
-# then RETURN to confirm; a few spare RETURNs cover any extra prompt read.
-_MENU_KEYS = [
-    (0x02 << 8) | ord("1"),   # 1 -> VGA game
-    (0x02 << 8) | ord("1"),   # 1 -> PC compatibles
-    (0x1C << 8) | 0x0D,       # RETURN -> confirm
-    (0x1C << 8) | 0x0D,
-    (0x1C << 8) | 0x0D,
-    (0x1C << 8) | 0x0D,
-]
+#: THE MACHINE TYPE -- the boot menu's second question, and a FACT about which
+#: game this port is, not a detail of how it is launched.
+#:
+#: Lemmings ships TWO rendering strategies and the menu picks between them.  The
+#: switch is DS:200E, and the game only ever WRITES 0xFF to it (1010:106E/1293);
+#: whether it stays 0xFF is decided by the machine type:
+#:
+#:   1 PC compatibles        [200e] = 0xFF -> the MAIN LOOP owns the page flip,
+#:                           once per 5-tick simulation frame -> 15 Hz display.
+#:   2 High Performance PC   [200e] = 0x00 -> the TIMER ISR owns the page flip
+#:                           (1010:17F4), once per tick -> ~49 Hz display, and
+#:                           the ISR's retrace waits + call 5473/553D go live.
+#:
+#: Measured on the owner's cold-start demo: 15.0 Hz vs 48.9 Hz of actual screen
+#: change -- a 3.3x difference, and the whole reason our cursor looked slow
+#: against DOSBox.  This port targeted "PC compatibles" only because it was the
+#: first menu entry, and then reverse-engineered the low-performance path as if
+#: it were the game.  2 is what DOSBox and real players run.
+#:
+#: The choice is RECORDED in every demo (metadata.machine_type) and restored on
+#: replay, exactly like timer_irqs_per_frame and mouse_present: it changes the
+#: game's control flow, so a demo only means what it meant at record time.
+MACHINE_TYPE = 2
+
+#: BIOS key words: (scancode << 8) | ASCII.
+_MACHINE_KEY = {1: (0x02 << 8) | ord("1"), 2: (0x03 << 8) | ord("2"),
+                3: (0x04 << 8) | ord("3"), 4: (0x05 << 8) | ord("4")}
 
 
-def _install_boot_menu_input(rt: Runtime) -> None:
+def _menu_keys(machine_type: int) -> list[int]:
+    """The keystrokes the boot menu consumes: VGA game, the machine type, then
+    RETURN to confirm (a few spare RETURNs cover any extra prompt read)."""
+    return [
+        (0x02 << 8) | ord("1"),          # 1 -> VGA game
+        _MACHINE_KEY[int(machine_type)],  # the machine type
+        (0x1C << 8) | 0x0D,              # RETURN -> confirm
+        (0x1C << 8) | 0x0D,
+        (0x1C << 8) | 0x0D,
+        (0x1C << 8) | 0x0D,
+    ]
+
+
+def _install_boot_menu_input(rt: Runtime, machine_type: int = MACHINE_TYPE) -> None:
     """Queue the machine-type-menu selection and wrap the interrupt handler so
     the game-specific nonstandard INTs return the faithful "nothing installed"
     result instead of failing loud."""
     dos = rt.dos
-    dos.key_queue = list(_MENU_KEYS) + list(getattr(dos, "key_queue", []))
+    rt._lemmings_machine_type = int(machine_type)
+    dos.key_queue = list(_menu_keys(machine_type)) + list(getattr(dos, "key_queue", []))
     # After the queue drains the menu still issues one more blocking read before
     # switching modes; RETURN keeps it moving rather than the default ESC (exit).
     dos.console_input_fallback = 0x0D
@@ -108,6 +138,7 @@ def create_lemmings_runtime(
     install_replacements: bool = True,
     install_lifts: bool = False,
     feed_boot_menu: bool = True,
+    machine_type: int = MACHINE_TYPE,
 ) -> Runtime:
     """Boot a fresh runtime.  ``install_replacements=False`` is the pure-ASM
     oracle.  ``install_lifts`` (opt-in) auto-installs the proven ORACLE_PASSING
@@ -121,12 +152,16 @@ def create_lemmings_runtime(
     stall the player reads as a freeze; measured 3.3s vs 0.2s on the F1->level
     transition).  The interpreter is fast; the FAST hybrid tier arrives only
     once the de-carrier/refactor pass produces efficient native Python.
-    ``feed_boot_menu=False`` leaves the text menu interactive."""
+    ``feed_boot_menu=False`` leaves the text menu interactive.
+
+    ``machine_type`` answers the boot menu's second question and SELECTS THE
+    GAME'S RENDERING STRATEGY -- see MACHINE_TYPE.  It is a fact about the run,
+    recorded in demos and restored on replay; do not hardcode it at call sites."""
     if install_replacements:
         from . import hooks  # noqa: F401  (registers @registry.replace handlers)
     rt = create_runtime(exe_path, game_root=game_root, command_tail=command_tail)
     if feed_boot_menu:
-        _install_boot_menu_input(rt)
+        _install_boot_menu_input(rt, machine_type)
     rt._lemmings_lifts = {}
     if install_replacements and install_lifts:
         try:

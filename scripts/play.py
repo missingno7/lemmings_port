@@ -105,16 +105,30 @@ class Frontend(player.GameFrontend):
         else:
             print("lifted replacements: none installed (pure interpreter)")
 
+    def add_arguments(self, parser):
+        from lemmings.runtime import MACHINE_TYPE
+        super().add_arguments(parser)
+        parser.add_argument(
+            "--machine-type", type=int, default=MACHINE_TYPE, choices=(1, 2, 3, 4),
+            help="the boot menu's machine type, which SELECTS THE GAME'S "
+                 "RENDERING STRATEGY: 1=PC compatibles (main-loop page flip, "
+                 "15 Hz display), 2=High Performance PC (ISR page flip, ~49 Hz "
+                 f"-- what DOSBox/real players run; default {MACHINE_TYPE}). "
+                 "Recorded into demos and restored on replay.")
+
     def create_runtime(self, args):
         # Default play = pure interpreter (FAST).  --safe-hooks opts into the
         # proven lifted routines (the VERIFICATION tier — slower, literal lifts;
         # see lemmings.runtime).  --no-replacements is the pure-ASM oracle too.
         pure = getattr(args, "no_replacements", False)
         want_lifts = getattr(args, "safe_hooks", False) and not pure
+        from lemmings.runtime import MACHINE_TYPE
         rt = create_lemmings_runtime(args.exe, game_root=args.game_root,
                                      command_tail=args.dos_args,
                                      install_replacements=not pure,
-                                     install_lifts=want_lifts)
+                                     install_lifts=want_lifts,
+                                     machine_type=getattr(args, "machine_type",
+                                                          MACHINE_TYPE))
         self._report_lifts(getattr(rt, "_lemmings_lifts", {}))
         return rt
 
@@ -164,15 +178,24 @@ class Frontend(player.GameFrontend):
             steps_per_frame=args.steps_per_frame)
 
     def demo_metadata(self, args):
-        from lemmings.runtime import lifts_fingerprint
+        from lemmings.runtime import lifts_fingerprint, MACHINE_TYPE
         meta = super().demo_metadata(args)
         meta["clock"] = "tick-v1"          # mode-invariant boundary clock
+        # THE MACHINE TYPE is part of the clock: it selects the game's whole
+        # rendering strategy (main-loop flip at 15 Hz vs ISR flip at ~49 Hz --
+        # see lemmings.runtime.MACHINE_TYPE), so a demo only means what it meant
+        # at record time.  Pinned like timer_irqs_per_frame and mouse_present.
+        meta["machine_type"] = int(getattr(args, "machine_type", MACHINE_TYPE))
         meta["lift_fingerprint"] = "" if getattr(args, "no_replacements", False) \
             else lifts_fingerprint()
         return meta
 
     def apply_demo_metadata(self, args, meta):
         super().apply_demo_metadata(args, meta)
+        # Demos predating the field were all recorded on machine type 1 (the
+        # hardcoded "PC compatibles" this port shipped with), so that is the
+        # honest fallback -- NOT today's default.
+        args.machine_type = int(meta.get("machine_type", 1))
         if meta.get("clock") == "tick-v1":
             return          # mode-invariant clock: any hook set replays it
         # Legacy step-clock demos: mode-locked, fingerprint-guarded.
