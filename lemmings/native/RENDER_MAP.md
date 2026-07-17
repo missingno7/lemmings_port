@@ -54,6 +54,50 @@ ports. The rendering ones:
 - the **ground-graphics blit** (how a piece bitmap is decoded + drawn) -- the
   format for a from-scratch wide renderer.
 
+## Semantic map (first pass — roles + consume/produce)
+
+Built by reading the lifted code (much faster to orient in than ASM). Confidence
+marked; "probably" = plausible from the consume/produce profile, not yet proven
+by a full read. Two ends per function: **composes** (what it draws) and
+**consumes** (the data structure it reads -- the renderer's semantic model).
+
+| fn | lines | role (confidence) | consumes (reads) | composes (writes) |
+|----|------:|-------------------|------------------|-------------------|
+| **8822** | 9025 | **universal bitmap blitter** (high) -- ~14 call sites draw every sprite/bitmap through it | REGISTER args (caller sets src/dest/dims/mode); ds:0x66F8..0x6704 are its SCRATCH working vars, ds:0xA948 a mode byte | VRAM (es), via 9967/9a15 |
+| **7218** | 1580 | a specific large draw routine (med) -- sole caller 5827 | ds src | VRAM (es) |
+| **3ac8** | 1437 | multi-region draw orchestrator (med) -- calls 5 primitives in sequence | **9x3-byte record array ds:0x66..0x7E** + bytes ds:0x7F..0x84 | dispatches; no VRAM itself |
+| 762a/780d/789e/7a5a/7708/80fd | 178-574 | draw-to-VRAM primitives (med) | ds/es/ss | VRAM (es) + ss shadow |
+| 796f | 309 | pointer/segment setup (low) -- returns ds; reads a cs table; calls 7a25 | cs table, ds | ds/es/ss |
+| 7900 | 145 | small VRAM writer (low) | ds (2) | VRAM |
+| 715f/789e | 220 | VRAM primitive (low) | ds/ss | VRAM |
+| 5473/548c | 165-280 | **compute/setup helpers, NO VRAM** (med) -- coordinate/param math | ds/ss | ss only |
+| 587f | 71 | helper, no VRAM (low) | es/ss | ss |
+| **5d94** | 41 | **EGA draw-mode setup** (high, DONE) | -- | EGA regs, ES=VRAM, ds:4 |
+
+### The compose interface (what the renderer must drive/read)
+
+- **8822's REGISTER arguments** are the compose interface: each caller sets
+  source pointer / dest / dimensions / mode in registers, then calls 8822,
+  which stashes them into scratch (ds:0x66F8..0x6704) for the blit loop.
+  Reading what each caller passes = how terrain vs sprites vs HUD are drawn.
+  THE key primitive -- decoding its register signature unlocks every draw.
+- **ds:0x66..0x84** -- 3ac8's record array (9x 3-byte) + bytes; per-region draw
+  state (skill panel? multiple viewports? TBD by reading 3ac8).
+- **camera-X** -- still to pin from the code: find the terrain-draw caller and
+  the ds field it reads for the scroll offset. (Empirical candidate last
+  session: linear 0x19BE6; confirm as a ds-relative field here.)
+
+### Next reads to firm up the map
+
+1. **8822's register signature**: which registers are src_seg/src_off/dst/w/h/
+   mode. Read the entry block's reg usage + a couple of callers. Unlocks EVERY
+   draw, and turns the 9025-line blitter into a readable fast override (big perf
+   win -- it is the hottest render function).
+2. **a terrain-draw caller** (one of 394f/4d78/4e37/4ea2/4eef/4f6e/4f96/5017/
+   5019/7bb8/7c67/7cbc/7ce6/7e65): the one that draws terrain reveals the
+   terrain source pointer + the camera/scroll offset (a ds field).
+3. **3ac8**: what the ds:0x66 record array is (skill panel vs viewports).
+
 ## Method per function
 
 1. Read the generated `lemmings/recovered/func_1010_XXXX.py`.
