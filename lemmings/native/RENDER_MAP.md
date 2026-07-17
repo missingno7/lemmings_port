@@ -32,6 +32,22 @@ ports. The rendering ones:
 5d94  (  41)  leaf  <-- DONE (EGA draw-mode setup)
 ```
 
+## BUILD STATUS
+
+- **Phase 1c milestone 1 DONE:** `lemmings/native/render.py` -- enhanced native
+  renderer with a free Camera (zoom + X/Y pan) over the level view, keeping the
+  game's HUD/minimap bar. Renders at any host resolution from live game state;
+  lemmings/objects come along free (they are in the game's viewport). Verified
+  visually (960x600, 1x + 3x zoom on a lemming) and by tests
+  (tests/test_native_render.py, 5 pass).
+- **Known limit of milestone 1:** the level SOURCE is the game's current ~320px
+  viewport, so zoom-IN and pan-within work, but zoom-OUT / widescreen need a
+  WIDER source. `_level_source()` is the single pluggable seam: swap it for a
+  stitched wide canvas (as the game's camera ds:0x10 pans) or a piece-composite.
+- **Next:** (a) wire into the live viewer (play_cpuless display loop) with
+  zoom/pan controls + FPS-invariant interpolation; (b) widen `_level_source`;
+  (c) reflect OUR camera on the minimap; (d) the lemming record for interpolation.
+
 ## Renderer design principles (owner)
 
 - **Presentation layer only** -- game logic (the CPUless sim) is untouched and
