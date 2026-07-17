@@ -42,17 +42,65 @@ GAME_ROW_STRIDE = 44                   # observed logical line width (352px)
 ATTR_MODE0DH = (0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07,
                 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17)
 
-#: RASTER SPLIT (evidence, 2026-07-17, machine-type-2 demo): each gameplay tick
-#: loads DAC 16..23 with the CONTROL-BAR palette late in the display frame,
-#: then reloads 0..7 + 16..23 with the LEVEL palette at the observed vertical
-#: retrace -- attributes 8..15 mean different colors in the level area vs the
-#: panel (a copper-style split; captured generically by the device's raster
-#: palette journal, dos_re.dos.raster_split_palette).  The journal knows the
-#: ORDER but not the scanline (the game syncs to the retrace edge only), so
-#: the split row is a PORT FACT: the level viewport is 160 rows, the skill
-#: panel starts at y=160 (the game composites them as separate regions; the
-#: panel graphics live below the 160-row level window).
+#: RASTER SPLIT, gameplay (evidence, 2026-07-17, machine-type-2 demo): each
+#: tick the game loads DAC 16..23 with the CONTROL-BAR palette purely by code
+#: timing (no raster wait precedes the write), then syncs to the retrace and
+#: reloads 0..7 + 16..23 with the LEVEL palette -- attributes 8..15 mean
+#: different colors in the level area vs the panel.  The device journal +
+#: classifier (dos_re.palette_effects) recover the two palette states and
+#: the ORDER generically, but a code-timed write carries no scan line
+#: (band line None), so the split row is a PORT FACT: the level viewport is
+#: 160 rows, the skill panel starts at y=160.
+#:
+#: The briefing screen's split needs NO port fact: the game positions its
+#: dark text palette by counting 60 display-enable cycles (cx=3Ch at
+#: 1010:46D4), which the journal captures as a ~120-read run -> line 60.
 GAME_RASTER_SPLIT_Y = 160
+
+#: Rows per counted scan line: mode 10h displays 350 distinct lines (1:1);
+#: mode 0Dh is double-scanned on VGA (400 scan lines for 200 rows), so a
+#: counted line maps to half a row.
+_LINES_PER_ROW = {0x10: 1.0, 0x0D: 2.0}
+_warned_unresolved = set()
+
+
+def _band_rows(rt, height):
+    """The classified palette plan as render bands: [(start_row, {dac updates})].
+
+    Always starts with (0, base updates).  A band the evidence cannot place
+    (line None) is resolved by port fact where one exists; otherwise it is
+    dropped VISIBLY (one ASCII notice per video mode) rather than guessed."""
+    plan_fn = getattr(rt.dos, "palette_plan", None)
+    if plan_fn is None:
+        return [(0, {})]
+    plan = plan_fn()
+    mode = rt.dos.video_mode & 0x7F
+    if plan["kind"] == "static":
+        return [(0, plan["base"])]
+    if plan["kind"] == "unresolved":
+        if ("unresolved", mode) not in _warned_unresolved:
+            _warned_unresolved.add(("unresolved", mode))
+            print("render: palette effect UNRESOLVED in mode %02X -- rendering "
+                  "frame-top palette only; evidence: %s" % (mode, plan["evidence"]))
+        return [(0, plan["base"])]
+    rows = [(0, plan["base"])]
+    for band in plan["bands"]:
+        line = band["line"]
+        if line is None:
+            if mode == 0x0D:
+                row = GAME_RASTER_SPLIT_Y      # the port fact
+            else:
+                if mode not in _warned_unresolved:
+                    _warned_unresolved.add(mode)
+                    print("render: unplaceable palette band in mode %02X "
+                          "(no port fact) -- dropped; evidence: %s"
+                          % (mode, plan["evidence"]))
+                continue
+        else:
+            row = int(line / _LINES_PER_ROW.get(mode, 1.0))
+        if 0 < row < height:
+            rows.append((row, band["values"]))
+    return rows
 
 
 def _planes(mem):
@@ -81,45 +129,52 @@ def _decode(mem, planes, palette16, width, height, visible_bytes, stride, start)
     return palette16[idx.reshape(height, width)]
 
 
-def decode_menu_frame(rt):
-    """Mode 10h (640x350) front-end screen, VGA palette via the attribute map."""
+def _decode_banded(rt, attr_map, width, height, visible_bytes, stride):
+    """Decode a planar frame, composing the classified palette bands: the
+    original hardware technique (mid-frame DAC rewrites) becomes a native
+    per-band RGB composition.  Band palettes overlay CUMULATIVELY in raster
+    order -- exactly as the DAC state evolved while the frame displayed."""
     import numpy as np
     mem = rt.cpu.mem
     dac = _palette(rt.dos)
-    eff = np.asarray([dac[ATTR_MODE10H[i]] for i in range(16)], dtype=np.uint8)
-    return _decode(mem, _planes(mem), eff, MENU_WIDTH, MENU_HEIGHT,
-                   MENU_ROW_BYTES, MENU_ROW_BYTES, mem.ega_display_start & 0xFFFF)
+    planes = _planes(mem)
+    start = mem.ega_display_start & 0xFFFF
+    frame = None
+    cur = dac.copy()
+    for row, updates in _band_rows(rt, height):
+        for idx, rgb in updates.items():
+            if idx < 256:
+                cur[idx] = rgb
+        eff = np.asarray([cur[attr_map[i]] for i in range(16)], dtype=np.uint8)
+        if frame is None:
+            frame = _decode(mem, planes, eff, width, height,
+                            visible_bytes, stride, start)
+        elif updates:
+            frame[row:] = _decode(mem, planes, eff, width, height,
+                                  visible_bytes, stride, start)[row:]
+    return frame
+
+
+def decode_menu_frame(rt):
+    """Mode 10h (640x350) front-end screen, VGA palette via the attribute map.
+
+    The level-briefing screen renders as a two-band raster split (bright logo
+    palette rows 0..59, dark text palette from row 60), recovered entirely
+    from journal evidence -- see _band_rows."""
+    return _decode_banded(rt, ATTR_MODE10H, MENU_WIDTH, MENU_HEIGHT,
+                          MENU_ROW_BYTES, MENU_ROW_BYTES)
 
 
 def decode_gameplay_frame(rt):
     """Mode 0Dh (320x200) gameplay: 44-byte logical line, mode-0Dh attribute map.
 
     Composes the mid-frame palette split: the level area (rows < 160) uses the
-    live (post-retrace) palette, the skill panel (rows >= 160) the late-frame
-    palette from the device's raster journal.  With no journal (a resumed
-    snapshot's first frame, or a screen without the discipline) this is the
-    plain single-palette render."""
-    import numpy as np
-    mem = rt.cpu.mem
-    dac = _palette(rt.dos)
-    eff = np.asarray([dac[ATTR_MODE0DH[i]] for i in range(16)], dtype=np.uint8)
-    frame = _decode(mem, _planes(mem), eff, GAME_WIDTH, GAME_HEIGHT,
-                    GAME_VISIBLE_BYTES, GAME_ROW_STRIDE,
-                    mem.ega_display_start & 0xFFFF)
-    late = getattr(rt.dos, "raster_split_palette", lambda: {})()
-    if late:
-        dac2 = dac.copy()
-        for idx, rgb in late.items():
-            if idx < 256:
-                dac2[idx] = rgb
-        eff2 = np.asarray([dac2[ATTR_MODE0DH[i]] for i in range(16)],
-                          dtype=np.uint8)
-        if not np.array_equal(eff, eff2):
-            frame[GAME_RASTER_SPLIT_Y:] = _decode(
-                mem, _planes(mem), eff2, GAME_WIDTH, GAME_HEIGHT,
-                GAME_VISIBLE_BYTES, GAME_ROW_STRIDE,
-                mem.ega_display_start & 0xFFFF)[GAME_RASTER_SPLIT_Y:]
-    return frame
+    frame-top (level) palette, the skill panel (rows >= 160) the code-timed
+    control-bar palette (band line None -> port fact GAME_RASTER_SPLIT_Y).
+    With no journal yet (a resumed snapshot's first frame, or a screen without
+    the discipline) this is the plain single-palette render."""
+    return _decode_banded(rt, ATTR_MODE0DH, GAME_WIDTH, GAME_HEIGHT,
+                          GAME_VISIBLE_BYTES, GAME_ROW_STRIDE)
 
 
 def decode_frame(rt):
