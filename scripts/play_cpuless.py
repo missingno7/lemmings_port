@@ -172,9 +172,32 @@ def _install_import_guard() -> None:
     builtins.__import__ = guarded
 
 
+#: Native hand-written overrides for hot recovered functions (see
+#: lemmings/native/loader.py).  ON by default; set LEMMINGS_NATIVE=0 to run the
+#: pure generated corpus (baseline A/B, or to bisect a suspected override).
+_NATIVE = os.environ.get("LEMMINGS_NATIVE", "1") != "0"
+_native_done = False
+
+
+def _install_native_overrides() -> None:
+    """Substitute native overrides BEFORE the recovered root is imported, so
+    every direct import and dispatch lookup resolves to them.  Once per process.
+    Inside the CPUless wall: overrides import no dos_re and receive no CPU."""
+    global _native_done
+    if _native_done or not _NATIVE:
+        return
+    _native_done = True
+    from lemmings.native import loader
+    inst = loader.install()
+    if inst:
+        print("native overrides active: %s" % ", ".join(sorted(inst)),
+              flush=True)
+
+
 def _load_recovered(key: str):
     """Import a promoted recovered function by CS:IP -- these modules import no
     dos_re and receive no CPU object."""
+    _install_native_overrides()
     cs, ip = key.split(":")
     modname = f"{RECOVERED_PKG}.func_{int(cs, 16):04x}_{int(ip, 16):04x}"
     try:
