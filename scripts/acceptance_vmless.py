@@ -21,6 +21,7 @@ post-decompression entry); no VMlessViolation (the guard never had to fire).
 """
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import sys
@@ -40,8 +41,23 @@ from lemmings.vmless_boot import (  # noqa: E402
     independence_report)
 from lemmings import tick_clock  # noqa: E402
 
-DEMO = ROOT / "artifacts" / "demos" / "demo_l1_dig_nuke_cold2_20260715_181148"
+DEMOS = ROOT / "artifacts" / "demos"
+DEFAULT_DEMO = "demo_l1_dig_nuke_cold2_20260715_181148"
 GAME_ROOT = ROOT / "assets"
+
+
+def resolve_demo(spec: str | None) -> Path:
+    """A demo directory, an artifacts/demos name, or a glob (newest wins)."""
+    spec = spec or DEFAULT_DEMO
+    p = Path(spec)
+    if p.is_dir():
+        return p
+    if (DEMOS / spec).is_dir():
+        return DEMOS / spec
+    hits = sorted(DEMOS.glob(spec))
+    if not hits:
+        raise SystemExit(f"no demo matches {spec!r} (looked in {DEMOS})")
+    return hits[-1]
 
 
 def _poison_mask(manifest: dict) -> bytes:
@@ -59,7 +75,20 @@ def _digest(rt, mask: bytes) -> str:
     return h.hexdigest()
 
 
-def main() -> int:
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--demo", default=None,
+                    help=f"demo dir or glob under artifacts/demos "
+                         f"(default {DEFAULT_DEMO})")
+    ap.add_argument("--require-mode", default="0D",
+                    help="hex video mode the demo must reach, or 'none' "
+                         "(default 0D = gameplay; use 'none' for demos that "
+                         "exercise a menu//code screen instead)")
+    args = ap.parse_args(argv)
+    demo = resolve_demo(args.demo)
+    need_mode = (None if args.require_mode.lower() in ("none", "any")
+                 else int(args.require_mode, 16))
+
     if not BOOT_DIR.is_dir():
         raise SystemExit(f"no boot image at {BOOT_DIR} -- build it first:\n"
                          f"    python scripts/build_vmless_boot_image.py")
@@ -74,7 +103,7 @@ def main() -> int:
     ref = create_lemmings_runtime(str(GAME_ROOT / "vgalemmi.exe"),
                                   game_root=str(GAME_ROOT),
                                   install_replacements=False, feed_boot_menu=True)
-    pb = InputDemoPlayback.load(DEMO)
+    pb = InputDemoPlayback.load(demo)
 
     # Candidate side (EXE-free boot image, wall armed, guard on) — the whole
     # candidate run happens inside the file-access guard.
@@ -83,7 +112,8 @@ def main() -> int:
                                    install_graph=True, arm_wall=True)
         end = int(pb.manifest.get("end_boundary") or 0) + 16
         modes: set[int] = set()
-        print(f"replaying cold2 demo, {end} boundaries, poison armed from step 0")
+        print(f"replaying demo {demo.name}, {end} boundaries, "
+              f"poison armed from step 0")
         for b in range(end):
             pb.apply_to_runtimes(b, (ref, cand))
             try:
@@ -105,10 +135,11 @@ def main() -> int:
                       f"cand@{cand.cpu.s.cs:04X}:{cand.cpu.s.ip:04X})")
                 return 2
 
-    if 0x0D not in modes:
-        print("FAIL: gameplay (mode 0Dh) not reached")
+    if need_mode is not None and need_mode not in modes:
+        print(f"FAIL: required video mode {need_mode:02X}h not reached "
+              f"(saw {sorted('%02X' % m for m in modes)})")
         return 3
-    print(f"\nM2 ACCEPTANCE PASS: cold2 demo to gameplay, {end} boundaries "
+    print(f"\nM2 ACCEPTANCE PASS: demo {demo.name}, {end} boundaries "
           f"masked-clean vs the interpreted oracle; EXE-free boot image; "
           f"interpreter poison never tripped; file-access guard never fired.")
     return 0

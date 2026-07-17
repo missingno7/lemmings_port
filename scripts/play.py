@@ -59,6 +59,7 @@ from dos_re import player  # noqa: E402
 
 from lemmings.runtime import create_lemmings_runtime, load_lemmings_snapshot  # noqa: E402
 from lemmings import render as lemmings_render  # noqa: E402
+from lemmings import tick_clock  # noqa: E402
 
 
 class Frontend(player.GameFrontend):
@@ -131,76 +132,29 @@ class Frontend(player.GameFrontend):
             return
         super().apply_hook_mode(rt, args)
 
-    # Record the auto-installed lift set into the demo, and on replay force the
-    # SAME set (installing hooks changes work-per-step; a hookless demo replayed
-    # under hooks would silently desync — the charter's one-clock rule).
-    # THE TICK CLOCK (contract v1, validated 60/60 cross-mode — see
-    # docs/lemmings/native_pilot.md): per frame, deliver the tick IRQs, then
-    # run to park at a registered boundary (gameplay tick-wait 1010:0171 or
-    # the front-end poll head 1010:46D7). Park is a GAME event, so the frame
-    # index counts game progress — demos replay identically with lifts
-    # on/off and, later, against play_native. Step cap = fallback for the
-    # text-mode boot phase only.
+    # THE ONE CLOCK: exact-park tick-v1 boundary (lemmings/tick_clock.py) --
+    # the SAME call every other driver makes (play_vmless, play_cpuless, both
+    # acceptance gates, the demo replayers).  Recording and replay must share
+    # one clock definition or a demo's boundary indices mean different things
+    # on each runtime (lemmings/input_waits.py, charter section 6: "one
+    # definition, not per-driver copies").
+    #
+    # This runner USED to keep a private clock: a 4-head copy of the registry
+    # polled with a flag every 2000 CPU steps, plus a video-mode-change break.
+    # Both are exactly what dos_re/boundary_clock.py documents as wrong -- a
+    # break at a run-chunk edge is step-count-based, and step counts are
+    # HOST-ASYMMETRIC (one lifted call is one step), so it parked the oracle
+    # and a lifted graph at different instructions and OVERSHOT the head by up
+    # to 2000 steps.  Demos recorded here therefore snapshotted an arbitrary
+    # mid-function address (e.g. 1010:988B on the F2 code screen), which
+    # strict VMless cannot resume -- no lifted hook covers a mid-body address,
+    # so --play-demo tripped the wall on frame 0 (reproduced + fixed
+    # 2026-07-17).  The shared clock parks EXACTLY on the head and fails loud
+    # on an unregistered wait instead of drifting.
     def advance_frame(self, rt, args, frame):
-        from dos_re.interrupts import deliver_interrupt
-        from lemmings.input_waits import INPUT_WAIT_HEADS
-        for _ in range(max(0, args.timer_irqs_per_frame)):
-            deliver_interrupt(rt, 0x08)
-        cpu = rt.cpu
-        budget = args.steps_per_frame   # cap = legacy budget; boundaries exit early
-        mode = rt.dos.video_mode & 0x7F
-        if mode in (0x03, 0x07):
-            # TEXT BOOT: state self-syncs at the mode switch but the step-capped
-            # frame COUNT is mode-dependent (hybrid boots 2x faster) — so the
-            # whole boot is ONE boundary: run to the video-mode change (hard
-            # safety cap only; the switch is the game event both modes share).
-            for _ in range(400):                     # <= 20M steps safety
-                n = cpu.run(50_000)
-                if n == 0 or (rt.dos.video_mode & 0x7F) not in (0x03, 0x07):
-                    break
-            return
-        # SENTINEL-HOOK boundary detection (no per-step Python wrapper —
-        # the CPU already checks replacement_hooks natively every step, so a
-        # flag-setting hook at each boundary address is ~free; the old
-        # watching_step closure tripled the cost of multi-M-step stretches).
-        # Semantics preserved exactly: the sentinel delegates to the installed
-        # lifted hook if present, else interprets the original instruction.
-        self._ensure_sentinels(rt)
-        flag = rt._lem_boundary_hit
-        flag[0] = False
-        mode0 = rt.dos.video_mode
-        ran = 0
-        while ran < budget * 400 and not flag[0]:
-            n = cpu.run(2000)
-            if n == 0 or rt.dos.video_mode != mode0:
-                break
-            ran += n
-
-    #: boundary addresses: menu scroller pass + front-end park + gameplay park
-    #: + password/level-code entry frame head (4CA0 -- the F2 code screen paces
-    #: its own frame via a retrace wait, so it never reaches the other heads;
-    #: without it live play free-runs the loop and one keypress auto-repeats to
-    #: fill the buffer, see lemmings/input_waits.py).  A frame_gate head, so
-    #: this first-hit park matches the shared clock's one-pass-per-frame cadence.
-    _SENTINEL_KEYS = ((0x1010, 0x7CE6), (0x1010, 0x46D7), (0x1010, 0x0171),
-                      (0x1010, 0x4CA0))
-
-    def _ensure_sentinels(self, rt):
-        if getattr(rt, "_lem_boundary_hit", None) is not None:
-            return
-        from dos_re.hooks import interpret_current_instruction_without_hook
-        rt._lem_boundary_hit = [False]
-        flag = rt._lem_boundary_hit
-        for key in self._SENTINEL_KEYS:
-            prev = rt.cpu.replacement_hooks.get(key)
-            def sentinel(cpu, _prev=prev):
-                flag[0] = True
-                if _prev is not None:
-                    _prev(cpu)
-                else:
-                    interpret_current_instruction_without_hook(cpu)
-            rt.cpu.replacement_hooks[key] = sentinel
-            rt.cpu.hook_names.setdefault(key, "boundary_sentinel_%04X" % key[1])
+        tick_clock.advance_boundary(
+            rt, timer_irqs_per_frame=args.timer_irqs_per_frame,
+            steps_per_frame=args.steps_per_frame)
 
     def demo_metadata(self, args):
         from lemmings.runtime import lifts_fingerprint

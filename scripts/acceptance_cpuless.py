@@ -15,7 +15,11 @@ reports the register diffs, the first differing memory ranges, and writes
 both frames + both memory images to artifacts/cpuless_divergence/.
 
 Usage:
-    pypy scripts/acceptance_cpuless.py [--boundaries N]
+    pypy scripts/acceptance_cpuless.py [--boundaries N] [--demo PATH|GLOB]
+
+Any recorded demo can serve as the gate: --demo takes a demo directory (or a
+glob under artifacts/demos, newest match wins).  A demo that reaches a screen
+the default corpus never visits is exactly how a coverage gap gets caught.
 """
 from __future__ import annotations
 
@@ -43,13 +47,28 @@ from lemmings import tick_clock  # noqa: E402
 # the standalone runner, not the acceptance harness).
 import scripts.play_cpuless as pc  # noqa: E402
 
-DEMO = sorted((ROOT / "artifacts" / "demos").glob("demo_l1_dig_nuke_cold2_*"))[-1]
+DEMOS = ROOT / "artifacts" / "demos"
+DEFAULT_DEMO = "demo_l1_dig_nuke_cold2_*"
 GAME_ROOT = ROOT / "assets"
 EXE = GAME_ROOT / "vgalemmi.exe"
 OUT = ROOT / "artifacts" / "cpuless_divergence"
 
 REGS = ("ax", "bx", "cx", "dx", "si", "di", "bp", "sp", "ds", "es", "ss",
         "cs", "ip")
+
+
+def resolve_demo(spec: str | None) -> Path:
+    """A demo directory, an artifacts/demos name, or a glob (newest wins)."""
+    spec = spec or DEFAULT_DEMO
+    p = Path(spec)
+    if p.is_dir():
+        return p
+    if (DEMOS / spec).is_dir():
+        return DEMOS / spec
+    hits = sorted(DEMOS.glob(spec))
+    if not hits:
+        raise SystemExit(f"no demo matches {spec!r} (looked in {DEMOS})")
+    return hits[-1]
 
 
 def _poison_mask(manifest: dict) -> bytearray:
@@ -122,7 +141,12 @@ def _mem_diff_ranges(a, b, mask, limit=20):
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--boundaries", type=int, default=None)
+    ap.add_argument("--demo", default=None,
+                    help="demo dir or glob under artifacts/demos "
+                         f"(default {DEFAULT_DEMO})")
     args = ap.parse_args(argv)
+
+    DEMO = resolve_demo(args.demo)
 
     manifest = load_manifest(BOOT_DIR)
     mask = _poison_mask(manifest)
