@@ -148,6 +148,24 @@ coords per tick); (b) the LEMMING table + its draw loop (the moving creatures --
 separate from these 32 object slots); (c) the terrain compose (the cave itself,
 drawn at load -- likely 7218 via 5827, not this object loop).
 
+### The scroll/camera globals located (from 5827, the screen-redraw driver)
+
+5827 (called during load via 17c7/43f2/4566) is the screen scroll + redraw
+driver: it calls 715f (VRAM pointer setup) then reads
+
+    bx = [ds:0x10]  +  [ds:0x1FE0]        then  bx & 7  =  sub-byte PEL offset
+
+and drives 7218 (a low-level VRAM byte-fill primitive; no ds reads -- it just
+writes es:di). So:
+
+- **ds:0x1FE0** = the scroll offset (fine camera-X). **ds:0x10** = a base.
+- with 394f's reads of **ds:0x1FF0 / ds:0x1FE4**, the render/scroll globals live
+  in **ds:0x1FE0..0x1FF0**. This is the CAMERA region -- located from the code,
+  not the empirical scroll-hunt that stalled two sessions ago.
+
+Next: read ds:0x1FE0/0x1FF0 live during a scroll to confirm which word is the
+coarse world-X vs the pel offset, and the data segment they sit in.
+
 ### Next reads to firm up the map
 
 1. **8822's register signature**: which registers are src_seg/src_off/dst/w/h/
