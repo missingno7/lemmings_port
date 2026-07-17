@@ -121,8 +121,11 @@ def expected_payload():
 
     payload = set(runtime_payload(roots, ROOT, tuple(forbidden),
                                   tuple(prefixes), pkg_dirs))
-    # the recovered corpus: imported by name, invisible to any static walk
+    # the recovered corpus AND the native overrides: both imported BY NAME
+    # (importlib), so invisible to any static walk.
     for p in (ROOT / "lemmings" / "recovered").glob("*.py"):
+        payload.add(p.relative_to(ROOT).as_posix())
+    for p in (ROOT / "lemmings" / "native" / "overrides").glob("*.py"):
         payload.add(p.relative_to(ROOT).as_posix())
     return {p.lower() for p in payload}
 
