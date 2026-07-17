@@ -4,7 +4,7 @@ program.  These used to live in play_cpuless.py behind flags.
 They were moved out for a structural reason, not a cosmetic one: the RELEASE
 package (the Android APK) is derived from play_cpuless's own import closure --
 whatever the runner can reach, the phone must carry (see
-tests/test_android_release_payload.py).  A diagnostic branch inside the runner
+android/tests/test_release_payload.py).  A diagnostic branch inside the runner
 therefore shipped its tooling to every device; ``--closure`` alone dragged
 dos_re/tools/cpuless_closure.py along.  The runner now plays the game and
 nothing else, and these keep working here, unchanged.

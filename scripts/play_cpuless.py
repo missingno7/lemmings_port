@@ -37,7 +37,7 @@ This module PLAYS THE GAME, and that is deliberately all it does.  The
 development instruments (closure report, single-root launch, one-function call)
 live in scripts/cpuless_diag.py, because this runner's import closure IS the
 release payload: the Android APK ships exactly what this file can reach (see
-docs/android.md and tests/test_android_release_payload.py), so a diagnostic
+android/README.md and android/tests/test_release_payload.py), so a diagnostic
 branch here puts its tooling on every phone.
 
 Usage:
@@ -456,18 +456,29 @@ class StandaloneProgram:
             self._thread.join(timeout=5)
 
 
+#: Front-end key registrations: pygame key -> (scancode, hold_boundaries).
+#:
+#: For a host button that is a stateless EVENT rather than a key you physically
+#: hold -- a phone's system Back button, a gamepad tap, an injected keystroke.
+#: The guest does not read key events: its INT 9 handler maintains a key-STATE
+#: table which the game samples once per sim frame (every TICKS_PER_SIM_FRAME
+#: boundaries).  A make+break delivered inside one boundary is therefore never
+#: observed: the state goes down and back up between two samples, and the game
+#: sees nothing.  The shell holds these keys down for ``hold_boundaries`` and
+#: releases them itself, ignoring the host's own key-up.
+#:
+#: Empty by default: a real keyboard needs none of this (a human holds the key
+#: across frames).  A front-end registers what it needs before main() -- see
+#: main.py, the Android shell.
+HOST_KEYS: dict = {}
+
+
 #: pygame key -> XT make scan code (Lemmings: mouse + Esc/F-keys/digits/Enter;
 #: letters included for name entry).  Release = make | 0x80.
 def _scancode_table():
     import pygame as pg
     # NOTE: Tab is the shell's TURBO key and Alt+Enter toggles fullscreen --
     # neither is forwarded to the game.
-    # ANDROID BACK -> Esc: the phone's system Back button is delivered as
-    # K_AC_BACK (SDL_ANDROID_TRAP_BACK_BUTTON=1, set by main.py -- without it
-    # SDL finishes the activity instead).  Esc is the game's own "go back /
-    # leave" key, so Back is just another way to press it: it goes through the
-    # SAME recovered INT 9 handler as every other key, with no host-side menu
-    # and no game knowledge.  getattr: pygame 1.x has no K_AC_BACK.
     t = {pg.K_ESCAPE: 0x01, pg.K_RETURN: 0x1C, pg.K_SPACE: 0x39,
          pg.K_BACKSPACE: 0x0E, pg.K_MINUS: 0x0C,
          pg.K_EQUALS: 0x0D, pg.K_UP: 0x48, pg.K_DOWN: 0x50,
@@ -486,9 +497,6 @@ def _scancode_table():
            "m": 0x32}
     for ch, sc in row.items():
         t[getattr(pg, "K_" + ch)] = sc
-    back = getattr(pg, "K_AC_BACK", None)
-    if back is not None:
-        t[back] = 0x01                        # Android Back == Esc
     return t
 
 
@@ -569,6 +577,8 @@ def _play(args) -> int:
     mouse_btn = 0
     fullscreen = bool(args.fullscreen)
     turbo = False
+    #: scancode -> boundary at which the shell releases it (see HOST_KEYS)
+    held_until: dict = {}
 
     def mouse_norm(pos):
         # Map through the LETTERBOX (the rect the frame was actually drawn
@@ -604,6 +614,15 @@ def _play(args) -> int:
                     if prog.park_state is not None:     # F12: native snapshot
                         p = _save_cpuless_snapshot(runtime, prog.park_state)
                         print(f"snapshot saved: {p}", flush=True)
+                elif ev.type == pygame.KEYDOWN and ev.key in HOST_KEYS:
+                    # a stateless host button: press it now, and hold it long
+                    # enough for the game to SAMPLE it (see HOST_KEYS)
+                    sc, hold = HOST_KEYS[ev.key]
+                    if sc not in held_until:
+                        prog.queue_scancode(sc)
+                    held_until[sc] = prog.boundaries + max(1, hold)
+                elif ev.type == pygame.KEYUP and ev.key in HOST_KEYS:
+                    pass          # the timed release owns it, not the host
                 elif ev.type == pygame.KEYDOWN and ev.key in scancodes:
                     prog.queue_scancode(scancodes[ev.key])
                 elif ev.type == pygame.KEYUP and ev.key in scancodes:
@@ -623,6 +642,10 @@ def _play(args) -> int:
                 if not prog.advance_boundary():
                     running = False
                     break
+                for sc, until in list(held_until.items()):
+                    if prog.boundaries >= until:   # the held key's own release
+                        prog.queue_scancode(sc | 0x80)
+                        del held_until[sc]
             if not running:
                 break
             # graphics modes only: the text-mode decode path lives in the
@@ -774,7 +797,7 @@ def main(argv=None) -> int:
     # scripts/cpuless_diag.py: they are development instruments, and a module
     # this runner can reach is a module the RELEASE package must carry (the
     # payload is derived from this runner's import closure -- see
-    # tests/test_android_release_payload.py).  Keeping them here dragged
+    # android/tests/test_release_payload.py).  Keeping them here dragged
     # dos_re/tools/cpuless_closure.py onto every phone.
     return _play(args)
 

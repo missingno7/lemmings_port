@@ -33,11 +33,11 @@ from pathlib import Path
 
 import pytest
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "dos_re" / "tools"))
 
-SPEC = ROOT / "buildozer.spec"
+SPEC = ROOT / "android" / "buildozer.spec"
 
 pytestmark = pytest.mark.skipif(not SPEC.is_file(), reason="no buildozer.spec")
 

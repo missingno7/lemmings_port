@@ -1,5 +1,16 @@
 # Android — the CPUless program on a phone
 
+> **This whole directory is the experiment.** Everything Android lives here: the build spec, this
+> doc, the tests, and (once built) `.buildozer/` and `bin/`. Run buildozer **from here**.
+>
+> Exactly one Android file lives outside it — [`main.py`](../main.py) at the repo root — because
+> python-for-android's entry point is always `main.py` at the source root and there is no setting
+> for it. `buildozer.spec` sets `source.dir = ..` to reach the game, and the allowlist never
+> re-includes `android/`, so none of this is in the APK.
+>
+> Nothing here is on the game's path: the port's own runner, gates and tests do not import it, and
+> the shared runner carries no Android-specific code (see "Controls").
+
 **What this proves.** The recovered program is the whole game: no interpreter, no CPU, no lifted
 graph, no original executable. Once that is true, the *host* stops mattering — a phone is just
 another shell around it. This port is the demonstration: the APK contains the recovered corpus and
@@ -36,20 +47,29 @@ the CPUless runtime, and nothing else.
 | Input | Goes to the game as | Why |
 |---|---|---|
 | **Touch** (tap / drag) | mouse motion + button 1 | the game is mouse-driven; SDL delivers taps as mouse events |
-| **Back button** | **Esc** (XT scancode `0x01`) | Esc is the game's own "leave this screen" key |
+| **Back button** | **Esc, held ~0.2 s** (XT scancode `0x01`) | Esc is the game's own "leave this screen" key |
 
-Back is *one table entry* (`scripts/play_cpuless.py: _scancode_table`, `K_AC_BACK -> 0x01`). It is
-delivered through the game's **own recovered INT 9 handler** like every other keystroke — there is no
-host-side pause dialog and no game knowledge in the host. `main.py` sets
-`SDL_ANDROID_TRAP_BACK_BUTTON=1` before SDL starts; without it Android finishes the activity instead
-of delivering the key, and the app would just close.
+`main.py` sets `SDL_ANDROID_TRAP_BACK_BUTTON=1` before SDL starts (without it Android finishes the
+activity instead of delivering the key) and registers **one entry** in the runner's generic host-key
+registry: `play_cpuless.HOST_KEYS[K_AC_BACK] = (0x01, 15)`. The keystroke then travels the same path
+as every other key — the game's own recovered INT 9 handler. No host-side dialog, no game knowledge
+in the host, and **no Android-specific code in the shared runner**.
 
-Verified on device: pressing Back does **not** kill the app (same PID afterwards), which is exactly
-what the trap buys — that is the Android-specific half. The other half (Back == the Esc scancode) is
-unit-tested, and the queue path is the same one the acceptance gates prove byte-exact. **Not yet
-confirmed:** an in-game *reaction* to Esc — Esc appears to do nothing mid-level in this version, and
-a probe with P (as a possible pause key) left the clock running, so it proved nothing either way.
-Worth re-checking on a screen where Esc has a known effect.
+### Why it must be *held* (the bug that made Back look dead)
+
+Back is a stateless **event**: Android reports a press, not a duration. The game never reads key
+events — its INT 9 handler maintains a key-**state** table which the game samples once per sim frame
+(every 5 boundaries, `lemmings/tick_clock.py`). A make+break delivered inside one boundary is
+therefore *invisible*: the state goes down and back up between two samples.
+
+This also invalidated the obvious test: `adb shell input keyevent` injects an instantaneous down+up,
+so a "real" Escape key looked dead too — the earlier reading that *the game ignores Esc* was an
+artifact of the test, not the game.
+
+The shell now holds a registered host key for `hold_boundaries` and releases it itself, ignoring the
+host's key-up. **Verified on device** (clean install, main menu, where the game draws `ESC EXIT DOS`):
+Back quits the game, and the shell logs the game's own exit —
+`CPUless standalone session ended after 400 boundaries` — rather than Android killing the activity.
 
 The pointer maps through the **letterbox** (`Display.window_to_frame_norm`), not the window. A phone
 screen never has the frame's aspect ratio, so a window-relative mapping skews the cursor and offsets
@@ -74,7 +94,7 @@ dos_re/tools/lint_cpuless.py --print-payload     # every module the runtime can 
 ```
 
 `buildozer.spec` encodes it as a true **allowlist** (`exclude_patterns = *` then re-include), because a
-denylist ships the next diagnostic somebody adds. `tests/test_android_release_payload.py` regenerates
+denylist ships the next diagnostic somebody adds. `android/tests/test_release_payload.py` regenerates
 the payload and fails if the spec drifts — on a desktop, in milliseconds, instead of as an
 ImportError on a phone.
 
@@ -159,15 +179,16 @@ main open risk, and the front-end is where any optimization pass should start.
 | [`main.py`](../main.py) | p4a entry: data-root discovery, SDL hints (Back trap, orientation), crash log + on-screen message, `--fullscreen` on device. Runs on desktop too (finds the checkout's `generated/vmless_boot`) — that is how it is smoke-tested without a device. |
 | [`scripts/play_cpuless.py`](../scripts/play_cpuless.py) | unchanged engine shell; gained `--boot-dir` / `--game-root` (data is a host decision), `K_AC_BACK -> 0x01`, and letterbox-correct pointer mapping. |
 | [`dos_re/dos_re/display.py`](../dos_re/dos_re/display.py) | `window_to_frame_norm` — the inverse of the letterbox math, owned where the letterbox is. |
-| [`buildozer.spec`](../buildozer.spec) | APK config: numpy + pygame, arm64-v8a, minapi 26, landscape; no data, no interpreter. |
-| [`tests/test_android_host.py`](../tests/test_android_host.py) | Back==Esc, data-root ordering/dedupe/fallbacks, `set_data_dirs` fail-loud. |
+| [`buildozer.spec`](buildozer.spec) | APK config: numpy + pygame, arm64-v8a, minapi 26, landscape; no data, no interpreter. |
+| [`android/tests/test_host.py`](tests/test_host.py) | Back==Esc, data-root ordering/dedupe/fallbacks, `set_data_dirs` fail-loud. |
 | [`dos_re/tests/test_display_pointer_mapping.py`](../dos_re/tests/test_display_pointer_mapping.py) | the letterbox mapping, including the bug it replaced. |
 
 ## Building the APK (Linux / WSL)
 
 ```bash
 pip install buildozer
-buildozer -v android debug        # APK -> bin/
+cd android
+buildozer -v android debug        # APK -> android/bin/
 buildozer android deploy run logcat
 ```
 

@@ -1,10 +1,14 @@
 """Android / python-for-android entry point -- the CPUless game on a phone.
 
-python-for-android runs this module as the app's main.  It puts the repo root
-and ``scripts/`` on ``sys.path``, finds the user's data, and hands off to the
-ordinary standalone runner (``scripts/play_cpuless.py``) -- the SAME recovered
-program the desktop and the acceptance gates run.  Android is just another
-host: a framebuffer out, a pointer and a keystroke in.
+THE ONLY Android file outside ``android/``, and it is here under protest:
+python-for-android's entry point is always ``main.py`` at the source root and
+there is no setting for it.  Everything else -- the build spec, the docs, the
+tests -- lives in ``android/``.  See android/README.md.
+
+It puts the repo root and ``scripts/`` on ``sys.path``, finds the user's data,
+and hands off to the ordinary standalone runner (``scripts/play_cpuless.py``)
+-- the SAME recovered program the desktop and the acceptance gates run.
+Android is just another host: a framebuffer out, a pointer and a keystroke in.
 
 Desktop users keep launching ``python scripts/play_cpuless.py`` directly; this
 file exists only for the mobile package.
@@ -17,7 +21,7 @@ host glue (storage, SDL hints, a message screen) -- no game knowledge.
 
 **The APK ships no game data.**  Neither the .DAT files nor the generated boot
 image (memory + device state, derived from the original binary) are packaged --
-both carry original-game bytes.  The user brings their own; see docs/android.md
+both carry original-game bytes.  The user brings their own; see android/README.md
 for the push recipe.  Expected layout under a data root:
 
     <root>/vmless_boot/{state.json,memory_1mb.bin}   generated boot image
@@ -25,7 +29,8 @@ for the push recipe.  Expected layout under a data root:
 
 Controls: the game is mouse-driven, so touch IS the mouse (SDL delivers taps as
 mouse events).  The phone's Back button is delivered as Esc -- the game's own
-"leave this screen" key -- through the recovered INT 9 handler.
+"leave this screen" key -- through the recovered INT 9 handler, HELD (see
+BACK_HOLD_BOUNDARIES).
 """
 import os
 import sys
@@ -48,9 +53,41 @@ os.environ.setdefault("SDL_IOS_ORIENTATIONS", "LandscapeLeft LandscapeRight")
 
 _PKG = "org.lemmingsport.lemmings"
 
+#: How long the shell holds Esc down when the Back button is pressed, in tick
+#: boundaries.
+#:
+#: Back is a stateless EVENT: Android reports a press, not a duration.  The
+#: game never sees key events -- its INT 9 handler keeps a key-STATE table
+#: which it samples once per sim frame (every 5 boundaries; see
+#: lemmings/tick_clock.py).  Pressing and releasing inside one boundary is
+#: invisible: the state goes down and back up between two samples.  That is
+#: why Back appeared dead, and why an `adb shell input keyevent` Escape looked
+#: dead too -- adb also injects an instantaneous down+up, so the "the game
+#: ignores Esc" reading was an artifact of the test, not the game.
+#:
+#: 3 sim frames: long enough that no sampling phase can miss it, short enough
+#: to still be one tap (~0.2 s on device, well under a key-repeat threshold).
+BACK_HOLD_BOUNDARIES = 15
+
 
 def is_android() -> bool:
     return "ANDROID_ARGUMENT" in os.environ or hasattr(sys, "getandroidapilevel")
+
+
+def register_back_as_esc(play_cpuless, pygame) -> bool:
+    """Map the phone's Back button to a HELD Esc, the game's own "leave this
+    screen" key.  Returns False when the host has no Back button (desktop
+    pygame still defines K_AC_BACK, but nothing sends it).
+
+    This is the whole Android input adaptation: one entry in the runner's
+    generic host-key registry.  The keystroke then travels the SAME path as
+    every other key -- the game's recovered INT 9 handler -- with no host-side
+    menu and no game knowledge anywhere in this file."""
+    back = getattr(pygame, "K_AC_BACK", None)      # pygame 1.x has no such key
+    if back is None:
+        return False
+    play_cpuless.HOST_KEYS[back] = (0x01, BACK_HOLD_BOUNDARIES)  # 0x01 = Esc
+    return True
 
 
 def _external_dir() -> str:
@@ -76,7 +113,7 @@ def data_roots(env=None, external=None):
     a plain ``exists()`` on another spelling would not match, and adb-pushed
     files land under whichever the shell used -- then the app-PRIVATE dir,
     which on Android 13+ is in practice the only root the app can reliably
-    read (see docs/android.md), and finally the checkout itself for desktop
+    read (see android/README.md), and finally the checkout itself for desktop
     runs of this entry point."""
     env = os.environ if env is None else env
     ext = _external_dir() if external is None else external
@@ -183,7 +220,7 @@ def _no_data_screen() -> None:
         ("  <root>/assets/       (the game's *.dat files)", (150, 200, 255)),
         ("", (0, 0, 0)),
         ("root = " + ext, (190, 200, 215)),
-        ("or the app's private dir (adb run-as; see docs/android.md)",
+        ("or the app's private dir (adb run-as; see android/README.md)",
          (150, 160, 175)),
         ("", (0, 0, 0)),
         ("Tap to quit.", (150, 160, 175)),
@@ -200,8 +237,10 @@ def _run() -> int:
     if is_android():
         # No windowed mode on a phone, and no F10 menu to toggle it from.
         argv.append("--fullscreen")
-    from play_cpuless import main
-    return main(argv)
+    import play_cpuless
+    import pygame
+    register_back_as_esc(play_cpuless, pygame)
+    return play_cpuless.main(argv)
 
 
 if __name__ == "__main__":

@@ -3,21 +3,28 @@
 # The APK packages the RECOVERED PROGRAM ONLY (lemmings/recovered/** + the CPUless runtime) -- the
 # proof-of-concept claim is exactly that: the standalone program is the game, and it runs on a phone.
 #
-#   Build:   pip install buildozer  &&  buildozer -v android debug     (Linux/WSL only -- not Windows)
-#   Deploy:  buildozer android deploy run logcat
+# Run buildozer FROM THIS DIRECTORY: it reads ./buildozer.spec and writes ./.buildozer + ./bin, so
+# the whole Android experiment (build config, work tree, APK, docs, tests) stays inside android/ and
+# out of the game's way.  source.dir reaches up to the repo root because that is where the game is --
+# and because p4a's entry point is always main.py at the source root, which is why exactly one
+# Android file (main.py) lives up there.  See README.md.
+#
+#   Build:   pip install buildozer  &&  cd android && buildozer -v android debug   (Linux/WSL only)
+#   Deploy:  cd android && buildozer android deploy run logcat
 #
 # NO GAME DATA IS EVER PACKAGED, by construction (include_exts has no .dat/.exe/.bin, and both assets/
 # and generated/ are excluded): the .DAT files AND the generated boot image (memory_1mb.bin -- a memory
 # image derived from the original binary) carry original-game bytes. The user provides their own copy on
-# the phone; on first launch without it the app shows exactly where to put it. See docs/android.md.
+# the phone; on first launch without it the app shows exactly where to put it. See README.md.
 
 [app]
 title = Lemmings (CPUless)
 package.name = lemmings
 package.domain = org.lemmingsport
 
-source.dir = .
-# p4a's entry point is always main.py at the source root -- there is no spec key for it.
+# The game lives one level up; this directory (android/) is NOT part of the app -- the allowlist
+# below never re-includes it, so the spec, the docs and these build outputs never reach the APK.
+source.dir = ..
 #
 # RELEASE PAYLOAD = AN ALLOWLIST, NOT A DENYLIST.  The app ships the GAME and nothing else: no
 # acceptance harness, no lint, no verify/probe/bisect tooling, no VM, no game data.  A denylist
@@ -26,7 +33,7 @@ source.dir = .
 # exclude_patterns first and lets include_patterns override, and it prunes whole DIRECTORIES on a
 # pattern match -- which is why each directory level is re-included too.
 #
-# The payload is not hand-picked, it is DERIVED -- and pinned by tests/test_android_release_payload.py,
+# The payload is not hand-picked, it is DERIVED -- and pinned by tests/test_release_payload.py,
 # which regenerates it and fails if this list drifts.  It is:
 #
 #   the runtime payload  `dos_re/tools/lint_cpuless.py --print-payload`: every repo module the

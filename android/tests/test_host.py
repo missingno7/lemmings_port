@@ -22,7 +22,7 @@ from pathlib import Path
 
 import pytest
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "dos_re"))
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -30,16 +30,83 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import main as android_main  # noqa: E402
 
 
-# ---- Back button == Esc ---------------------------------------------------
+# ---- Back button == a HELD Esc --------------------------------------------
 
-def test_back_button_is_the_games_own_esc_key():
+def test_back_button_is_the_games_own_esc_key_held():
     pg = pytest.importorskip("pygame")
     import play_cpuless
-    table = play_cpuless._scancode_table()
-    assert table[pg.K_AC_BACK] == 0x01              # XT make code for Esc
-    assert table[pg.K_ESCAPE] == 0x01              # ... the very same key
-    # and the play loop queues make/break from the one table, so Back needs
-    # no special case anywhere in the runner.
+    play_cpuless.HOST_KEYS.clear()
+    try:
+        assert android_main.register_back_as_esc(play_cpuless, pg) is True
+        sc, hold = play_cpuless.HOST_KEYS[pg.K_AC_BACK]
+        assert sc == 0x01                       # XT make code for Esc...
+        assert play_cpuless._scancode_table()[pg.K_ESCAPE] == 0x01   # ...same key
+        # HELD: the game samples a key-STATE table once per sim frame, so a
+        # make+break inside one boundary is never observed.  This is the bug
+        # that made Back look dead on device.
+        from lemmings import tick_clock
+        assert hold >= tick_clock.TICKS_PER_SIM_FRAME * 2
+    finally:
+        play_cpuless.HOST_KEYS.clear()
+
+
+def test_the_shared_runner_carries_no_android_key():
+    """Back lives in the Android host, not in the game's key table: the runner
+    is shared with the desktop and the gates."""
+    pg = pytest.importorskip("pygame")
+    import play_cpuless
+    play_cpuless.HOST_KEYS.clear()
+    assert pg.K_AC_BACK not in play_cpuless._scancode_table()
+    assert play_cpuless.HOST_KEYS == {}          # empty until a host registers
+
+
+def test_a_held_host_key_spans_sim_frames_and_releases_itself():
+    """The mechanism behind Back, exercised without a phone.
+
+    Reproduces the reported defect: the guest samples its key-state table once
+    per sim frame (5 boundaries), so a key pressed and released inside ONE
+    boundary is invisible.  A held key must still be down at the next sample
+    and must release itself afterwards (the host's key-up is ignored -- Back
+    reports no duration)."""
+    import play_cpuless
+    from lemmings import tick_clock
+
+    HOLD = 15
+    queued, boundary = [], [0]
+
+    class _Prog:                       # the shell's view of the program
+        boundaries = 0
+
+        def queue_scancode(self, sc):
+            queued.append((boundary[0], sc))
+
+    prog = _Prog()
+    held_until = {}
+
+    def press(sc, hold):               # mirrors the KEYDOWN branch in _play
+        if sc not in held_until:
+            prog.queue_scancode(sc)
+        held_until[sc] = prog.boundaries + max(1, hold)
+
+    def tick():                        # mirrors the per-boundary release check
+        prog.boundaries += 1
+        boundary[0] = prog.boundaries
+        for sc, until in list(held_until.items()):
+            if prog.boundaries >= until:
+                prog.queue_scancode(sc | 0x80)
+                del held_until[sc]
+
+    press(0x01, HOLD)
+    for _ in range(HOLD + 3):
+        tick()
+
+    makes = [b for b, sc in queued if sc == 0x01]
+    breaks = [b for b, sc in queued if sc == 0x81]
+    assert makes == [0] and len(breaks) == 1
+    down_for = breaks[0] - makes[0]
+    assert down_for >= tick_clock.TICKS_PER_SIM_FRAME, \
+        "released before the game could sample it -- the reported Back bug"
+    assert not held_until                       # released itself, no leak
 
 
 def test_back_trap_hint_is_set_before_sdl_starts():
