@@ -47,9 +47,24 @@ ports. The rendering ones:
 
 Steady-gameplay screen draws (the moving creatures) go through **7bb8** (a thin
 register-param sprite wrapper, like 7c67 -- reads ds:0x0, calls only 8822). The
-LEMMING TABLE walk is in 7bb8's caller, reached via dispatch -- 3944/39ce (called
-by the 03e7 draw phase) are the prime candidates. Reading one of them next gives
-the lemming record (position/anim/dir/state) -- Phase 2's core.
+LEMMING TABLE walk is in 7bb8's caller, reached via dispatch.
+
+**3944 is NOT the lemming loop** -- it walks the SAME 32-object tables as 394f
+(si=0x17CB, di=0xFEB, cx=0x20, si+=0x1C) but calls nothing: the object UPDATE
+loop (physics/state), counterpart to 394f's object DRAW loop. The lemming array
+is a separate, larger table still to find.
+
+**Lemming table hunt (memory diff, inconclusive -- too few active).** Diffing
+ds:0..0x8000 over 6 gameplay snaps changed only 74 bytes (this demo loses with
+~1-2 lemmings out). Changing regions: ds:0x263D..0x267F (66 B, candidate lemming
+record(s)), ds:0x0052..0x0056, ds:0x1FCD..0x1FE3 (near the scroll globals). Need
+a MANY-lemming state to resolve the table stride/count -- record a demo that
+releases a crowd, or advance a deeper save.
+
+**Camera note:** the empirical candidate ds:0x0052..0x0056 (= linear 0x19BE6)
+DOES change during gameplay, while the code candidate ds:0x1FE0 stayed constant
+(768). Both leads unresolved; only a real scroll (or many-lemming state)
+separates camera-X from frame counters.
 
 ## Refactor order (leaves first, small first)
 
