@@ -96,6 +96,88 @@ def test_drag_pan_moves_content_and_clamps():
     assert c.camera().cx <= nr.GAME_W - hw + 1
 
 
+# ---- the GPU present plan (pure geometry, no pixels) -----------------------
+
+def test_scene_plan_1x_level_quad_covers_the_source_and_view():
+    quads, markers, view_h = nr.scene_plan(nr.Camera(160, 80, 1.0), 320, 200)
+    level = quads[0]
+    # level dst is the top region (full width, view height)
+    assert level.dst == (0, 0, 320, view_h)
+    # at 1x the sampled source region is ~the whole 320-wide source
+    assert level.src[2] == pytest.approx(320, abs=1)
+    # a HUD quad exists and samples the bottom source rows (160..199)
+    assert len(quads) == 2
+    assert quads[1].src[1] == nr.GAME_LEVEL_H
+    assert quads[1].dst[1] == view_h
+
+
+def test_scene_plan_zoom_halves_the_sampled_source_width():
+    q1, _, _ = nr.scene_plan(nr.Camera(160, 80, 1.0), 320, 200)
+    q2, _, _ = nr.scene_plan(nr.Camera(160, 80, 2.0), 320, 200)
+    assert q2[0].src[2] == pytest.approx(q1[0].src[2] / 2, abs=1)
+    # dst is unchanged (still fills the level view)
+    assert q2[0].dst == q1[0].dst
+
+
+def test_scene_plan_hud_can_be_disabled():
+    quads, _, view_h = nr.scene_plan(nr.Camera(160, 80, 1.0), 320, 200, hud=False)
+    assert len(quads) == 1
+    assert view_h == 200
+
+
+def test_scene_plan_markers_clip_to_the_level_view():
+    class L:
+        def __init__(self, x, y, action=9):
+            self.x, self.y, self.action = x, y, action
+    lems = [L(160, 80), L(160, 80, 4), L(-999, 80), L(160, 999)]
+    _, markers, view_h = nr.scene_plan(nr.Camera(160, 80, 4.0), 320, 200,
+                                       lemmings=lems)
+    # the two on-screen lemmings produce markers, off-screen ones are dropped
+    assert 1 <= len(markers) <= 2
+    for (x, y, w, h), color in markers:
+        assert 0 <= x and 0 <= y and y + h <= view_h        # inside the level view
+        assert w > 0 and h > 0
+
+
+def test_present_uses_gpu_primitives_not_a_window_array(monkeypatch):
+    # a stub display records the primitive calls; present() must upload the small
+    # sources (wide level + HUD) under keys and issue scaled draws -- never hand
+    # it a window-sized array.
+    class StubDisplay:
+        def __init__(self):
+            self.uploads = {}
+            self.textured = 0
+            self.fills = 0
+            self.cleared = 0
+        def upload_frame(self, rgb, key="main"):
+            self.uploads[key] = np.asarray(rgb).shape
+            return self.uploads[key][1], self.uploads[key][0]
+        def clear(self):
+            self.cleared += 1
+        def draw_textured(self, s, d, key="main"):
+            self.textured += 1
+        def fill_rect(self, r, c):
+            self.fills += 1
+
+    class L:
+        x, y, action = 800, 80, 9
+
+    # world-aligned wide level source + a small HUD frame, both stubbed (no rt)
+    monkeypatch.setattr(nr, "_level_source", lambda rt: np.zeros((160, 1664, 3), np.uint8))
+    import lemmings.render as gr
+    monkeypatch.setattr(gr, "decode_gameplay_frame",
+                        lambda rt: np.zeros((200, 320, 3), np.uint8), raising=False)
+
+    d = StubDisplay()
+    nr.present(d, object(), nr.Camera(832, 80, 2.0), 1920, 1080,
+               lemmings=[L(), L()], sprites=False)
+    assert d.uploads.get("level") == (160, 1664, 3)   # the WHOLE level, not a window
+    assert d.uploads.get("hud") == (40, 320, 3)        # just the HUD strip
+    assert d.cleared == 1
+    assert d.textured == 2                              # level + HUD, GPU-scaled
+    assert d.fills >= 1                                 # lemming markers at world x,y
+
+
 # ---- integration: renders from a real gameplay state if the demo is present -
 
 DEMO = ROOT / "artifacts" / "demos" / "demo_lemmings_20260717_191541"

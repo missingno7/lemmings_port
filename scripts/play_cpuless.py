@@ -609,14 +609,20 @@ def _play(args) -> int:
     # only in gameplay (mode 0Dh); the menus (10h) render the plain frame. The
     # camera is a pure host-side presentation layer -- the sim is untouched.
     from lemmings.native import render as native_render
+    from lemmings.native import terrain as native_terrain
+    from lemmings.native import lemming_state as native_lemmings
     enhanced = {"ctl": None, "pan": None}      # controller + active drag anchor
 
     def _ensure_ctl():
+        # the level source is the WHOLE level (world-aligned wide terrain), so the
+        # camera roams the full level_w x 160, not the game's 320px viewport.
         w, h = display.get_size()
         view_h, _ = native_render.view_split(h)
         ctl = enhanced["ctl"]
         if ctl is None:
-            ctl = enhanced["ctl"] = native_render.CameraController(w, view_h)
+            ctl = enhanced["ctl"] = native_render.CameraController(
+                w, view_h, src_w=native_terrain.TERRAIN_W,
+                src_h=native_terrain.TERRAIN_H)
         elif (ctl.view_w, ctl.view_h) != (w, view_h):
             ctl.resize(w, view_h)
         return ctl
@@ -631,8 +637,13 @@ def _play(args) -> int:
             px = min(max(pos[0], 0), w - 1)
             py = min(max(pos[1], 0), h - 1)
             if py < view_h:                     # level view -> through the camera
-                sx, sy = enhanced["ctl"].source_at(px, py)   # game 320x160 space
-                u = min(1.0, max(0.0, sx / (native_render.GAME_W - 1)))
+                # source_at now returns WORLD coords (the source is the whole
+                # level). The game still interacts in its own 320px viewport at
+                # its scroll, so map world -> game-viewport x by subtracting the
+                # game scroll; y is identity (no vertical scroll).
+                sx, sy = enhanced["ctl"].source_at(px, py)
+                gx = sx - native_render.read_game_scroll_x(runtime)
+                u = min(1.0, max(0.0, gx / (native_render.GAME_W - 1)))
                 v = min(1.0, max(0.0, sy / (native_render.GAME_H - 1)))
             else:                               # HUD bar -> rows 160..199
                 u = px / max(1, w - 1)
@@ -726,15 +737,17 @@ def _play(args) -> int:
             # the level view, keeping the HUD); menus render the plain frame.
             mode = runtime.dos.video_mode & 0x7F
             if mode == 0x0D:
+                # ENHANCED WIDESCREEN path: the GPU scales the whole level's
+                # terrain (world-aligned) to the free camera, plus the HUD bar,
+                # and draws the lemmings at their world positions. No CPU
+                # window-size resample.
                 w, h = display.get_size()
                 cam = _ensure_ctl().camera()
-                frame = native_render.render(rt_shim, cam, w, h)
+                lems = native_lemmings.read_lemmings(rt_shim)
+                native_render.present(display, rt_shim, cam, w, h, lemmings=lems)
+                display.flip()
             elif mode != 0x03:
-                frame = lemmings_render.decode_frame(rt_shim)
-            else:
-                frame = None
-            if frame is not None:
-                display.draw_game(frame)
+                display.draw_game(lemmings_render.decode_frame(rt_shim))
                 display.flip()
             if sink is not None:
                 sink.pump()

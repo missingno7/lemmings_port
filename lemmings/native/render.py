@@ -14,14 +14,17 @@ Layering (the level VIEW is ours; the bottom BAR stays the game's):
     |   SKILL PANEL + MINIMAP (the game's)      |   <- bottom ~40 game rows,
     +-------------------------------------------+      minimap reflects OUR camera
 
-Milestone 1 (this file): the level SOURCE is the game's current viewport (the
-~320px the game drew at its camera ds:0x10). We present it at host resolution
-with a free camera (zoom + pan) and keep the game's HUD. This establishes the
-pipeline; widescreen (a wider level source -- stitched or piece-composited) and
-the lemming overlay slot in behind the same Camera without changing callers.
+WIDESCREEN (live): the level SOURCE is now the WHOLE level -- the full terrain,
+world-aligned, read straight from the game's off-screen VGA store (see
+lemmings/native/terrain.py). The free camera roams the entire level and zooms;
+lemmings overlay at their raw world (x, y) with world_origin=(0, 0); the game's
+HUD bar (skill panel + minimap) is kept as a second source. present() drives a
+dos_re.display.Display GPU path (wide level texture + HUD texture + marker
+rects, ~constant cost with window size); render() is the equivalent CPU compose
+(headless / tests).
 
-Pure numpy in; an RGB array out. No pygame here (the host loop presents it), so
-this stays testable and host-agnostic.
+Pure numpy for render(); present() only issues display primitives -- both stay
+testable and host-agnostic (no pygame here; the host loop owns the window).
 """
 from __future__ import annotations
 
@@ -32,7 +35,11 @@ from dataclasses import dataclass
 # GAME_RASTER_SPLIT_Y -- the same split line, reused).
 GAME_W, GAME_H = 320, 200
 GAME_LEVEL_H = 160          # rows 0..159 = level view; 160..199 = the bar
-CAMERA_X_ADDR = 0x10        # ds:0x10, the game's horizontal camera (RENDER_MAP)
+# The game's HORIZONTAL RENDER SCROLL: screen_x = world_x - [ds:0x00], proven
+# byte-exact (residual 0 over 1300+ lemming samples; see RENDER_MAP.md). NOTE:
+# ds:0x10 (clamped [8,0x148]) is NOT the render scroll -- it is a separate
+# logical/minimap value; do not use it to project world coords.
+SCROLL_X_ADDR = 0x00
 DATA_SEG = 0x19B9           # the unified data+graphics segment (RENDER_MAP)
 
 
@@ -124,21 +131,26 @@ class CameraController:
         return self.cam
 
 
-def read_game_camera_x(rt) -> int:
-    """The game's own horizontal camera (ds:0x10), for reflecting the game's
-    scroll intent on the minimap. Ours is separate; this is advisory."""
-    lin = DATA_SEG * 16 + CAMERA_X_ADDR
+def read_game_scroll_x(rt) -> int:
+    """The game's horizontal render scroll (ds:0x00): the world X drawn at screen
+    column 0. screen_x = world_x - this (proven byte-exact). Used to place world-
+    space entities (lemmings) on the game's viewport source."""
+    lin = DATA_SEG * 16 + SCROLL_X_ADDR
     return int.from_bytes(rt.cpu.mem.data[lin:lin + 2], "little")
 
 
+# back-compat alias (the old name read the wrong global; keep callers working)
+read_game_camera_x = read_game_scroll_x
+
+
 def _level_source(rt):
-    """The current level-view RGB (H x W x 3). Milestone 1: the game's own
-    viewport (top GAME_LEVEL_H rows of the gameplay frame). Pluggable: a wider
-    source (stitched canvas / piece composite) drops in here later."""
-    import numpy as np
-    from lemmings import render as game_render
-    frame = np.asarray(game_render.decode_gameplay_frame(rt), dtype=np.uint8)
-    return frame[:GAME_LEVEL_H, :GAME_W]
+    """The level-view RGB (H x W x 3), WORLD-ALIGNED: column x == world x. Reads
+    the full level's terrain from the game's off-screen VGA store (lemmings/
+    native/terrain.py -- see RENDER_MAP.md "Terrain store"). Because the source
+    is world-aligned, lemmings overlay at their raw (x, y) with world_origin=0
+    and the free camera roams the whole level -- true widescreen."""
+    from lemmings.native import terrain
+    return terrain.wide_terrain(rt)
 
 
 def _hud_source(rt):
@@ -163,6 +175,52 @@ def _sample(src, camera: Camera, view_w: int, view_h: int):
     return src[yi][:, xi]
 
 
+def world_to_view(camera: Camera, wx: float, wy: float,
+                  view_w: int, view_h: int) -> tuple[float, float]:
+    """Map a level-source (world) point to level-VIEW pixels under `camera` --
+    the inverse of _sample's per-pixel mapping. Used to place entity overlays
+    (lemmings) on the free-camera view."""
+    return ((wx - camera.cx) * camera.zoom + view_w / 2,
+            (wy - camera.cy) * camera.zoom + view_h / 2)
+
+
+# action -> marker colour (RGB); dim default for unknown actions
+_ACT_COLOR = {9: (0, 255, 0), 4: (255, 220, 0)}   # walker green, faller amber
+
+
+def draw_lemmings(view, camera: Camera, lemmings, *, radius: int = 0,
+                  world_origin: tuple[int, int] = (0, 0)):
+    """Stamp a marker per lemming onto an already-rendered level VIEW (in place).
+
+    `lemmings` is any iterable of objects with .x/.y (world pixels) and .action
+    (from lemming_state.read_lemmings). Markers are placed through the same
+    camera as the level, so they track pan/zoom exactly. This is the entity
+    layer the game's baked-in viewport can't give us on a wide/composited source.
+
+    world_origin: the level-source's world origin. For the Milestone-1 viewport
+    source it is (game_camera_x, 0) -- the source only covers the 320px the game
+    scrolled to, so lemmings are placed at (x - origin_x, y - origin_y). For a
+    world-aligned wide source it stays (0, 0).
+
+    radius 0 => auto (scale a little with zoom, min 1px). Returns `view`."""
+    import numpy as np
+    vh, vw = view.shape[:2]
+    ox, oy = world_origin
+    if radius <= 0:
+        radius = max(1, int(round(camera.zoom / 2)))
+    for lem in lemmings:
+        sx, sy = world_to_view(camera, lem.x - ox, lem.y - oy, vw, vh)
+        xi, yi = int(round(sx)), int(round(sy))
+        if xi < -radius or xi > vw + radius or yi < -radius or yi > vh + radius:
+            continue
+        color = _ACT_COLOR.get(getattr(lem, "action", None), (255, 0, 0))
+        x0, x1 = max(0, xi - radius), min(vw, xi + radius + 1)
+        y0, y1 = max(0, yi - radius), min(vh, yi + radius + 1)
+        if x1 > x0 and y1 > y0:
+            view[y0:y1, x0:x1] = color
+    return view
+
+
 def view_split(out_h: int, hud: bool = True) -> tuple[int, int]:
     """(level_view_height, hud_bar_height) for an out_h-tall window. The bar
     keeps the game's proportion of the frame (rows 160..199 of 200). Shared by
@@ -173,10 +231,109 @@ def view_split(out_h: int, hud: bool = True) -> tuple[int, int]:
     return out_h - bar_h, bar_h
 
 
-def render(rt, camera: Camera, out_w: int, out_h: int, *, hud: bool = True):
-    """Compose the enhanced frame: the free-camera level view on top, the
-    game's HUD bar (unscaled, aspect-preserved) on the bottom. Returns an
-    out_h x out_w x 3 uint8 array."""
+@dataclass
+class Quad:
+    """A GPU-scaled draw: sample `src` (native source pixels x,y,w,h) and scale
+    it to `dst` (window pixels x,y,w,h). The GPU does the scaling."""
+    src: tuple
+    dst: tuple
+
+
+def scene_plan(camera: Camera, out_w: int, out_h: int, *, hud: bool = True,
+               lemmings=None, world_origin: tuple[int, int] = (0, 0),
+               src_w: int = GAME_W, src_h: int = GAME_LEVEL_H):
+    """Pure geometry for the GPU present: given the camera and window size, return
+    (quads, markers, view_h) with NO pixel work.
+
+    quads: the level view (a sub-rect of the source scaled to the top region) and
+    the HUD bar (source rows 160..199 scaled to the bottom bar). markers: filled
+    window-space rects (dst_rect, rgb) for lemmings, clipped to the level view.
+    The GPU consumes these; the CPU never touches a window-sized buffer."""
+    view_h, bar_h = view_split(out_h, hud)
+    cam = camera.clamp(src_w, src_h, out_w, view_h)
+    # the source region the level view samples (camera window, in source pixels)
+    ww = out_w / cam.zoom
+    hh = view_h / cam.zoom
+    sx0 = cam.cx - ww / 2
+    sy0 = cam.cy - hh / 2
+    quads = [Quad((int(round(sx0)), int(round(sy0)),
+                   max(1, int(round(ww))), max(1, int(round(hh)))),
+                  (0, 0, out_w, view_h))]
+    if hud:
+        quads.append(Quad((0, GAME_LEVEL_H, src_w, GAME_H - GAME_LEVEL_H),
+                          (0, view_h, out_w, bar_h)))
+    markers = []
+    if lemmings:
+        ox, oy = world_origin
+        r = max(1, int(round(cam.zoom / 2)))
+        for lem in lemmings:
+            vx, vy = world_to_view(cam, lem.x - ox, lem.y - oy, out_w, view_h)
+            xi, yi = int(round(vx)), int(round(vy))
+            if -r <= xi <= out_w + r and -r <= yi <= view_h + r:
+                color = _ACT_COLOR.get(getattr(lem, "action", None), (255, 0, 0))
+                x0 = max(0, xi - r)
+                y0 = max(0, yi - r)
+                w = min(out_w, xi + r + 1) - x0
+                h = min(view_h, yi + r + 1) - y0
+                if w > 0 and h > 0:
+                    markers.append(((x0, y0, w, h), color))
+    return quads, markers, view_h
+
+
+def _level_and_markers(rt, lemmings, sprites: bool):
+    """The level source to draw + which lemmings still need markers. With
+    `sprites`, the game's real sprites/objects are composited onto a copy of the
+    wide terrain for the viewport region, and only lemmings OUTSIDE that region
+    keep a marker (in-view ones are now real sprites)."""
+    level = _level_source(rt)                       # cached wide terrain (read-only)
+    if not sprites:
+        return level, lemmings
+    from lemmings.native import sprites as _sprites
+    level = level.copy()
+    _sprites.composite_onto(level, rt)
+    if lemmings:
+        scroll = read_game_scroll_x(rt)
+        lemmings = [lem for lem in lemmings
+                    if not (scroll <= lem.x < scroll + GAME_W)]
+    return level, lemmings
+
+
+def present(display, rt, camera: Camera, out_w: int, out_h: int, *,
+            hud: bool = True, lemmings=None, sprites: bool = True) -> None:
+    """GPU present of the WIDESCREEN enhanced frame: the whole level's terrain
+    (world-aligned, from the off-screen VGA store) with the game's REAL sprites +
+    objects composited into the viewport region, as one texture the GPU scales to
+    the free-camera view; the game's HUD bar as a second texture; and markers for
+    any lemmings outside the game's viewport. Present cost is ~constant with
+    window size (no CPU window-resample). `display` is a dos_re.display.Display
+    (or any object exposing upload_frame/clear/draw_textured/fill_rect)."""
+    import numpy as np
+    from lemmings import render as game_render
+    level, lemmings = _level_and_markers(rt, lemmings, sprites)
+    src_h, src_w = level.shape[:2]
+    display.upload_frame(level, key="level")
+    display.clear()
+    quads, markers, _ = scene_plan(camera, out_w, out_h, hud=hud,
+                                   lemmings=lemmings, world_origin=(0, 0),
+                                   src_w=src_w, src_h=src_h)
+    display.draw_textured(quads[0].src, quads[0].dst, key="level")
+    if hud:
+        frame = np.asarray(game_render.decode_gameplay_frame(rt), dtype=np.uint8)
+        display.upload_frame(frame[GAME_LEVEL_H:GAME_H, :GAME_W], key="hud")
+        display.draw_textured((0, 0, GAME_W, GAME_H - GAME_LEVEL_H),
+                              quads[1].dst, key="hud")
+    for rect, color in markers:
+        display.fill_rect(rect, color)
+
+
+def render(rt, camera: Camera, out_w: int, out_h: int, *, hud: bool = True,
+           lemmings=None, sprites: bool = True):
+    """CPU equivalent of present(): the wide world-aligned level (with the game's
+    real sprites/objects composited in for the viewport region when `sprites`) on
+    top, the game's HUD bar on the bottom. Returns an out_h x out_w x 3 array.
+
+    lemmings: optional iterable from lemming_state.read_lemmings; those outside
+    the game's viewport are drawn as markers (in-view ones are real sprites)."""
     import numpy as np
     out = np.zeros((out_h, out_w, 3), dtype=np.uint8)
     view_h, bar_h = view_split(out_h, hud)
@@ -187,5 +344,12 @@ def render(rt, camera: Camera, out_w: int, out_h: int, *, hud: bool = True):
         by = np.clip((np.arange(bar_h) * bh / bar_h).astype(np.int32), 0, bh - 1)
         bx = np.clip((np.arange(out_w) * bw / out_w).astype(np.int32), 0, bw - 1)
         out[view_h:] = hud_src[by][:, bx]
-    out[:view_h] = _sample(_level_source(rt), camera, out_w, view_h)
+    level_src, markers = _level_and_markers(rt, lemmings, sprites)
+    src_h, src_w = level_src.shape[:2]
+    cam = camera.clamp(src_w, src_h, out_w, view_h)
+    level = _sample(level_src, cam, out_w, view_h)
+    if markers is not None:
+        # World-aligned source: lemmings sit at their raw (x, y), no scroll term.
+        draw_lemmings(level, cam, markers, world_origin=(0, 0))
+    out[:view_h] = level
     return out

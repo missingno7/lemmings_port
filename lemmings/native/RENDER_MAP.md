@@ -79,6 +79,205 @@ ports. The rendering ones:
       answer, but it is a real RE task. Develop either against a WIDE-level demo
       (this demo's level is small).
 
+## Lemming array — CONFIRMED ✓ (func 1f19, ds:0x00B0, 45×45)
+
+**The array:** `ds:0x00B0`, **45 slots × 45-byte records** (segment 0x19B9).
+Active slots have a non-zero record; freed slots stay zeroed, so the count of
+non-zero records == the HUD's "OUT n" (verified: OUT 16 => exactly 16 non-zero
+slots at the crowded end of demo_lemmings_20260717_191541, b3808..3818).
+
+**Record fields (little-endian, offset within the 45-byte record):**
+- `+0` byte  — animation frame counter (cycles within the action; per-slot phase
+  offset just reflects staggered spawn order)
+- `+1` word  — action id (9 = walker, 4 = faller / just-released; more TBD)
+- `+5` word  — **world X** (level pixels — NOT screen; ran 494..588 while the
+  camera ds:0x10 sat pinned at its 0x148 clamp)
+- `+7` word  — **world Y** (level pixels, 0..~160 = level height; 160 = ground,
+  lower values = up the built structure)
+- `+9` word  — dx / sub-pixel step (signed; e.g. 0xFFF8 = -8)
+
+Motion verified over ticks: slots walk left (X 496->495->494) and right
+(564->565->566) with Y settling as they climb structure — real positions.
+
+**The updater/writer is `func_1010_1f19`.** Proof: at 1010:200E (line ~601 of
+func_1010_1f19.py) `cx = 0x2D` then `ax * cx` — it multiplies the slot index by
+45 to compute the record byte-offset (stride 45). This is the per-sim-frame
+lemming update loop (cx=0x2D=45 slots), the physics counterpart to 394f/3944's
+object loops. It runs once per SIM frame (~every 5 boundaries), which is why
+single-boundary instrumentation missed it earlier.
+
+**How it was finally found:** instrument ds writes over a *full sim frame* (12
+boundaries) at the CROWDED end of the demo (OUT 16), then look for arithmetic
+progressions among the written offsets. The object tables (ds:0xFEC ×8, ds:0x17CB
+×28) showed as dense contiguous progressions; the lemming array showed as 16
+record-starts spaced exactly +0x2D apart (0x00B0, 0x00DD, 0x010A, ...), each with
+writes at +0/+3/+4/+5/+7. Reusable reader: `lemmings/native/lemming_state.py`.
+
+**Draw consumer (narrowed, not yet pinned):** the loop that READS +5/+7 and
+blits sprites (7bb8 -> 8822) lives in the gameplay draw phase — 43f2 and 4566
+both use stride 0x2D and call 7bb8 in their block-18 region. The array base is
+loaded into a pointer register (base + slot*45), so it is not a static literal;
+pinning the exact block needs a runtime read-attribution trace. Not required for
+the renderer (we read the array directly via lemming_state), only for matching
+the game's own sprite selection.
+
+**Earlier dead ends (kept for method notes):** the too-early samples (OUT 2 at
+b1500) had no crowd; naive memory diffs at b1984 hit buffer fills (ds:0x0EBE, a
+scan buffer 0->1) not positions; 553d = audio/DMA (port 0xC0); 59bb/5bb0 =
+memcpy. The fix was two-fold: (1) sample the LATE crowded boundary, not the
+early one, and (2) instrument over a full sim frame so 1f19 actually fires.
+
+## world->screen projection — RESOLVED ✓ (screen_x = world_x - [ds:0x00])
+
+**The horizontal render scroll is `ds:0x00`** (a 16-bit world-pixel value; it can
+exceed 328). `screen_x = world_x - [ds:0x00]`, proven byte-exact: matching each
+on-screen lemming to its drawn (blue) column over 62 frames gave residual A=0 in
+1325 of ~1340 samples (next value ≤7). ds:0x00 scrolls BOTH terrain and lemmings.
+
+**Correction:** ds:0x10 (clamped [8,0x148]) is NOT the render scroll -- the
+earlier "camera = ds:0x10" (from writer 418c) was wrong for rendering. ds:0x10 is
+a separate logical/minimap/target value; do NOT project world coords with it.
+(In the crowd demo ds:0x10 even moved OPPOSITE to the real scroll ds:0x00.)
+
+**How found (systematic, code-first per owner's steer):** hooked memory reads of
+the array's +5/+7 fields and captured each reader's CS:IP -> four consumers:
+`3cde` (X@3D29,Y@3D36), `6fe2`, `706f`, `5726`. Read `3cde`: it inits a min/max
+bbox (ds:0x5E..0x63 = FF/FF/FF/00), scans every lemming's X/Y, and clamps to
+viewport bounds `ax=[ds:0x00]-16+[ds:0x10]`, `bx=[ds:0x12]+8` -- i.e. it is the
+lemming DIRTY-RECTANGLE pass, and it reads ds:0x00/0x10/0x12 as the scroll. That
+pointed at ds:0x00; the residual-A test then pinned the constant to 0. Reading
+the code found the register; the data fixed the offset -- not pixel-correlation
+guessing (which had stalled on ds:0x10).
+
+Vertical: **`screen_y = world_y` (identity) -- there is NO vertical scroll in
+this game, EVER.** Every level is horizontal-only and always shows the full 160px
+playfield height. world_y IS the level row (0..160); the sprite occupies rows
+ABOVE world_y (world_y = the foot), so a foot-anchored marker sitting ~10px below
+the body is correct, not an offset to subtract. ds:0x12 is therefore NOT a
+vertical scroll -- whatever it holds, it never moves the view vertically.
+lemming_state coords are WORLD and scroll-independent (worldC stayed 517 while
+ds:0x00 scrolled), so the enhanced renderer (world-aligned wide source, Phase 1c)
+needs no scroll at all -- this projection is only for overlaying on the game's
+320px viewport source.
+
+Consumers other than the dirty-rect: `6fe2`/`706f`/`5726` read X/Y for
+physics/terrain sampling (leaf math), not projection.
+
+## Lemming sprites + objects — SHIPPED (viewport, by difference) ✓
+
+Real sprites + interactive objects render in the game's viewport region, byte-
+exact, with NO sprite-format decode -- by DIFFERENCE (lemmings/native/sprites.py):
+the live viewport (decode_gameplay_frame = terrain+sprites+objects) minus the
+clean wide terrain (terrain.wide_terrain) at the same world columns == the drawn
+sprite/object layer. `composite_onto()` overlays it on a copy of the wide canvas
+at the scroll; render()/present() do this by default (sprites=True) and keep
+markers only for lemmings OUTSIDE the viewport. Live present() ~10.5ms/frame
+@1080p with 39 real lemmings + the entrance object.
+
+Limitation: only the game's ~320px viewport has real sprites (the game draws no
+further); zoomed-out, off-viewport lemmings are markers. The deeper follow-up is
+a full-level sprite ATLAS so every lemming is a sprite everywhere.
+
+**Sprite bank located (for the atlas follow-up):** sprite draw = blitter `8822`
+[0x8822,0x988b); its source reads over a crowd frame bucket to **seg 0x2E78:0x0000**
+(the shared lemming animation bank, ~1000 reads; dense, NOT flat 1bpp -- 8822
+blits a MASK mode bp=0x000F/0x800E so each sprite interleaves pixel+mask, ~6-byte
+rows) plus seg 0x244E:0x4800 / seg 0x19B9:0x6400 (masks / object gfx). To build
+the atlas: decode 8822's mask-blit inner loop for the pixel/mask interleave +
+dims, then pick the frame per lemming from the array action(+1)/frame(+0)/facing
+(dx sign) and draw at world (x,y). The array already says WHICH frame.
+
+## Terrain performance — decode cache
+
+wide_terrain() caches its decode keyed on a cheap XOR-fold fingerprint of the
+terrain plane bits + the 16-colour palette. The store only changes on digging, so
+99% of frames hit the cache: cold decode 6.6ms -> cached 0.27ms; present() @1080p
+11.5ms -> 3.3ms (faster than the old 320px viewport path AND widescreen). The
+returned array is read-only to callers (present uploads it, render samples it).
+
+## Terrain store — SOLVED ✓ (wide level readable from off-screen VGA)
+
+**The FULL level terrain lives planar in off-screen VGA memory at 0xA000:0x4A40,
+1664x160, four bit-planes.** The compositor **`func_1010_80fd`** (169k VGA writes,
+the biggest playfield drawer) uses a VGA write-mode-1 LATCH COPY to blit
+scroll-indexed slices of it into the visible area; source column = ds:0x02 =
+scroll/8. The store is STABLE during scroll (writes stay below 0x4A40) and LIVE
+(digging edits it in place), so reading it gives destructible terrain for free.
+
+**Reuse (no format re-implementation):** point the game's own mode-0Dh planar
+decoder (`lemmings.render._decode_indices` + `_palette` + `ATTR_MODE0DH`) at
+start=0x4A40, stride=208 (nailed by zero row-shear), height=160. Out comes the
+whole level as one world-aligned RGB image (column x == world x). Verified: the
+slice at col=scroll/8 matches the live viewport terrain pixel-for-pixel. Wrapped
+in `lemmings/native/terrain.py :: wide_terrain(rt)`.
+
+This is the widescreen backbone: the free camera now roams the full 1664px level,
+and lemmings overlay at their raw world (x,y) with **world_origin=(0,0)** -- no
+scroll term (proven by the semantic full-level render). Other big VGA drawers
+seen alongside 80fd: `6170` (91k), `7708` (56k) -- likely object/background fills
+-- and `8822` (the known sprite blitter, 27k). Note stride 208 = the store's full
+width; per-level width may vary within it (extra columns just decode empty).
+
+## Present / redraw pipeline — mapped (this pass)
+
+Traced from the scroll driver down to VGA. Key facts for reuse:
+
+- **`5827`** scroll/redraw driver: reads ds:0x10 (logical cam), PAGE-FLIPS the
+  buffer pointers (swaps ds:0x08<->0x0A and ds:0x0C<->0x0E), calls `715f` then
+  `7218`. ds:0x1FEA holds a segment (=0x5CEA at runtime).
+- **`715f`** = VGA->VGA scroll COPY: es=ds=0xA000, copies existing columns
+  si(ds:0x0A)->di(ds:0x0E) so only newly-exposed edge columns need recompositing
+  (ds:0x1F78=0x2520 stride, ds:0x1F7A=704 = the working pixel width).
+- **`7218`** = planar blit to VGA: sets es=0xA000, programs the VGA GC/SEQ ports
+  (0x3CE/0x3C4, write mode / map-mask), copies source bytes -> 0xA000 latched.
+- ds:0x08/0x0A and ds:0x0C/0x0E are two page-flipped buffer-offset pairs;
+  ds:0x1FEA=0x5CEA is a segment; ds:0x00 is the pixel scroll (see projection).
+
+**ARCHITECTURE FINDING (decides the wide-terrain strategy):** during active
+scroll, writes go overwhelmingly to **VGA 0xA000 (~411k)** -- terrain is
+composited DIRECTLY to video memory, re-drawn per scroll from the level source.
+There is **NO persistent wide terrain bitmap** to just read. A separate 704-wide
+work buffer at seg **0x2911** is written by `00d8` (704x), `031e`, `03e7` (the
+draw-phase funcs) -- candidate terrain mask / column work buffer.
+
+**=> Wide-terrain reuse plan (per owner's "rewrite parts of the logic and reuse"):**
+find the terrain COMPOSITOR (the function that reads the level piece list + piece
+graphics and writes terrain pixels -- reachable via the 03e7 draw phase / the
+0x2911 work buffer), rewrite it as a clean native function, and run it ONCE over
+the FULL level width into a world-aligned canvas (level_w x 160). Destructible
+edits (dig/bash/mine/build) modify the game's terrain source, so re-running the
+rewritten compositor (or patching only changed columns) keeps the wide canvas
+live. Alternative if the compositor is too entangled: SWEEP-AND-STITCH -- drive
+ds:0x00 across the level and capture each viewport via decode_gameplay_frame,
+stitching a wide canvas (reuses the whole game renderer, zero format RE; refresh
+on terrain change). The `_level_source` seam in render.py already accepts either.
+
+## (superseded) world->screen projection (viewport source) — PARTIAL
+
+For the Milestone-1 viewport source we need world_x -> screen_x. Confirmed
+facts: camera ds:0x10 is the horizontal scroll, clamped [8, 0x148=328], and it
+DOES scroll during play (observed 8..328 across the demo). ds:0x12 is a camera
+companion (func 4085 reads both 0x10 and 0x12 and compares against 8/0xC0/0x148
+— that's the camera CLAMP helper, not lemming projection).
+
+The naive `screen_x = world_x - camera_x` is close but wrong by a constant:
+empirically the lemming draws LEFT of that (a single lemming at world 296,
+cam 174, drew near screen ~63-80, not 122). So `screen_x = world_x - camera_x - C`
+with C ~= 40-80, but C could not be pinned cleanly from THIS demo — its lemmings
+spend most of the run BUILDING (few walkers), and frame-diffs are contaminated by
+object animations (hatch/exit flicker at screen ~316) and terrain highlights, so
+both diff-vote and colour-centroid estimates stay noisy (candidate peaks at
+C~=45, ~78, ~140). The game's own projection lives in the dynamically-indexed
+lemming draw loop (base+slot*45 in a register), not a static literal.
+
+**Decision:** do NOT block on C. It only matters for overlaying markers on the
+game's 320px viewport; the endgame renderer composites a WORLD-ALIGNED wide
+source (Phase 1c) where lemmings draw at world coords directly (world_origin=0)
+and C is moot. Resolve C later either by (a) a cleaner demo with a lone walker on
+open flat ground, or (b) reading the exact projection once the draw loop is
+pinned. lemming_state gives correct WORLD coords today; only the viewport overlay
+is approximate (flagged in render.py).
+
 ## Lemming draw location
 
 The moving-sprite draw (7BB8 -> 8822) is called at line 703 of func_1010_4566,
@@ -166,24 +365,21 @@ DOES change during gameplay, while the code candidate ds:0x1FE0 stayed constant
 (768). Both leads unresolved; only a real scroll (or many-lemming state)
 separates camera-X from frame counters.
 
-### CAMERA CONFIRMED (from the code, 418c)  ✓
+### ds:0x10 is a LOGICAL/minimap camera — NOT the render scroll  ⚠ (corrected)
 
-The scroll updater **418c** (1311 lines; the ONLY function besides 03e7 that
-writes ds:0x10) computes and clamps the camera:
+The updater **418c** delta-updates and clamps ds:0x10 to [8, 0x148=328]:
 
-    bx = [ds:0x10] + delta        new camera = old + scroll amount
-    if bx <  8      -> bx = 8          clamp low
-    if bx >= 0x148  -> bx = 0x148      clamp high (328)
-    [ds:0x10] = bx                write camera-X
+    bx = [ds:0x10] + delta ; clamp [8, 0x148] ; [ds:0x10] = bx
 
-=> **ds:0x10 = the camera/scroll-X**, range **[8, 0x148]**, delta-updated. This
-is exactly the value 5827 reads for its pel offset, and it tracked the view
-shifts in the frame-correlation (observed 113..328, inside the clamp). ds:0x12
-is written alongside, but it is NOT a vertical camera: the original scrolls
-HORIZONTALLY ONLY and always shows the full level height (160 px). So ds:0x12
-is a smooth-scroll target / second horizontal value, not a Y axis. 418c also
-reads bounds at ds:0x16/0x18/0x1FC7 and a table at ds:0x25A0..0x25A6 (level
-scroll extents / minimap params).
+This IS a camera-ish value (range 8..328, minimap/scroll-intent), and it is what
+418c/5827 manipulate. **But it is NOT the value the draw uses to place world
+content on screen** -- see "world->screen projection RESOLVED" above: the actual
+render scroll is **ds:0x00** (`screen_x = world_x - [ds:0x00]`, byte-exact). In
+the crowd demo ds:0x10 moved OPPOSITE to ds:0x00. So ds:0x10 is a clamped
+logical/minimap camera (probably feeds the minimap box and the scroll target),
+while ds:0x00 is the realised pixel scroll the blitter subtracts. Keep them
+distinct. ds:0x12 is NOT a vertical scroll (no level ever scrolls vertically);
+418c also reads bounds at ds:0x16/0x18/0x1FC7 and a table at ds:0x25A0..0x25A6.
 
 **Our renderer goes beyond the original here:** free vertical pan + zoom over
 the 160px-tall level are features the original does not have (it is horizontal-
