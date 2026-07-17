@@ -30,7 +30,15 @@ sys.path.insert(0, str(ROOT / "dos_re"))
 BOOT_DIR = ROOT / "generated" / "vmless_boot"
 ASSETS = ROOT / "assets"
 EXE = ASSETS / "vgalemmi.exe"
-DEMO = ROOT / "artifacts" / "demos" / "demo_l1_dig_nuke_cold2_20260715_181148"
+#: A demo recorded under the CURRENT clock.  A demo's boundary indices only
+#: mean what they meant at record time: this fixture used to point at
+#: demo_l1_dig_nuke_cold2_20260715_181148, recorded at 2 timer IRQs per
+#: boundary and (implicitly) machine type 1.  Retargeting the port at the High
+#: Performance PC (type 2, 1 IRQ per boundary) retired that clock, so its
+#: inputs no longer land where they did and the run never left the menu --
+#: staleness, not a wall regression.  Keep this pointing at a demo whose
+#: metadata says machine_type=2 / timer_irqs_per_frame=1.
+DEMO = ROOT / "artifacts" / "demos" / "demo_cold2_20260717_114151"
 
 pytestmark = pytest.mark.skipif(
     not BOOT_DIR.is_dir() or not EXE.is_file() or not DEMO.is_dir(),
@@ -68,8 +76,15 @@ def test_boots_to_gameplay_without_exe(cleanroom):
                                  install_graph=True, arm_wall=True)
         assert rt.program.exe is None
         assert rt.cpu.interp_forbidden is True
-        # Bounded run: gameplay (mode 0Dh) is reached well within ~120 boundaries.
-        for b in range(120):
+        # REPLAY AS RECORDED.  Mouse presence is part of the clock: dos_re
+        # reports no mouse unless a front-end opts in (deliberately -- an
+        # ambient mouse must not silently diverge a recording), and detecting
+        # one changes the game's startup control flow.  Replaying a mouse demo
+        # without it leaves the pointer dead and the run never leaves the menu.
+        # The acceptance gates take this from the demo the same way.
+        rt.dos.mouse_present = pb.mouse_present_hint
+        # Bounded run: this demo enters gameplay (mode 0Dh) at ~b193.
+        for b in range(256):
             pb.apply_to_runtimes(b, (rt,))
             tick_clock.advance_boundary(rt)   # raises if the poison ever trips
             modes.add(rt.dos.video_mode & 0x7F)

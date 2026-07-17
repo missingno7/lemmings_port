@@ -55,6 +55,10 @@ sys.path.insert(0, str(ROOT / "dos_re"))
 os.environ.setdefault("DOSRE_OPL3_BACKEND", "fast")
 
 RECOVERED_PKG = "lemmings.recovered"
+#: Where the runtime's DATA lives.  Defaults are the desktop checkout's; a
+#: host that keeps the data elsewhere (the Android app's private storage --
+#: the APK ships no game data) overrides both via --boot-dir / --game-root
+#: before anything reads them (see set_data_dirs / main.py).
 BOOT_DIR = ROOT / "generated" / "vmless_boot"
 GAME_ROOT = ROOT / "assets"
 IR = ROOT / "artifacts" / "lift" / "recovery_ir.json"
@@ -82,6 +86,21 @@ FORBIDDEN_IMPORTS = (
 class CpuStandaloneWitness(RuntimeError):
     """A reached function/effect the standalone CPUless program cannot serve.
     Carries the witness (the frontier item); the runner NEVER falls back."""
+
+
+def set_data_dirs(boot_dir=None, game_root=None) -> None:
+    """Point the runtime at a DIFFERENT data location than the checkout's.
+
+    The program is EXE-free but not data-free: it boots from the generated
+    image (memory + device state) and its file services read the game's .DAT
+    files.  Both carry original-game bytes, so they are never packaged (see
+    .gitignore / buildozer.spec) -- a host that keeps them elsewhere (the
+    Android app's private storage) says so here before booting."""
+    global BOOT_DIR, GAME_ROOT
+    if boot_dir:
+        BOOT_DIR = Path(boot_dir)
+    if game_root:
+        GAME_ROOT = Path(game_root)
 
 
 #: There is deliberately NO escape hatch here.  This used to hold the real
@@ -169,6 +188,22 @@ def _boot_runtime():
     from dos_re.memory import Memory
     from dos_re.dos import DOSMachine
     from dos_re.lift.platform import CPUlessPlatformRuntime
+
+    # Fail loud and ACTIONABLE when the data is not where we were told: the
+    # program is EXE-free but not data-free, and neither the boot image nor
+    # the .DAT files are ever packaged (both carry original-game bytes).  A
+    # host (main.py on Android) turns this into an on-screen message.
+    missing = [str(p) for p in (BOOT_DIR / "state.json",
+                                BOOT_DIR / "memory_1mb.bin") if not p.is_file()]
+    if missing:
+        raise SystemExit(
+            "play_cpuless: no boot image at %s (missing: %s) -- generate it "
+            "with scripts/build_vmless_boot_image.py from your own copy of "
+            "the game, or pass --boot-dir." % (BOOT_DIR, ", ".join(missing)))
+    if not GAME_ROOT.is_dir():
+        raise SystemExit(
+            "play_cpuless: no game data directory at %s -- the game reads its "
+            ".DAT files from there; pass --game-root." % GAME_ROOT)
 
     meta = json.loads((BOOT_DIR / "state.json").read_text(encoding="utf-8"))
     mem = Memory()
@@ -445,6 +480,12 @@ def _scancode_table():
     import pygame as pg
     # NOTE: Tab is the shell's TURBO key and Alt+Enter toggles fullscreen --
     # neither is forwarded to the game.
+    # ANDROID BACK -> Esc: the phone's system Back button is delivered as
+    # K_AC_BACK (SDL_ANDROID_TRAP_BACK_BUTTON=1, set by main.py -- without it
+    # SDL finishes the activity instead).  Esc is the game's own "go back /
+    # leave" key, so Back is just another way to press it: it goes through the
+    # SAME recovered INT 9 handler as every other key, with no host-side menu
+    # and no game knowledge.  getattr: pygame 1.x has no K_AC_BACK.
     t = {pg.K_ESCAPE: 0x01, pg.K_RETURN: 0x1C, pg.K_SPACE: 0x39,
          pg.K_BACKSPACE: 0x0E, pg.K_MINUS: 0x0C,
          pg.K_EQUALS: 0x0D, pg.K_UP: 0x48, pg.K_DOWN: 0x50,
@@ -463,6 +504,9 @@ def _scancode_table():
            "m": 0x32}
     for ch, sc in row.items():
         t[getattr(pg, "K_" + ch)] = sc
+    back = getattr(pg, "K_AC_BACK", None)
+    if back is not None:
+        t[back] = 0x01                        # Android Back == Esc
     return t
 
 
@@ -545,11 +589,18 @@ def _play(args) -> int:
     turbo = False
 
     def mouse_norm(pos):
+        # Map through the LETTERBOX (the rect the frame was actually drawn
+        # into), not the raw window: whenever the window aspect differs from
+        # the frame's -- any fullscreen window, and every phone screen -- the
+        # frame does not fill the window, and a window-relative mapping skews
+        # the cursor and offsets it by the bar size.  Before the first frame
+        # is drawn there is no rect yet; fall back to the window.
+        uv = display.window_to_frame_norm(pos)
+        if uv is not None:
+            return uv
         w, h = display.get_size()
-        u = pos[0] / max(1, w - 1)
-        v = pos[1] / max(1, h - 1)
-        u = 0.0 if u < 0 else (1.0 if u > 1 else u)
-        v = 0.0 if v < 0 else (1.0 if v > 1 else v)
+        u = min(1.0, max(0.0, pos[0] / max(1, w - 1)))
+        v = min(1.0, max(0.0, pos[1] / max(1, h - 1)))
         return round(u, 4), round(v, 4)
 
     running = True
@@ -753,7 +804,16 @@ def main(argv=None) -> int:
                     help="observer-only OPL3 + PC-speaker audio (default on)")
     ap.add_argument("--fullscreen", action="store_true",
                     help="start in borderless fullscreen (Alt+Enter toggles)")
+    ap.add_argument("--boot-dir", default=None,
+                    help="the generated data-only boot image directory "
+                         "(default: generated/vmless_boot)")
+    ap.add_argument("--game-root", default=None,
+                    help="the directory the game's .DAT files are read from "
+                         "(default: assets/)")
     args = ap.parse_args(argv)
+
+    # data location first -- everything below reads BOOT_DIR / GAME_ROOT.
+    set_data_dirs(args.boot_dir, args.game_root)
 
     _install_import_guard()
 

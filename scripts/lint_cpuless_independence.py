@@ -27,6 +27,10 @@ PORT_ARGS = [
     # the standalone runner (its function-local imports are followed: they
     # are lazy only so the import guard can arm first)
     "--root", "scripts/play_cpuless.py",
+    # the Android entry point: another HOST for the same standalone program,
+    # so it stands inside the same wall -- a mobile shell that dragged in the
+    # interpreter would break the claim just as loudly as the desktop one.
+    "--root", "main.py",
     # the recovered corpus: pure computation, imports nothing but siblings
     "--recovered-root", "lemmings/recovered",
     "--recovered-prefix", "lemmings.recovered",
