@@ -21,7 +21,11 @@ the CPUless runtime, and nothing else.
 - ✅ **APK built** — `lemmings-0.1.0-arm64-v8a-debug.apk` (26 MB), built in WSL from the recipe below.
   Audited: the bundle carries **281 recovered game modules + the CPUless runtime**, and **zero**
   interpreter (`cpu.pyc`/`cpu386.pyc`), **zero** lifted graph, **zero** game data.
-- ⬜ Not yet verified on a device (built and audited, not yet run on hardware).
+- ✅ **RUNS ON A DEVICE** (Galaxy S24 Ultra, Android 16, arm64-v8a, 2026-07-17). Boots to gameplay and
+  is playable by touch; terrain and control-bar palettes render correctly (the raster-split recovery
+  holds on device). The log line the phone prints says it all:
+  `CPUless standalone shell: recovered root 1010:0000, 228 dispatch selectors, no CPU carrier, no
+  interpreter, no lifted graph.`
 - ⬜ Front-end screens run well below real time — see "Performance", the honest caveat.
 
 > buildozer does **not** run on Windows. Build on Linux/WSL (recipe below).
@@ -38,6 +42,13 @@ delivered through the game's **own recovered INT 9 handler** like every other ke
 host-side pause dialog and no game knowledge in the host. `main.py` sets
 `SDL_ANDROID_TRAP_BACK_BUTTON=1` before SDL starts; without it Android finishes the activity instead
 of delivering the key, and the app would just close.
+
+Verified on device: pressing Back does **not** kill the app (same PID afterwards), which is exactly
+what the trap buys — that is the Android-specific half. The other half (Back == the Esc scancode) is
+unit-tested, and the queue path is the same one the acceptance gates prove byte-exact. **Not yet
+confirmed:** an in-game *reaction* to Esc — Esc appears to do nothing mid-level in this version, and
+a probe with P (as a possible pause key) left the clock running, so it proved nothing either way.
+Worth re-checking on a screen where Esc has a known effect.
 
 The pointer maps through the **letterbox** (`Display.window_to_frame_norm`), not the window. A phone
 screen never has the frame's aspect ratio, so a window-relative mapping skews the cursor and offsets
@@ -89,8 +100,17 @@ never lands in the bundle — worth checking before relying on jnius here.)
 
 ## Performance — the honest caveat
 
-Measured on the desktop (this machine, CPython 3.11), driving the type-2 demo through the standalone
-program and timing per video mode:
+**On the device (Galaxy S24 Ultra, Android 16):** gameplay runs at roughly **half speed**. Measured
+against the game's own clock, which is the ground truth for game speed — the status bar's TIME
+counts down in game-seconds, so compare it to a wall clock: 11 game-seconds elapsed in 20.8 real
+seconds (**53%**), and a second sample gave 5 in 8 (**62%**). That is ~3.6x slower than this desktop,
+squarely in the predicted 2-4x band. Playable, visibly slow.
+
+(Do not reach for `dumpsys SurfaceFlinger --latency` to measure this: it returns no frame data on
+Android 16. The game's own clock needs no tooling and measures the thing that actually matters.)
+
+Measured on the desktop (CPython 3.11), driving the type-2 demo through the standalone program and
+timing per video mode:
 
 | Screen | boundaries/sec | vs the 73 Hz the game expects |
 |---|---|---|

@@ -785,8 +785,20 @@ def _run_root(key: str) -> int:
     return 0
 
 
+#: This runner's one-line summary, for --help.
+#:
+#: NOT ``__doc__.splitlines()[0]``: Python STRIPS docstrings when it compiles
+#: with -OO, and that is exactly how python-for-android bundles the .pyc files
+#: into the APK -- ``__doc__`` is None on the phone, so indexing it raised
+#: AttributeError before the shell could open a window.  Invisible on the
+#: desktop, fatal on device (verified on a Galaxy S24, 2026-07-17).  Any module
+#: shipped in the APK must treat its own docstring as optional.
+_SUMMARY = (__doc__ or "play_cpuless.py -- the STANDALONE CPUless runner"
+            ).splitlines()[0]
+
+
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap = argparse.ArgumentParser(description=_SUMMARY)
     ap.add_argument("--closure", action="store_true",
                     help="report the runtime closure from the declared roots")
     ap.add_argument("--call", default=None,

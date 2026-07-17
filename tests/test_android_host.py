@@ -141,3 +141,58 @@ def test_set_data_dirs_ignores_none(tmp_path):
         assert play_cpuless.GAME_ROOT == old_game        # untouched
     finally:
         play_cpuless.set_data_dirs(old_boot, old_game)
+
+
+# ---- the APK strips docstrings (-OO) --------------------------------------
+
+def test_runtime_path_survives_docstring_stripping():
+    """python-for-android bundles the APK's .pyc compiled with -OO, which
+    REMOVES docstrings -- so __doc__ is None on the phone.  play_cpuless used
+    __doc__.splitlines()[0] for its --help text and died with AttributeError
+    before it could open a window: invisible on desktop, fatal on device.
+
+    Compile the modules the phone actually RUNS the way the APK does and
+    execute them, so the next occurrence fails here instead of on a phone.
+    (The other scripts/ modules are desktop diagnostics: packaged, never run.)
+    """
+    import subprocess
+
+    # Run the runner's OWN argument parsing under -OO, in a fresh interpreter:
+    # --help builds the description (the line that crashed) and exits before
+    # any data is touched.  This reproduces the device failure exactly -- and
+    # fails if anyone reintroduces an unguarded __doc__ on the runtime path.
+    probe = (
+        "import sys\n"
+        "sys.path[:0] = [%r, %r]\n"
+        "assert sys.flags.optimize == 2\n"
+        "import play_cpuless\n"
+        "assert play_cpuless.__doc__ is None, 'docstring survived -OO?'\n"
+        "try:\n"
+        "    play_cpuless.main(['--help'])\n"
+        "except SystemExit as e:\n"
+        "    assert e.code == 0, e.code\n"
+        "import main as android_entry\n"
+        "assert android_entry.data_roots(env={}, external='/x')\n"
+        "print('OK')\n"
+    ) % (str(ROOT), str(ROOT / "scripts"))
+    r = subprocess.run([sys.executable, "-OO", "-c", probe],
+                       capture_output=True, text=True, cwd=str(ROOT),
+                       timeout=180)
+    assert r.returncode == 0 and "OK" in r.stdout, \
+        f"the runtime path breaks under -OO (as it did on device):\n{r.stderr[-600:]}"
+
+
+def test_play_cpuless_help_text_needs_no_docstring():
+    import play_cpuless
+    assert isinstance(play_cpuless._SUMMARY, str) and play_cpuless._SUMMARY
+    # the fallback must stand alone -- it is what the phone actually shows
+    assert "play_cpuless" in _fallback_summary()
+
+
+def _fallback_summary():
+    import inspect
+    import play_cpuless
+    src = inspect.getsource(play_cpuless)
+    line = [ln for ln in src.splitlines() if "_SUMMARY = (__doc__ or" in ln]
+    assert line, "the -OO-safe _SUMMARY idiom is gone"
+    return line[0]
