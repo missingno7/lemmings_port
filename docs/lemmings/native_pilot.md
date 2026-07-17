@@ -1513,3 +1513,36 @@ Next (slice 2): re-emit the algorithmic cores against the recovered
 contracts -- semantic signatures, push/pop as locals, recovered-to-
 recovered calls without return-address mechanics -- keeping the mechanical
 graph as the generated differential reference.
+
+## M3b slice 2: DE-STACKED cores -- the leaf tier is memoryless-ready
+
+The first real memory-dependency reduction (the M4 prerequisite): for the
+destackable leaf tier, the machine stack leaves both the CONTRACT and the
+MEMORY IMAGE.
+
+- `emit_abi.check_destackable` proves a function's stack use is purely
+  local (leaf-only, no ss-addressed memory incl. moffs/string overrides,
+  no ss-value-as-data `push ss` idiom, no sp-as-data/frames, balanced
+  virtual-stack depth on every path, no ret-addr touch, no parks/arrivals).
+- `emit_abi.emit_abi_core` then emits the TRUE ABI core: semantic
+  signature (no sp/ss, cs bound statically), push/pop as a Python virtual
+  stack, observed-only returns + a compat channel (exit flags, virtual
+  time) bit-identical to the mechanical emitter (same shared translator).
+- Lemmings: **42 de-stacked cores emitted**; kept-mechanical census =
+  the slice-3 work list: call composition 96 (near 81 / far 13 / ind 2),
+  platform port-io 74, INT 26, alt-entry 11, observer 9, ret-addr-touch 8,
+  stack-addressed-memory 6, flags-word-stack 5, iret 2, ss-value-as-data 1.
+- VERIFIED (`dos_re/tools/abi_core_verify.py`, seeded differential
+  `dos_re.lift.abi_diff`): **42/42 cores IDENTICAL to a fresh-emitted
+  mechanical reference over 64 deterministic states each** -- observed
+  returns, exit flags, virtual-time cost, and every semantic memory write;
+  2 spin-wait functions raise the iteration cap identically on both sides.
+  Harness lessons baked in: same-emitter-generation references (the
+  shipped corpus predates the cs-constant-local), and a shadow-stack
+  overlay on the mechanical side so seeded pointers cannot manufacture
+  stack aliasing the real program never exhibits (its stack region is
+  dedicated -- the same no-alias precondition the virtual stack assumes).
+
+Next (slice 3): call composition on recovered contracts (ABI cores calling
+ABI cores, no return-address mechanics), then platform effects (port-io /
+INT tiers) and the ss-value/stack-addressed shapes as typed views.
