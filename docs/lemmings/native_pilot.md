@@ -1475,3 +1475,41 @@ loud with the function + block instead of freezing).
 Next: broaden the closure demos (other levels/inputs) through
 acceptance_cpuless; then M4 (DOS-layout-less) -- replace the 1MB byte-image
 with native data structures.
+
+## M3b -- ABI-recovered CPUless (Stage 2b), slice 1: contracts PROVEN
+
+The next milestone after M3 (owner spec; canon in dos_re docs/dos_re_2.0.md
+Stage 2b + M3b): remove the historical CPU CALLING CONVENTION from public
+recovered contracts while the memory image stays authoritative.
+
+Slice 1 (branch `abi-recovered`) = contract INFERENCE + end-to-end PROOF:
+
+- `dos_re.lift.contracts` infers, per function over the recovery IR +
+  composed call graph: semantic register parameters, caller-OBSERVED
+  returns (interprocedural exit-liveness narrowing, decreasing fixpoint),
+  stack-arg evidence, pointer-pair evidence, machine-private classification
+  (sp/ss, cs-as-constant).  Observer-aware: boundary heads digest the full
+  register file at parks, so park sites read/write everything and
+  head/alt-entry functions widen (mirroring check_promotable); dispatch
+  arrivals and dyn/vector targets stay conservative.
+- Census (`dos_re/tools/contract_census.py` -> artifacts/abi/
+  contract_census.json): 281/281 contract-promotable, 0 refusals; 204
+  returns narrowed; 328 register outputs leave the public contracts; 122
+  functions with pointer-pair evidence; 0 framed (register conventions
+  throughout -- the stack-arg machinery is for compiled corpora).
+- `dos_re.lift.emit_abi` + `dos_re/tools/abi_promote.py` generate
+  `lemmings/recovered_abi/`: per function a PUBLIC ABI-recovered entry
+  (semantic params; cs bound statically; ss:sp as one typed `stack` view
+  until slice 2 de-stacks the cores) + a CONTRACT-PROOF SHADOW preserving
+  the mechanical ABI with every census-dropped output XOR-perturbed.
+- PROOF (`scripts/verify_abi_contracts.py`): the shadow loader substitutes
+  all 121 poisoned shadows (sys.modules alias + retro-patch of ~95 stale
+  module-level bindings), then the M3 clean-room acceptance gate replays
+  the canonical demo.  Oracle-clean with poison active ==> nothing in the
+  program or the boundary digests observes any dropped output: the
+  narrowed contracts hold end to end.
+
+Next (slice 2): re-emit the algorithmic cores against the recovered
+contracts -- semantic signatures, push/pop as locals, recovered-to-
+recovered calls without return-address mechanics -- keeping the mechanical
+graph as the generated differential reference.
