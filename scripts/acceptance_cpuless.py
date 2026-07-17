@@ -165,18 +165,26 @@ def main(argv=None) -> int:
     # apply_demo_metadata.
     irqs = int(pb_ref.manifest.get("metadata", {})
                .get("timer_irqs_per_frame", tick_clock.TIMER_IRQS_PER_BOUNDARY))
+    # MOUSE PRESENCE is part of the clock too: detecting a mouse changes the
+    # game's startup control flow, so the gate must reproduce whatever the
+    # RECORDING was made under, on BOTH sides.  dos_re defaults it OFF (a
+    # deliberate opt-in, so an ambient mouse cannot silently diverge a
+    # recording) and this runner does not go through player.main.
+    mouse = pb_ref.mouse_present_hint
 
     print(f"M3 clean-room acceptance: standalone CPUless vs interpreted "
           f"oracle, {total} boundaries, demo {DEMO.name} "
-          f"(timer_irqs_per_frame={irqs}, as recorded)")
+          f"(timer_irqs_per_frame={irqs}, mouse_present={mouse}, as recorded)")
 
     # ORACLE side.
     ref = create_lemmings_runtime(str(EXE), game_root=str(GAME_ROOT),
                                   install_replacements=False,
                                   feed_boot_menu=True)
+    ref.dos.mouse_present = mouse
 
     # CANDIDATE side: the standalone engine, demo-driven.
     runtime = pc._boot_runtime()
+    runtime.dos.mouse_present = mouse
     meta = json.loads((BOOT_DIR / "state.json").read_text(encoding="utf-8"))
     boot = meta.get("cpu", {})
     heads = tick_clock._heads()

@@ -473,6 +473,12 @@ def _play(args) -> int:
     from lemmings import tick_clock
 
     runtime = _boot_runtime()
+    # VGA Lemmings IS a mouse-driven game, and dos_re reports NO mouse unless a
+    # front-end opts in -- deliberately, so an ambient mouse cannot silently
+    # diverge a recording made without one (detecting one changes the game's
+    # startup control flow).  player.main does this for the viewer runners;
+    # this runner owns its own shell, so it must say so itself.
+    runtime.dos.mouse_present = True
     meta = json.loads((BOOT_DIR / "state.json").read_text(encoding="utf-8"))
     boot = meta.get("cpu", {})
 

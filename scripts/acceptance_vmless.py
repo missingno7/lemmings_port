@@ -110,17 +110,26 @@ def main(argv=None) -> int:
     # recorded; new 1-per-boundary demos gate at 1).
     irqs = int(pb.manifest.get("metadata", {})
                .get("timer_irqs_per_frame", tick_clock.TIMER_IRQS_PER_BOUNDARY))
+    # MOUSE PRESENCE is part of the clock too: detecting a mouse changes the
+    # game's startup control flow, so the gate must reproduce whatever the
+    # RECORDING was made under (dos_re.input_demo.mouse_present_hint) on BOTH
+    # sides.  It defaults OFF in dos_re -- a deliberate opt-in, so an ambient
+    # mouse cannot silently diverge a recording -- and this runner does not go
+    # through player.main, so nothing else would turn it on.
+    mouse = pb.mouse_present_hint
+    ref.dos.mouse_present = mouse
 
     # Candidate side (EXE-free boot image, wall armed, guard on) — the whole
     # candidate run happens inside the file-access guard.
     with exe_access_guard_from_manifest(manifest):
         cand, _ = load_vmless_boot(BOOT_DIR, game_root=str(GAME_ROOT),
                                    install_graph=True, arm_wall=True)
+        cand.dos.mouse_present = mouse
         end = int(pb.manifest.get("end_boundary") or 0) + 16
         modes: set[int] = set()
         print(f"replaying demo {demo.name}, {end} boundaries, "
-              f"timer_irqs_per_frame={irqs} (as recorded), "
-              f"poison armed from step 0")
+              f"timer_irqs_per_frame={irqs}, mouse_present={mouse} "
+              f"(as recorded), poison armed from step 0")
         for b in range(end):
             pb.apply_to_runtimes(b, (ref, cand))
             try:
