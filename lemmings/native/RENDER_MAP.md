@@ -32,6 +32,28 @@ ports. The rendering ones:
 5d94  (  41)  leaf  <-- DONE (EGA draw-mode setup)
 ```
 
+## Renderer design principles (owner)
+
+- **Presentation layer only** -- game logic (the CPUless sim) is untouched and
+  byte-exact; the renderer reads game state and draws it.
+- **FPS-invariant.** The sim runs at its fixed tick rate (~14.6 Hz); the
+  renderer runs at the HOST refresh (60+ Hz) and INTERPOLATES entity positions
+  between consecutive sim ticks for smooth motion. This is why the per-tick
+  entity records (object/lemming positions) matter: we keep the last two ticks'
+  positions and lerp. Decouple render rate from sim rate entirely.
+- **Free camera beyond the original.** Original = horizontal-only, full 160px
+  height. Ours synthesizes free X/Y pan + zoom over the level; read ds:0x10 for
+  the game's horizontal intent + the minimap, drive our own camera for view.
+
+## Lemming draw location
+
+The moving-sprite draw (7BB8 -> 8822) is called from ~1010:01B9, which dispatch
+places INSIDE **func_1010_4566** (alt entries 0x0171..0x0180) -- the 6640-line
+gameplay tick handler. So the lemming-table walk is INLINE in the main game
+loop, not a separate small function: a big targeted read, or a finer trace at
+PEAK crowd (this demo had few lemmings visible at b700; find the max-OUT
+boundary first). The lemming record (pos/anim/dir/state) is the last model piece.
+
 ## The orchestration layer (top of the render tree)
 
 ```
