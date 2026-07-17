@@ -166,6 +166,32 @@ writes es:di). So:
 Next: read ds:0x1FE0/0x1FF0 live during a scroll to confirm which word is the
 coarse world-X vs the pel offset, and the data segment they sit in.
 
+### Live check (partial) + a solid segment fact
+
+Captured ds when 394f/5827 run: **ds = 0x19B9** -- the SAME segment holds the
+game globals, the object tables (ds:0xFEB, ds:0x17CB) AND the graphics. One
+unified data+graphics segment. Linear base 0x19B90; e.g. ds:0x1FE0 = 0x1BB70.
+
+Live values (gameplay): ds:0x1FE0 = 768, ds:0x1FE4 = ds:0x1FF0 = 11896 (0x2E78;
+394f copies 0x1FF0 -> 0x1FE4 at load). Over 8 frames they stayed CONSTANT
+because the demo does not scroll -- so ds:0x1FE0 is a screen-setup global used
+by 5827, NOT yet confirmed as the gameplay camera-X. The earlier empirical
+candidate 0x19BE6 = ds:0x0056 (a DIFFERENT location) -- so the two do not agree;
+neither is confirmed.
+
+**Real blocker (honest):** confirming the camera needs the view to actually
+SCROLL, and injected edge-scroll via set_mouse_norm has never reliably
+triggered. Before more camera work, get a deterministic scroll: read the game's
+scroll-input handler (cursor-X thresholds) from the recovered code, or record a
+demo that deliberately scrolls. Until then, camera is LOCATED-ish but UNCONFIRMED
+-- do not build on a specific offset yet.
+
+### Pivot: uncover by READING (not blocked on input)
+
+The camera thread is input-blocked; the LEMMING table and TERRAIN compose are
+not -- they are pure code reads. Do those next (Phase 2 lemmings, then the
+terrain-piece compositor), and return to the camera with a real scroll.
+
 ### Next reads to firm up the map
 
 1. **8822's register signature**: which registers are src_seg/src_off/dst/w/h/
