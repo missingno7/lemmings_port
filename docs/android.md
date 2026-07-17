@@ -18,7 +18,10 @@ the CPUless runtime, and nothing else.
 - ✅ Back button = Esc — see below.
 - ✅ **No game data in the APK** — neither the `.DAT` files *nor* the generated boot image. See
   "Game data" below; this is a rights constraint, not a packaging preference.
-- ⬜ Not yet verified on a device (built, not yet run on hardware).
+- ✅ **APK built** — `lemmings-0.1.0-arm64-v8a-debug.apk` (26 MB), built in WSL from the recipe below.
+  Audited: the bundle carries **281 recovered game modules + the CPUless runtime**, and **zero**
+  interpreter (`cpu.pyc`/`cpu386.pyc`), **zero** lifted graph, **zero** game data.
+- ⬜ Not yet verified on a device (built and audited, not yet run on hardware).
 - ⬜ Front-end screens run well below real time — see "Performance", the honest caveat.
 
 > buildozer does **not** run on Windows. Build on Linux/WSL (recipe below).
@@ -38,9 +41,15 @@ of delivering the key, and the app would just close.
 
 The pointer maps through the **letterbox** (`Display.window_to_frame_norm`), not the window. A phone
 screen never has the frame's aspect ratio, so a window-relative mapping skews the cursor and offsets
-it by the bar width. This was a latent bug on desktop too — correct only because the desktop window
-happens to match the frame's aspect; it was wrong in `--fullscreen` and would have been wrong on
-every phone.
+it by the bar width.
+
+This turned out to be a **framework-wide bug, not an Android one** — the owner independently hit it
+in the desktop viewer. `run_view` sizes its window from the *first* frame, so any game whose video
+mode later changes shape is letterboxed for the rest of the session: VGA Lemmings opens 320x200
+(window 640x400), then its 640x350 menus get 25px bars. The old mapping put the top of the menu image
+at row 22 of 350 instead of row 0 — the pointer could not reach either edge, while the centre stayed
+correct (which is what made it easy to miss). Fixed in `dos_re.player` (all viewers) and
+`play_cpuless`; `pm_player` is unaffected because it stretches the frame to fill the window.
 
 ## Game data (the APK ships none)
 
