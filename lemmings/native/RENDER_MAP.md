@@ -88,6 +88,34 @@ counter ds:0x52. So the lemming loop is nested (031e/553d or 4085), using
 register-based indexing that static greps do not surface, and this demo's small
 level has few WALKING lemmings (mostly diggers) so dynamic diffs stay sparse.
 
+**Lemming-array hunt log (what has been ruled OUT):**
+- 553d (reached via block 18 -> 031e) is AUDIO/DMA -- reads a buffer at
+  ds:0x2638 and OUTs it to port 0xC0 in a loop. NOT lemming drawing.
+- Single-pass gameplay-only diff (pb-reuse bug fixed: reusing an
+  InputDemoPlayback across passes silently applies no events the 2nd time and
+  diverges -- always reload or single-pass) at the peak-change window (b1984)
+  found the biggest change at ds:0x0EBE..0x0F41, but that is a BUFFER FILL
+  (bytes uniformly 0->1, not smooth positions) -- a dirty/scan buffer, not the
+  array. The object table ds:0x17CB..0x18AC also changes (objects updating).
+- Net: in THIS small dig-level the lemming positions do not isolate from the
+  render buffers / counters by a naive memory diff, and the draw call-tree is
+  buried in 4566's register-indexed blocks.
+
+- 59bb (loop count 0x40=64, stride 0x3C=60 -- structurally a perfect lemming
+  array) calls 5bb0, but 5bb0 is a MEMCPY (mem.ww(es,di, mem.rw(ds,si))) -- so
+  59bb is copying 64 buffers, not processing lemmings. Ruled out.
+
+Three method classes tried and exhausted for this demo: draw call-tree (hits
+audio), memory diff (hits render buffers / mode transitions / counters), loop-
+count search (hits memcpy). The lemming array is genuinely hard to isolate here.
+
+**Next approach (either):** (a) a POSITION-targeted data filter -- words in the
+visible x/y range that change by +/-1..4 SMOOTHLY over many ticks, excluding
+0->1 buffer fills and monotonic counters; (b) read 4566's MOVEMENT loop (the
+per-tick lemming update, distinct from the draw) -- find the writer of the
+position array the way ds:0x10 (camera) was found via its writer 418c; (c) a
+level with a genuine walking CROWD (this dig-level has few moving lemmings).
+
 **Status: the lemming record is NOT yet pinned.** It needs a focused pass with
 the right inputs: a WIDE level with a WALKING CROWD (many moving positions ->
 the array pops out of a memory diff by stride), plus reading 553d (the likely
