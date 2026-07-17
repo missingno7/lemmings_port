@@ -87,6 +87,33 @@ by a full read. Two ends per function: **composes** (what it draws) and
   the ds field it reads for the scroll offset. (Empirical candidate last
   session: linear 0x19BE6; confirm as a ds-relative field here.)
 
+### 8822 decoded (from entry-block read + live argument trace)
+
+**Register signature** (the compose interface, confirmed by tracing live calls):
+
+| reg | meaning |
+|-----|---------|
+| `dx` | X position in pixels (`dx>>3` = byte column, stashed at ds:0x66FA) |
+| `cx` (cl) | a count; ch is cleared on entry; `(dx>>3)*cl` -> ds:0x66F8 |
+| `bp` | mode flags. Observed 0x000F and 0x800E/0x800F. bits 2-3 pick a blit variant; bit15 (0x8000) a modifier |
+| `ds:si` | SOURCE bitmap pointer |
+| `es:di` | DEST pointer |
+| `bx` | colour / mask parameter (varies per call) |
+| ds:0x66F8/FA = scratch, ds:0x66FC/FE = accumulators (init 0), ds:0xA948 = mode byte | |
+
+**Graphics live in segment 0x19B9** -- the work area holding sprites/tiles AND
+composite buffers. Live trace of a level-load transition: 8822 called ~197
+times, source ALWAYS ds=0x19B9; **dest 0x19B9 in 171 calls (compose in the work
+area: masking, combining), dest 0xA000 in only 26 (final copy to VRAM).**
+
+**Architecture fact (big):** in STEADY gameplay 8822 fires only ~3x per 2 ticks
+(moving sprites). The **terrain is composited once at level LOAD, then persists
+in the VRAM viewport pages** -- it is NOT re-blitted per frame. So the terrain
+compose to capture/reimplement for the wide renderer happens at load (the 26
+19B9->A000 blits), and per-frame only sprites redraw. This also explains why no
+wide terrain buffer exists: the level is composed straight into the ~352px
+viewport page(s), never a full-width bitmap.
+
 ### Next reads to firm up the map
 
 1. **8822's register signature**: which registers are src_seg/src_off/dst/w/h/
