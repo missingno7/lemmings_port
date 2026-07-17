@@ -66,6 +66,40 @@ DOES change during gameplay, while the code candidate ds:0x1FE0 stayed constant
 (768). Both leads unresolved; only a real scroll (or many-lemming state)
 separates camera-X from frame counters.
 
+### CAMERA CONFIRMED (from the code, 418c)  ✓
+
+The scroll updater **418c** (1311 lines; the ONLY function besides 03e7 that
+writes ds:0x10) computes and clamps the camera:
+
+    bx = [ds:0x10] + delta        new camera = old + scroll amount
+    if bx <  8      -> bx = 8          clamp low
+    if bx >= 0x148  -> bx = 0x148      clamp high (328)
+    [ds:0x10] = bx                write camera-X
+
+=> **ds:0x10 = the camera/scroll-X**, range **[8, 0x148]**, delta-updated. This
+is exactly the value 5827 reads for its pel offset, and it tracked the view
+shifts in the frame-correlation (observed 113..328, inside the clamp). ds:0x12
+is written alongside, but it is NOT a vertical camera: the original scrolls
+HORIZONTALLY ONLY and always shows the full level height (160 px). So ds:0x12
+is a smooth-scroll target / second horizontal value, not a Y axis. 418c also
+reads bounds at ds:0x16/0x18/0x1FC7 and a table at ds:0x25A0..0x25A6 (level
+scroll extents / minimap params).
+
+**Our renderer goes beyond the original here:** free vertical pan + zoom over
+the 160px-tall level are features the original does not have (it is horizontal-
+only, full-height). The enhanced camera SYNTHESIZES Y-pan and zoom on top of the
+game's horizontal ds:0x10 -- we read ds:0x10 for the game's X intent (and to
+reflect it on the minimap) but drive our own free camera for presentation.
+
+The exact pixel UNIT (the [8,328] span vs the level width) still needs the
+level-width relationship, but the VARIABLE is nailed from code -- this closes the
+camera pin that memory forensics could not (periodic terrain confounded the
+cross-correlation; ds:0x1FE0 was a red herring).
+
+**Recording asset:** demo_lemmings_20260717_191541 (snapshot-anchored, 1832
+events, 3819 boundaries, machine_type 2, scrolls + a crowd) -- the intensive
+demo for this analysis. Local only (carries original-game memory; git-ignored).
+
 ## Refactor order (leaves first, small first)
 
 - [x] **5d94** (41)  -- EGA draw-mode setup: Map Mask all-planes, GC read-mode-1
