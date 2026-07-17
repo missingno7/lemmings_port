@@ -30,6 +30,12 @@ artifacts/
 # memory — same rights-conservative rule as artifacts/. Regenerate locally.
 generated/
 
+# Android build outputs: the APK (bin/) and buildozer's SDK/NDK/p4a work tree.
+# The APK is a build product of the recovered corpus -- rebuild it with
+# `buildozer android debug` (see docs/android.md), never commit it.
+bin/
+.buildozer/
+
 # Scratch traces, dumps, and rendered probes
 tmp_*.bin
 tmp_*.png
