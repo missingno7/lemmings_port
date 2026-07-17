@@ -16,9 +16,17 @@ from lemmings.recovered.func_2911_0559 import func_2911_0559
 _PARITY = tuple((1 - bin(v).count('1') % 2) == 1 for v in range(256))
 
 
-def func_2911_0000(mem, plat, *, _base=0, _df=0, ax=0, bp=0, bx=0, cs=0, cx=0, di=0, ds=0, dx=0, es=0, si=0, sp=0, ss=0):
+def func_2911_0000(mem, plat, *, _base=0, _df=0, _flags_in=2, ax=0, bp=0, bx=0, cs=0, cx=0, di=0, ds=0, dx=0, es=0, si=0, sp=0, ss=0):
     _cost = 0
     cf = pf = af = zf = sf = of = df = intf = False
+    af = (_flags_in & 0x10) != 0
+    cf = (_flags_in & 0x1) != 0
+    df = (_flags_in & 0x400) != 0
+    intf = (_flags_in & 0x200) != 0
+    of = (_flags_in & 0x800) != 0
+    pf = (_flags_in & 0x4) != 0
+    sf = (_flags_in & 0x80) != 0
+    zf = (_flags_in & 0x40) != 0
     df = _df != 0    # caller DF (hidden compat input, tier 9)
     _fmask = 0
     bb = 0
@@ -560,7 +568,7 @@ def func_2911_0000(mem, plat, *, _base=0, _df=0, ax=0, bp=0, bx=0, cs=0, cx=0, d
             sp = (sp + 2) & 0xFFFF
             sp = (sp - 2) & 0xFFFF
             mem.ww(ss, sp, 0x0127)
-            _o, _c = func_2911_051c(mem, plat, _base=_base + _cost + 13, _df=(1 if df else 0), ax=ax, bp=bp, bx=bx, cx=cx, di=di, ds=ds, dx=dx, es=es, si=si, sp=sp, ss=ss)
+            _o, _c = func_2911_051c(mem, plat, _base=_base + _cost + 13, _df=(1 if df else 0), _flags_in=((_flags_in & ~_fmask) | (((0x1 if cf else 0) | (0x4 if pf else 0) | (0x10 if af else 0) | (0x40 if zf else 0) | (0x80 if sf else 0) | (0x800 if of else 0) | (0x400 if df else 0) | (0x200 if intf else 0)) & _fmask)), ax=ax, bp=bp, bx=bx, cx=cx, di=di, ds=ds, dx=dx, es=es, si=si, sp=sp, ss=ss)
             ax = _o['ax']
             bp = _o['bp']
             bx = _o['bx']
@@ -595,7 +603,7 @@ def func_2911_0000(mem, plat, *, _base=0, _df=0, ax=0, bp=0, bx=0, cs=0, cx=0, d
             di = 0x5AC
             sp = (sp - 2) & 0xFFFF
             mem.ww(ss, sp, 0x0131)
-            _o, _c = func_2911_0177(mem, plat, _base=_base + _cost + 16, _df=(1 if df else 0), ax=ax, bp=bp, bx=bx, cx=cx, di=di, ds=ds, dx=dx, es=es, si=si, sp=sp, ss=ss)
+            _o, _c = func_2911_0177(mem, plat, _base=_base + _cost + 16, _df=(1 if df else 0), _flags_in=((_flags_in & ~_fmask) | (((0x1 if cf else 0) | (0x4 if pf else 0) | (0x10 if af else 0) | (0x40 if zf else 0) | (0x80 if sf else 0) | (0x800 if of else 0) | (0x400 if df else 0) | (0x200 if intf else 0)) & _fmask)), ax=ax, bp=bp, bx=bx, cx=cx, di=di, ds=ds, dx=dx, es=es, si=si, sp=sp, ss=ss)
             ax = _o['ax']
             bp = _o['bp']
             bx = _o['bx']
@@ -622,7 +630,7 @@ def func_2911_0000(mem, plat, *, _base=0, _df=0, ax=0, bp=0, bx=0, cs=0, cx=0, d
             di = 0x5C0
             sp = (sp - 2) & 0xFFFF
             mem.ww(ss, sp, 0x0137)
-            _o, _c = func_2911_0177(mem, plat, _base=_base + _cost + 18, _df=(1 if df else 0), ax=ax, bp=bp, bx=bx, cx=cx, di=di, ds=ds, dx=dx, es=es, si=si, sp=sp, ss=ss)
+            _o, _c = func_2911_0177(mem, plat, _base=_base + _cost + 18, _df=(1 if df else 0), _flags_in=((_flags_in & ~_fmask) | (((0x1 if cf else 0) | (0x4 if pf else 0) | (0x10 if af else 0) | (0x40 if zf else 0) | (0x80 if sf else 0) | (0x800 if of else 0) | (0x400 if df else 0) | (0x200 if intf else 0)) & _fmask)), ax=ax, bp=bp, bx=bx, cx=cx, di=di, ds=ds, dx=dx, es=es, si=si, sp=sp, ss=ss)
             ax = _o['ax']
             bp = _o['bp']
             bx = _o['bx']
@@ -649,7 +657,7 @@ def func_2911_0000(mem, plat, *, _base=0, _df=0, ax=0, bp=0, bx=0, cs=0, cx=0, d
             di = 0x5D4
             sp = (sp - 2) & 0xFFFF
             mem.ww(ss, sp, 0x013D)
-            _o, _c = func_2911_0177(mem, plat, _base=_base + _cost + 20, _df=(1 if df else 0), ax=ax, bp=bp, bx=bx, cx=cx, di=di, ds=ds, dx=dx, es=es, si=si, sp=sp, ss=ss)
+            _o, _c = func_2911_0177(mem, plat, _base=_base + _cost + 20, _df=(1 if df else 0), _flags_in=((_flags_in & ~_fmask) | (((0x1 if cf else 0) | (0x4 if pf else 0) | (0x10 if af else 0) | (0x40 if zf else 0) | (0x80 if sf else 0) | (0x800 if of else 0) | (0x400 if df else 0) | (0x200 if intf else 0)) & _fmask)), ax=ax, bp=bp, bx=bx, cx=cx, di=di, ds=ds, dx=dx, es=es, si=si, sp=sp, ss=ss)
             ax = _o['ax']
             bp = _o['bp']
             bx = _o['bx']
@@ -676,7 +684,7 @@ def func_2911_0000(mem, plat, *, _base=0, _df=0, ax=0, bp=0, bx=0, cs=0, cx=0, d
             di = 0x5E8
             sp = (sp - 2) & 0xFFFF
             mem.ww(ss, sp, 0x0143)
-            _o, _c = func_2911_0177(mem, plat, _base=_base + _cost + 22, _df=(1 if df else 0), ax=ax, bp=bp, bx=bx, cx=cx, di=di, ds=ds, dx=dx, es=es, si=si, sp=sp, ss=ss)
+            _o, _c = func_2911_0177(mem, plat, _base=_base + _cost + 22, _df=(1 if df else 0), _flags_in=((_flags_in & ~_fmask) | (((0x1 if cf else 0) | (0x4 if pf else 0) | (0x10 if af else 0) | (0x40 if zf else 0) | (0x80 if sf else 0) | (0x800 if of else 0) | (0x400 if df else 0) | (0x200 if intf else 0)) & _fmask)), ax=ax, bp=bp, bx=bx, cx=cx, di=di, ds=ds, dx=dx, es=es, si=si, sp=sp, ss=ss)
             ax = _o['ax']
             bp = _o['bp']
             bx = _o['bx']
@@ -703,7 +711,7 @@ def func_2911_0000(mem, plat, *, _base=0, _df=0, ax=0, bp=0, bx=0, cs=0, cx=0, d
             di = 0x5FC
             sp = (sp - 2) & 0xFFFF
             mem.ww(ss, sp, 0x0149)
-            _o, _c = func_2911_0177(mem, plat, _base=_base + _cost + 24, _df=(1 if df else 0), ax=ax, bp=bp, bx=bx, cx=cx, di=di, ds=ds, dx=dx, es=es, si=si, sp=sp, ss=ss)
+            _o, _c = func_2911_0177(mem, plat, _base=_base + _cost + 24, _df=(1 if df else 0), _flags_in=((_flags_in & ~_fmask) | (((0x1 if cf else 0) | (0x4 if pf else 0) | (0x10 if af else 0) | (0x40 if zf else 0) | (0x80 if sf else 0) | (0x800 if of else 0) | (0x400 if df else 0) | (0x200 if intf else 0)) & _fmask)), ax=ax, bp=bp, bx=bx, cx=cx, di=di, ds=ds, dx=dx, es=es, si=si, sp=sp, ss=ss)
             ax = _o['ax']
             bp = _o['bp']
             bx = _o['bx']
@@ -730,7 +738,7 @@ def func_2911_0000(mem, plat, *, _base=0, _df=0, ax=0, bp=0, bx=0, cs=0, cx=0, d
             di = 0x610
             sp = (sp - 2) & 0xFFFF
             mem.ww(ss, sp, 0x014F)
-            _o, _c = func_2911_0177(mem, plat, _base=_base + _cost + 26, _df=(1 if df else 0), ax=ax, bp=bp, bx=bx, cx=cx, di=di, ds=ds, dx=dx, es=es, si=si, sp=sp, ss=ss)
+            _o, _c = func_2911_0177(mem, plat, _base=_base + _cost + 26, _df=(1 if df else 0), _flags_in=((_flags_in & ~_fmask) | (((0x1 if cf else 0) | (0x4 if pf else 0) | (0x10 if af else 0) | (0x40 if zf else 0) | (0x80 if sf else 0) | (0x800 if of else 0) | (0x400 if df else 0) | (0x200 if intf else 0)) & _fmask)), ax=ax, bp=bp, bx=bx, cx=cx, di=di, ds=ds, dx=dx, es=es, si=si, sp=sp, ss=ss)
             ax = _o['ax']
             bp = _o['bp']
             bx = _o['bx']
@@ -757,7 +765,7 @@ def func_2911_0000(mem, plat, *, _base=0, _df=0, ax=0, bp=0, bx=0, cs=0, cx=0, d
             di = 0x624
             sp = (sp - 2) & 0xFFFF
             mem.ww(ss, sp, 0x0155)
-            _o, _c = func_2911_0177(mem, plat, _base=_base + _cost + 28, _df=(1 if df else 0), ax=ax, bp=bp, bx=bx, cx=cx, di=di, ds=ds, dx=dx, es=es, si=si, sp=sp, ss=ss)
+            _o, _c = func_2911_0177(mem, plat, _base=_base + _cost + 28, _df=(1 if df else 0), _flags_in=((_flags_in & ~_fmask) | (((0x1 if cf else 0) | (0x4 if pf else 0) | (0x10 if af else 0) | (0x40 if zf else 0) | (0x80 if sf else 0) | (0x800 if of else 0) | (0x400 if df else 0) | (0x200 if intf else 0)) & _fmask)), ax=ax, bp=bp, bx=bx, cx=cx, di=di, ds=ds, dx=dx, es=es, si=si, sp=sp, ss=ss)
             ax = _o['ax']
             bp = _o['bp']
             bx = _o['bx']
@@ -784,7 +792,7 @@ def func_2911_0000(mem, plat, *, _base=0, _df=0, ax=0, bp=0, bx=0, cs=0, cx=0, d
             di = 0x638
             sp = (sp - 2) & 0xFFFF
             mem.ww(ss, sp, 0x015B)
-            _o, _c = func_2911_0177(mem, plat, _base=_base + _cost + 30, _df=(1 if df else 0), ax=ax, bp=bp, bx=bx, cx=cx, di=di, ds=ds, dx=dx, es=es, si=si, sp=sp, ss=ss)
+            _o, _c = func_2911_0177(mem, plat, _base=_base + _cost + 30, _df=(1 if df else 0), _flags_in=((_flags_in & ~_fmask) | (((0x1 if cf else 0) | (0x4 if pf else 0) | (0x10 if af else 0) | (0x40 if zf else 0) | (0x80 if sf else 0) | (0x800 if of else 0) | (0x400 if df else 0) | (0x200 if intf else 0)) & _fmask)), ax=ax, bp=bp, bx=bx, cx=cx, di=di, ds=ds, dx=dx, es=es, si=si, sp=sp, ss=ss)
             ax = _o['ax']
             bp = _o['bp']
             bx = _o['bx']
@@ -811,7 +819,7 @@ def func_2911_0000(mem, plat, *, _base=0, _df=0, ax=0, bp=0, bx=0, cs=0, cx=0, d
             di = 0x64C
             sp = (sp - 2) & 0xFFFF
             mem.ww(ss, sp, 0x0161)
-            _o, _c = func_2911_0177(mem, plat, _base=_base + _cost + 32, _df=(1 if df else 0), ax=ax, bp=bp, bx=bx, cx=cx, di=di, ds=ds, dx=dx, es=es, si=si, sp=sp, ss=ss)
+            _o, _c = func_2911_0177(mem, plat, _base=_base + _cost + 32, _df=(1 if df else 0), _flags_in=((_flags_in & ~_fmask) | (((0x1 if cf else 0) | (0x4 if pf else 0) | (0x10 if af else 0) | (0x40 if zf else 0) | (0x80 if sf else 0) | (0x800 if of else 0) | (0x400 if df else 0) | (0x200 if intf else 0)) & _fmask)), ax=ax, bp=bp, bx=bx, cx=cx, di=di, ds=ds, dx=dx, es=es, si=si, sp=sp, ss=ss)
             ax = _o['ax']
             bp = _o['bp']
             bx = _o['bx']

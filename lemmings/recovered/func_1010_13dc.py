@@ -16,9 +16,17 @@ _PARITY = tuple((1 - bin(v).count('1') % 2) == 1 for v in range(256))
 _LOCAL = {0x13DC: 0, 0x13FF: 1, 0x1405: 2, 0x140B: 3, 0x140D: 4, 0x14FA: 5, 0x1500: 6, 0x1505: 7, 0x150B: 8, 0x1515: 9, 0x1519: 10, 0x151B: 11, 0x1522: 12}
 
 
-def func_1010_13dc(mem, plat, *, _base=0, _df=0, ax=0, bp=0, bx=0, ds=0, dx=0, es=0, sp=0, ss=0):
+def func_1010_13dc(mem, plat, *, _base=0, _df=0, _flags_in=2, ax=0, bp=0, bx=0, ds=0, dx=0, es=0, sp=0, ss=0):
     _cost = 0
     cf = pf = af = zf = sf = of = df = intf = False
+    af = (_flags_in & 0x10) != 0
+    cf = (_flags_in & 0x1) != 0
+    df = (_flags_in & 0x400) != 0
+    intf = (_flags_in & 0x200) != 0
+    of = (_flags_in & 0x800) != 0
+    pf = (_flags_in & 0x4) != 0
+    sf = (_flags_in & 0x80) != 0
+    zf = (_flags_in & 0x40) != 0
     df = _df != 0    # caller DF (hidden compat input, tier 9)
     _fmask = 0
     bb = 0
@@ -66,7 +74,7 @@ def func_1010_13dc(mem, plat, *, _base=0, _df=0, ax=0, bp=0, bx=0, ds=0, dx=0, e
             _dt = (ax) & 0xFFFF
             sp = (sp - 2) & 0xFFFF
             mem.ww(ss, sp, 0x1409)
-            _do, _dc = _dyn("1010:%04X" % _dt, mem, plat, _base + _cost + 2, {'ax': ax, 'cx': cx, 'dx': dx, 'bx': bx, 'sp': sp, 'bp': bp, 'si': si, 'di': di, 'ds': ds, 'es': es, 'ss': ss, 'cs': 0x1010, '_df': (1 if df else 0)})
+            _do, _dc = _dyn("1010:%04X" % _dt, mem, plat, _base + _cost + 2, {'ax': ax, 'cx': cx, 'dx': dx, 'bx': bx, 'sp': sp, 'bp': bp, 'si': si, 'di': di, 'ds': ds, 'es': es, 'ss': ss, 'cs': 0x1010, '_df': (1 if df else 0), '_flags_in': ((_flags_in & ~_fmask) | (((0x1 if cf else 0) | (0x4 if pf else 0) | (0x10 if af else 0) | (0x40 if zf else 0) | (0x80 if sf else 0) | (0x800 if of else 0) | (0x400 if df else 0) | (0x200 if intf else 0)) & _fmask))})
             ax = _do['ax']
             cx = _do['cx']
             dx = _do['dx']

@@ -200,7 +200,7 @@ def func_1010_4c7e(mem, plat, *, _base=0, _df=0, _flags_in=2, ax=0, bp=0, bx=0, 
             _dt = (bp) & 0xFFFF
             sp = (sp - 2) & 0xFFFF
             mem.ww(ss, sp, 0x4CCB)
-            _do, _dc = _dyn("1010:%04X" % _dt, mem, plat, _base + _cost + 5, {'ax': ax, 'cx': cx, 'dx': dx, 'bx': bx, 'sp': sp, 'bp': bp, 'si': si, 'di': di, 'ds': ds, 'es': es, 'ss': ss, 'cs': 0x1010, '_df': (1 if df else 0)})
+            _do, _dc = _dyn("1010:%04X" % _dt, mem, plat, _base + _cost + 5, {'ax': ax, 'cx': cx, 'dx': dx, 'bx': bx, 'sp': sp, 'bp': bp, 'si': si, 'di': di, 'ds': ds, 'es': es, 'ss': ss, 'cs': 0x1010, '_df': (1 if df else 0), '_flags_in': ((_flags_in & ~_fmask) | (((0x1 if cf else 0) | (0x4 if pf else 0) | (0x10 if af else 0) | (0x40 if zf else 0) | (0x80 if sf else 0) | (0x800 if of else 0) | (0x400 if df else 0) | (0x200 if intf else 0)) & _fmask))})
             ax = _do['ax']
             cx = _do['cx']
             dx = _do['dx']
@@ -472,7 +472,7 @@ def func_1010_4c7e(mem, plat, *, _base=0, _df=0, _flags_in=2, ax=0, bp=0, bx=0, 
                 _cost += 3
                 bb = _LOCAL[_dt]
                 continue
-            _do, _dc = _dyn("1010:%04X" % _dt, mem, plat, _base + _cost + 2, {'ax': ax, 'cx': cx, 'dx': dx, 'bx': bx, 'sp': sp, 'bp': bp, 'si': si, 'di': di, 'ds': ds, 'es': es, 'ss': ss, 'cs': 0x1010, '_df': (1 if df else 0)})
+            _do, _dc = _dyn("1010:%04X" % _dt, mem, plat, _base + _cost + 2, {'ax': ax, 'cx': cx, 'dx': dx, 'bx': bx, 'sp': sp, 'bp': bp, 'si': si, 'di': di, 'ds': ds, 'es': es, 'ss': ss, 'cs': 0x1010, '_df': (1 if df else 0), '_flags_in': ((_flags_in & ~_fmask) | (((0x1 if cf else 0) | (0x4 if pf else 0) | (0x10 if af else 0) | (0x40 if zf else 0) | (0x80 if sf else 0) | (0x800 if of else 0) | (0x400 if df else 0) | (0x200 if intf else 0)) & _fmask))})
             ax = _do['ax']
             cx = _do['cx']
             dx = _do['dx']

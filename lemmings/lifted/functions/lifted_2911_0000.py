@@ -22,7 +22,7 @@ def lifted_2911_0000(cpu, bb=0):
     s = cpu.s
     _entry = cpu.instruction_count
     _plat = make_cpu_platform(cpu)
-    _out, _compat = func_2911_0000(cpu.mem, _plat, _df=(s.flags >> 10) & 1, ax=s.ax, bp=s.bp, bx=s.bx, cs=s.cs, cx=s.cx, di=s.di, ds=s.ds, dx=s.dx, es=s.es, si=s.si, sp=s.sp, ss=s.ss)
+    _out, _compat = func_2911_0000(cpu.mem, _plat, _df=(s.flags >> 10) & 1, _flags_in=s.flags, ax=s.ax, bp=s.bp, bx=s.bx, cs=s.cs, cx=s.cx, di=s.di, ds=s.ds, dx=s.dx, es=s.es, si=s.si, sp=s.sp, ss=s.ss)
     s.ax = _out['ax']
     s.bp = _out['bp']
     s.bx = _out['bx']

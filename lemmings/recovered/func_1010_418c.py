@@ -16,9 +16,17 @@ _PARITY = tuple((1 - bin(v).count('1') % 2) == 1 for v in range(256))
 _LOCAL = {0x418C: 0, 0x4193: 1, 0x4196: 2, 0x419D: 3, 0x41A0: 4, 0x41B0: 5, 0x41B5: 6, 0x41BA: 7, 0x41BF: 8, 0x41C1: 9, 0x41C6: 10, 0x41CE: 11, 0x41D1: 12, 0x41D6: 13, 0x41DB: 14, 0x41E0: 15, 0x41E5: 16, 0x41E7: 17, 0x41EC: 18, 0x41F4: 19, 0x41F7: 20, 0x4216: 21, 0x421B: 22, 0x4221: 23, 0x4224: 24, 0x4231: 25, 0x4236: 26, 0x423C: 27, 0x423F: 28, 0x424A: 29, 0x424D: 30, 0x4252: 31, 0x4269: 32, 0x426D: 33, 0x4272: 34, 0x4275: 35, 0x427B: 36, 0x427E: 37, 0x4287: 38, 0x428A: 39, 0x4290: 40, 0x4293: 41, 0x42A1: 42, 0x42AD: 43, 0x42B0: 44, 0x42C0: 45, 0x42C5: 46, 0x42C9: 47, 0x42CD: 48, 0x42D1: 49, 0x42D3: 50, 0x42D7: 51, 0x42D9: 52, 0x42E6: 53, 0x42EB: 54, 0x42F1: 55, 0x42F4: 56, 0x42F8: 57, 0x42FD: 58, 0x4302: 59, 0x4306: 60, 0x430A: 61, 0x430E: 62, 0x4310: 63, 0x4314: 64, 0x4316: 65, 0x4321: 66, 0x4326: 67, 0x432C: 68, 0x432F: 69, 0x4333: 70}
 
 
-def func_1010_418c(mem, plat, *, _base=0, _df=0, ax=0, bp=0, bx=0, cx=0, di=0, ds=0, dx=0, es=0, si=0, sp=0, ss=0):
+def func_1010_418c(mem, plat, *, _base=0, _df=0, _flags_in=2, ax=0, bp=0, bx=0, cx=0, di=0, ds=0, dx=0, es=0, si=0, sp=0, ss=0):
     _cost = 0
     cf = pf = af = zf = sf = of = df = intf = False
+    af = (_flags_in & 0x10) != 0
+    cf = (_flags_in & 0x1) != 0
+    df = (_flags_in & 0x400) != 0
+    intf = (_flags_in & 0x200) != 0
+    of = (_flags_in & 0x800) != 0
+    pf = (_flags_in & 0x4) != 0
+    sf = (_flags_in & 0x80) != 0
+    zf = (_flags_in & 0x40) != 0
     df = _df != 0    # caller DF (hidden compat input, tier 9)
     _fmask = 0
     bb = 0
@@ -704,7 +712,7 @@ def func_1010_418c(mem, plat, *, _base=0, _df=0, ax=0, bp=0, bx=0, cx=0, di=0, d
             _dt = (ax) & 0xFFFF
             sp = (sp - 2) & 0xFFFF
             mem.ww(ss, sp, 0x42A7)
-            _do, _dc = _dyn("1010:%04X" % _dt, mem, plat, _base + _cost + 2, {'ax': ax, 'cx': cx, 'dx': dx, 'bx': bx, 'sp': sp, 'bp': bp, 'si': si, 'di': di, 'ds': ds, 'es': es, 'ss': ss, 'cs': 0x1010, '_df': (1 if df else 0)})
+            _do, _dc = _dyn("1010:%04X" % _dt, mem, plat, _base + _cost + 2, {'ax': ax, 'cx': cx, 'dx': dx, 'bx': bx, 'sp': sp, 'bp': bp, 'si': si, 'di': di, 'ds': ds, 'es': es, 'ss': ss, 'cs': 0x1010, '_df': (1 if df else 0), '_flags_in': ((_flags_in & ~_fmask) | (((0x1 if cf else 0) | (0x4 if pf else 0) | (0x10 if af else 0) | (0x40 if zf else 0) | (0x80 if sf else 0) | (0x800 if of else 0) | (0x400 if df else 0) | (0x200 if intf else 0)) & _fmask))})
             ax = _do['ax']
             cx = _do['cx']
             dx = _do['dx']
