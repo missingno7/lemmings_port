@@ -163,6 +163,32 @@ needs no scroll at all -- this projection is only for overlaying on the game's
 Consumers other than the dirty-rect: `6fe2`/`706f`/`5726` read X/Y for
 physics/terrain sampling (leaf math), not projection.
 
+## Lemming sprite DRAWER — FOUND: func_1010_6170 (real path)
+
+**The crowd is drawn by `func_1010_6170`, NOT 8822** (8822 draws only special/UI
+sprites -- a few per frame). Proof: hooking every VGA write and mapping di->screen,
+6170 accounts for ~1064 writes at lemming screen positions vs 8822's 12.
+
+**6170's blit = EGA Set/Reset + Bit-Mask, 4-plane** (ports 0x3C4 Map-Mask, 0x3CE
+GC index 1/5/3 = enable-set-reset / write-mode / rotate, and index 8 = Bit Mask
+per byte). Per lemming, ~1-2 calls; convention captured at entry:
+- `cx` = source SEGMENT (the sprite bank, allocated PER-LOAD -> moves: 0x2E78 one
+  run, 0x244E/0x3EA5.. another; must be read at runtime, never hardcoded).
+- `si` ~0x40 into the segment = the 1bpp SHAPE (16px = 2-byte words per row; e.g.
+  rows 0x3000,0x0078,0x0078,0x0030.. form the walker silhouette).
+- `bx` = a parallel COLOR/BIT-MASK table walked alongside si; a second segment
+  0xCA (3232 bytes) away holds the transparency mask.
+- first VGA `di` = the dest (screen) position; frames' source offsets vary per
+  animation frame (~45-56 segs apart).
+
+State->bank mapping is capturable by intercepting 6170 (dx/di -> screen ->
+lemming -> action/frame/facing). REMAINING for pristine native sprites: decode
+the Set/Reset planar bank bytes into RGB (the recovered code + dos_re.memory
+already MODEL this blit correctly, so the surest route is to let the recovered
+6170 draw into a scratch buffer and capture the result, keyed by state -- a
+clean VGA-delta atlas -- rather than re-deriving the byte format by hand). The
+diff-extraction atlas is a shortcut with contamination; this is the real path.
+
 ## Lemming sprites + objects — SHIPPED (viewport, by difference) ✓
 
 Real sprites + interactive objects render in the game's viewport region, byte-

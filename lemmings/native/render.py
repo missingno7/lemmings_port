@@ -290,8 +290,12 @@ def _level_and_markers(rt, lemmings, sprites: bool):
         return level, lemmings
     from lemmings.native import sprites as _sprites
     level = level.copy()
-    _sprites.composite_onto(level, rt)
+    _sprites.composite_onto(level, rt)              # real sprites/objects in view
     if lemmings:
+        # In-view lemmings are now real sprites; keep markers only for off-view
+        # ones. (A full-level sprite atlas for off-view lemmings is WIP -- see
+        # sprites.py capture_atlas/draw_atlas_lemmings and RENDER_MAP.md; the
+        # capture needs cleaner isolation before it can be enabled here.)
         scroll = read_game_scroll_x(rt)
         lemmings = [lem for lem in lemmings
                     if not (scroll <= lem.x < scroll + GAME_W)]

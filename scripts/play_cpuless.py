@@ -642,7 +642,7 @@ def _play(args) -> int:
                 # its scroll, so map world -> game-viewport x by subtracting the
                 # game scroll; y is identity (no vertical scroll).
                 sx, sy = enhanced["ctl"].source_at(px, py)
-                gx = sx - native_render.read_game_scroll_x(runtime)
+                gx = sx - native_render.read_game_scroll_x(rt_shim)
                 u = min(1.0, max(0.0, gx / (native_render.GAME_W - 1)))
                 v = min(1.0, max(0.0, sy / (native_render.GAME_H - 1)))
             else:                               # HUD bar -> rows 160..199
@@ -742,7 +742,21 @@ def _play(args) -> int:
                 # and draws the lemmings at their world positions. No CPU
                 # window-size resample.
                 w, h = display.get_size()
-                cam = _ensure_ctl().camera()
+                ctl = _ensure_ctl()
+                # Resolve the two-camera collision: the game renders only its own
+                # 320px window (and only IT can repaint on scroll -- a direct scroll
+                # write does not redraw). So we SLAVE our camera's horizontal centre
+                # to the game's scroll: the view always tracks the game's active
+                # window (real sprites centred, clicks map 1:1), while ZOOM and
+                # VERTICAL framing stay free. Horizontal scrolling happens the game's
+                # native way (cursor at the window edge); our camera follows it, so
+                # the two never fight.
+                gs = native_render.read_game_scroll_x(rt_shim)
+                c = ctl.camera()
+                ctl.cam = native_render.Camera(gs + native_render.GAME_W / 2,
+                                               c.cy, c.zoom)
+                ctl._settle()
+                cam = ctl.camera()
                 lems = native_lemmings.read_lemmings(rt_shim)
                 native_render.present(display, rt_shim, cam, w, h, lemmings=lems)
                 display.flip()
