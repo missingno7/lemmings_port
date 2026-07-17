@@ -32,6 +32,25 @@ ports. The rendering ones:
 5d94  (  41)  leaf  <-- DONE (EGA draw-mode setup)
 ```
 
+## The orchestration layer (top of the render tree)
+
+```
+43f2 (5746) / 4566 (6640)   the gameplay TICK handlers -- call ~everything
+  (sim + draw per frame)      (7bb8, 394f, 3ac8, 5827, 03e7, ...)
+   +-> 03e7 (699)            the DRAW PHASE: dispatches the on-screen draws
+        +-> 36b6 -> 7c67 -> 8822     objects
+        +-> 3944 / 39ce              likely the LEMMING loop (moving sprites)
+        +-> 3ac8                     multi-region orchestrator
+        +-> 7bb8 -> 8822             sprite draw (lemmings drawn here in steady
+        +-> 7900 / 81cc                gameplay: 7bb8<-[dispatch]<-0000)
+```
+
+Steady-gameplay screen draws (the moving creatures) go through **7bb8** (a thin
+register-param sprite wrapper, like 7c67 -- reads ds:0x0, calls only 8822). The
+LEMMING TABLE walk is in 7bb8's caller, reached via dispatch -- 3944/39ce (called
+by the 03e7 draw phase) are the prime candidates. Reading one of them next gives
+the lemming record (position/anim/dir/state) -- Phase 2's core.
+
 ## Refactor order (leaves first, small first)
 
 - [x] **5d94** (41)  -- EGA draw-mode setup: Map Mask all-planes, GC read-mode-1
