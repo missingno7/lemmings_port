@@ -128,14 +128,25 @@ viewport page(s), never a full-width bitmap.
 The load-time terrain/object draw to VRAM (26 blits) comes through 7c67 (20) and
 7bb8 (6). 7bb8's callers are the boot/setup path (0000/00d8/03e7/43f2/4566).
 
-**Entity record (forming):** >=24 bytes; +8 and +23 are word fields the draw
-reads (a graphics pointer / a position). Decode the full record next -- it is
-the lemming/object table the enhanced renderer overlays.
+**394f = the INTERACTIVE-OBJECTS draw loop (decoded).** 32 slots, two parallel
+tables walked in lockstep (di += 8, si += 0x1C per iteration, cx=0x20 count):
 
-**Camera still open:** screen-X passed to the blits is small (16..112), so a
-world->screen camera subtract happens ABOVE 7c67 (in 394f or its caller) before
-dx is formed. Not yet located in the code; that is the next targeted read (it
-replaces the empirical camera-X hunt).
+- **instance table `ds:0xFEB`** -- 8-byte records (0xFEB..0x10EB = 32*8):
+    +0 word  active/flags (if 0 -> slot skipped)
+    +2 word  field A (bx)      +6 word  field B (dx -> bp, masked 0xFFFE)
+- **type/graphics table `ds:0x17CB`** -- 28-byte records:
+    +4,+5 byte dimensions   +8 word graphics offset   +23 word graphics base
+    (8822 source = [type+8] + [type+23], in the 0x19B9 graphics segment)
+
+394f draws each active object via one 8822 call. The instance record holds
+SCREEN coords already (small near level start), so the world->screen camera
+subtract updates these records elsewhere each tick -- still to pin. These are
+the level OBJECTS (entrance/exit/traps), NOT the terrain and NOT the lemmings.
+
+**Still to find:** (a) the camera subtract (updates the object/lemming screen
+coords per tick); (b) the LEMMING table + its draw loop (the moving creatures --
+separate from these 32 object slots); (c) the terrain compose (the cave itself,
+drawn at load -- likely 7218 via 5827, not this object loop).
 
 ### Next reads to firm up the map
 
