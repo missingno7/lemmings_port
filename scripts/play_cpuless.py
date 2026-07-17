@@ -7,11 +7,25 @@ graph, THIS runner proves the promoted graph has become an INDEPENDENT program:
                   -> CPUlessPlatformRuntime -> CPUless scheduler
 
 It imports NONE of: the lifted modules, the VMless graph installer, the CPU
-implementation, the interpreter, or the CPU-ABI adapters -- enforced by
-:func:`_install_import_guard` (any such import raises).  A call to an
+implementation, the interpreter, or the CPU-ABI adapters.  A call to an
 UNPROMOTED function, or a reached platform effect with no CPUless
 implementation, raises a structured :class:`CpuStandaloneWitness` and captures
 the witness -- it NEVER falls back to the VM.
+
+That claim is CHECKED, three ways, because the guard alone was not enough to
+support it (it silently permitted dos_re.cpu on every boot until 2026-07-17 --
+relative imports arrive at __import__ as 'cpu', which never matched
+'dos_re.cpu'):
+
+  * :func:`_install_import_guard` -- dynamic, resolves relative imports to
+    their absolute name before matching.  Fires only on an EXECUTED path, and
+    only if this module's main() armed it.
+  * scripts/lint_cpuless_independence.py -- STATIC: walks the import graph
+    (this runner's lazy imports included -- they are lazy only so the guard can
+    arm first) and the recovered corpus.  Covers paths no run takes.
+  * scripts/check_cpuless_runtime.py -- DYNAMIC: boots, advances real
+    boundaries, then asserts no carrier module is in sys.modules and no CPU was
+    ever constructed or stepped.  Covers routes an import graph cannot see.
 
 Completion is measured by the required runtime closure (tools/cpuless_closure.py
 and ``--closure``), not by "all named functions promoted": every function
@@ -70,28 +84,65 @@ class CpuStandaloneWitness(RuntimeError):
     Carries the witness (the frontier item); the runner NEVER falls back."""
 
 
-#: the real ``__import__`` the guard wraps -- exposed so a host-side debug
-#: action (a snapshot save that needs CPUState) can momentarily use it without
-#: tearing down the wall for the recovered runtime.
-_REAL_IMPORT = None
+#: There is deliberately NO escape hatch here.  This used to hold the real
+#: __import__ so a host-side debug action (the F12 snapshot save) could
+#: momentarily un-arm the wall to reach CPUState.  That need is gone: CPUState
+#: is a register RECORD and now lives in the ISA leaf (dos_re.x86), and
+#: dos_re.snapshot takes its exceptions from there too -- so saving a snapshot
+#: needs no CPU.  A wall with a documented hole is a wall you cannot lint.
+
+
+def _resolve_import(name: str, globals_, level: int) -> str:
+    """The ABSOLUTE dotted name of an import request.
+
+    A RELATIVE import (``from .cpu import CPU8086``, level=1) reaches
+    __import__ as name='cpu' with level=1 -- it does NOT carry the package.
+    Matching that raw name against 'dos_re.cpu' can never hit, so a guard that
+    skips this step has a blind spot exactly where the framework's own
+    intra-package imports live.  That is not hypothetical: it is how
+    dos_re.cpu was reaching this runner (snapshot_headless -> runtime_core ->
+    .cpu), silently, on every boot.
+    """
+    if not level:
+        return name
+    pkg = (globals_ or {}).get("__package__")
+    if pkg is None:
+        modname = (globals_ or {}).get("__name__", "")
+        spec = (globals_ or {}).get("__spec__", None)
+        pkg = getattr(spec, "parent", None)
+        if pkg is None:
+            pkg = modname.rpartition(".")[0] if modname else ""
+    parts = [p for p in str(pkg).split(".") if p]
+    if level > 1:
+        parts = parts[:-(level - 1)] or []
+    if name:
+        parts = parts + name.split(".")
+    return ".".join(parts)
+
+
+def _forbidden_hit(dotted: str) -> str | None:
+    base = dotted.split(".")
+    for forb in FORBIDDEN_IMPORTS:
+        fparts = forb.split(".")
+        if base[:len(fparts)] == fparts:
+            return forb
+    return None
 
 
 def _install_import_guard() -> None:
-    global _REAL_IMPORT
     real_import = builtins.__import__
-    _REAL_IMPORT = real_import
 
-    def guarded(name, *a, **k):
-        base = name.split(".")
-        for forb in FORBIDDEN_IMPORTS:
-            fparts = forb.split(".")
-            if base[:len(fparts)] == fparts:
-                raise CpuStandaloneWitness(
-                    f"play_cpuless attempted to import {name!r} -- the "
-                    f"standalone CPUless runtime must not depend on the "
-                    f"interpreter, the VMless graph, or the CPU-ABI adapters "
-                    f"(dos_re_2.0 section 6).")
-        return real_import(name, *a, **k)
+    def guarded(name, globals=None, locals=None, fromlist=(), level=0):
+        dotted = _resolve_import(name, globals, level)
+        hit = _forbidden_hit(dotted)
+        if hit is not None:
+            via = f"{name!r} (relative, level={level})" if level else f"{name!r}"
+            raise CpuStandaloneWitness(
+                f"play_cpuless attempted to import {via} -> {dotted!r} "
+                f"[forbidden: {hit}] -- the standalone CPUless runtime must "
+                f"not depend on the interpreter, the VMless graph, or the "
+                f"CPU-ABI adapters (dos_re_2.0 section 6).")
+        return real_import(name, globals, locals, fromlist, level)
 
     builtins.__import__ = guarded
 
@@ -596,16 +647,14 @@ def _save_cpuless_snapshot(runtime, park_state) -> str:
     for debugging."""
     import time as _time
     from types import SimpleNamespace
-    # host-side debug save: momentarily use the real import (CPUState /
-    # write_snapshot live under dos_re.cpu, which the runtime wall forbids).
-    _guard = builtins.__import__
-    if _REAL_IMPORT is not None:
-        builtins.__import__ = _REAL_IMPORT
-    try:
-        from dos_re.cpu import CPUState
-        from dos_re.snapshot import write_snapshot
-    finally:
-        builtins.__import__ = _guard
+    # No guard lift: CPUState is a register RECORD and lives in the ISA leaf
+    # (dos_re.x86), and dos_re.snapshot takes its exceptions from there too.
+    # Saving a snapshot therefore needs no CPU at all.  This used to restore
+    # the real __import__ around `from dos_re.cpu import CPUState`, which
+    # loaded the interpreter into a runtime whose entire contract is that it
+    # never does (dos_re.x86: "a register record is a VALUE").
+    from dos_re.x86 import CPUState
+    from dos_re.snapshot import write_snapshot
     regs, fl, head_cs, resume_ip, _cost = park_state
     s = CPUState(ax=regs["ax"], bx=regs["bx"], cx=regs["cx"], dx=regs["dx"],
                  sp=regs["sp"], bp=regs["bp"], si=regs["si"], di=regs["di"],
