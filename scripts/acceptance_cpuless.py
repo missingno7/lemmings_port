@@ -156,8 +156,19 @@ def main(argv=None) -> int:
     end = int(pb_ref.manifest.get("end_boundary") or 0)
     total = args.boundaries if args.boundaries is not None else end + 48
 
+    # PACE THE GATE AS THE DEMO WAS RECORDED.  timer_irqs_per_frame is part of
+    # the clock: a demo's boundary indices only mean what they meant at record
+    # time.  Reading it from the demo (instead of hardcoding 3) keeps demos
+    # recorded under the old 3-per-boundary pacing replaying exactly as
+    # recorded, while demos recorded under the corrected 1-per-boundary pacing
+    # gate at 1 -- the same reason the runner restores it via
+    # apply_demo_metadata.
+    irqs = int(pb_ref.manifest.get("metadata", {})
+               .get("timer_irqs_per_frame", tick_clock.TIMER_IRQS_PER_BOUNDARY))
+
     print(f"M3 clean-room acceptance: standalone CPUless vs interpreted "
-          f"oracle, {total} boundaries, demo {DEMO.name}")
+          f"oracle, {total} boundaries, demo {DEMO.name} "
+          f"(timer_irqs_per_frame={irqs}, as recorded)")
 
     # ORACLE side.
     ref = create_lemmings_runtime(str(EXE), game_root=str(GAME_ROOT),
@@ -172,7 +183,7 @@ def main(argv=None) -> int:
     quota = tick_clock.PASSES_PER_BOUNDARY
     costs = {k: (quota if kind == "frame_gate" else 1)
              for k, kind in heads.items()}
-    prog = pc.StandaloneProgram(runtime, costs, quota, timer_irqs=3)
+    prog = pc.StandaloneProgram(runtime, costs, quota, timer_irqs=irqs)
     fn = pc._load_recovered("1010:0000")
     import inspect
     params = set(inspect.signature(fn).parameters)
@@ -198,7 +209,7 @@ def main(argv=None) -> int:
     clean = 0
     for b in range(total):
         pb_ref.apply_to_runtimes(b, (ref,))
-        tick_clock.advance_boundary(ref)
+        tick_clock.advance_boundary(ref, timer_irqs_per_frame=irqs)
 
         if b > 0:
             pb_cand.apply_to_runtimes(b, (cand_shim,), deliver=cand_deliver)

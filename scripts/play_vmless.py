@@ -64,9 +64,11 @@ class VMlessFrontend(player.GameFrontend):
     default_exe = None  # THE POINT: this runner never loads the executable
     default_game_root = str(ROOT / "assets")
     default_dos_args = ""
+    # pacing: DERIVED from the shared facts (lemmings/tick_clock.py), never a
+    # private copy -- every runner must pace the game identically.
     default_steps_per_frame = 50_000
-    default_timer_irqs_per_frame = 3
-    default_present_hz = 24
+    default_timer_irqs_per_frame = tick_clock.TIMER_IRQS_PER_BOUNDARY
+    default_present_hz = tick_clock.PRESENT_HZ
     default_scale = 2
     default_audio = "adlib"
 

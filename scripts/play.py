@@ -69,15 +69,22 @@ class Frontend(player.GameFrontend):
     default_game_root = str(ROOT / "assets")
     default_dos_args = ""
 
-    # GAME-SPECIFIC: pacing.  Lemmings programs PIT channel 0 to reload 16384 =>
-    # IRQ0 72.8 Hz (measured), and its main loop consumes ~3 timer ticks per
-    # frame (measured) => ~24 Hz logic.  IRQ0 Hz = timer_irqs_per_frame *
-    # present_hz, so 3 * 24 = 72 Hz reproduces the real music/logic tempo; the
-    # old 2 * 60 = 120 Hz ran everything ~1.65x too fast (sped-up music, audio
-    # latency).  Same relationship skyroads_port documents for its 6:1 prescaler.
+    # GAME-SPECIFIC: pacing -- DERIVED from the shared facts, not copied.  The
+    # invariant is IRQ0 Hz = timer_irqs_per_frame * present_hz = TIMER_HZ.
+    #
+    # This used to read `3 * 24 = 72 Hz`, on the stated fact that "the main loop
+    # consumes ~3 timer ticks per frame (measured)".  The IRQ0 RATE was right,
+    # but that tick count was wrong: the loop consumes FIVE (1010:0186 runs the
+    # sim only when the tick counter exceeds 4).  Delivering 3 at a time made it
+    # fire on the 6th, so the simulation ran at 72.8/6 = 12.1 Hz instead of
+    # 14.56 -- 18% slow -- and no amount of tuning fixes that at 3/boundary,
+    # because 5 is not a multiple of 3.  It also pinned presentation to 24 Hz,
+    # which is why the cursor updated ~3x slower here than under DOSBox.
+    # One tick per boundary restores the exact 5-tick cadence (measured 5.00)
+    # and presents at the game's own 72.8 Hz.  See lemmings/tick_clock.py.
     default_steps_per_frame = 50_000
-    default_timer_irqs_per_frame = 3
-    default_present_hz = 24
+    default_timer_irqs_per_frame = tick_clock.TIMER_IRQS_PER_BOUNDARY
+    default_present_hz = tick_clock.PRESENT_HZ
     # 640x350 is a tall pixel aspect on a 4:3 CRT; keep the window modest.
     default_scale = 2
     # The game detects Adlib and plays OPL sound in gameplay; the observer-only

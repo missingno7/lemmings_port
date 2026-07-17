@@ -104,6 +104,12 @@ def main(argv=None) -> int:
                                   game_root=str(GAME_ROOT),
                                   install_replacements=False, feed_boot_menu=True)
     pb = InputDemoPlayback.load(demo)
+    # Pace the gate as the demo was RECORDED: timer_irqs_per_frame is part of
+    # the clock, so a demo's boundary indices only mean what they meant at
+    # record time (old 3-per-boundary demos keep replaying exactly as
+    # recorded; new 1-per-boundary demos gate at 1).
+    irqs = int(pb.manifest.get("metadata", {})
+               .get("timer_irqs_per_frame", tick_clock.TIMER_IRQS_PER_BOUNDARY))
 
     # Candidate side (EXE-free boot image, wall armed, guard on) — the whole
     # candidate run happens inside the file-access guard.
@@ -113,12 +119,13 @@ def main(argv=None) -> int:
         end = int(pb.manifest.get("end_boundary") or 0) + 16
         modes: set[int] = set()
         print(f"replaying demo {demo.name}, {end} boundaries, "
+              f"timer_irqs_per_frame={irqs} (as recorded), "
               f"poison armed from step 0")
         for b in range(end):
             pb.apply_to_runtimes(b, (ref, cand))
             try:
-                tick_clock.advance_boundary(ref)
-                tick_clock.advance_boundary(cand)
+                tick_clock.advance_boundary(ref, timer_irqs_per_frame=irqs)
+                tick_clock.advance_boundary(cand, timer_irqs_per_frame=irqs)
             except RuntimeError as e:
                 if "VMLESS WALL" in str(e):
                     print(f"FAIL: poison tripped at boundary {b} -- the corpus "

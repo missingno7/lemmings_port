@@ -235,13 +235,18 @@ class StandaloneProgram:
 
     DYN = ("ax", "cx", "dx", "bx", "sp", "bp", "si", "di", "ds", "es", "ss")
 
-    def __init__(self, runtime, head_costs, quota, *, timer_irqs=3):
+    def __init__(self, runtime, head_costs, quota, *, timer_irqs=None):
         import threading
         from lemmings.recovered._dyncall import ivec_exec
         self._ivec = ivec_exec
         self.runtime = runtime
         self.head_costs = head_costs
         self.quota = quota
+        if timer_irqs is None:
+            # the shared pacing fact -- one tick per boundary (tick_clock is a
+            # FACTS module: no CPU, no lifted graph, so the wall permits it).
+            from lemmings import tick_clock
+            timer_irqs = tick_clock.TIMER_IRQS_PER_BOUNDARY
         self.timer_irqs = timer_irqs
         self._left = quota
         self._scancodes: list[int] = []
@@ -475,7 +480,12 @@ def _play(args) -> int:
     quota = tick_clock.PASSES_PER_BOUNDARY
     costs = {k: (quota if kind == "frame_gate" else 1)
              for k, kind in heads.items()}
-    prog = StandaloneProgram(runtime, costs, quota, timer_irqs=3)
+    # pacing from the shared facts: one tick per boundary, presented at the
+    # game's own tick rate (see lemmings/tick_clock.py).
+    if args.fps is None:
+        args.fps = tick_clock.PRESENT_HZ
+    prog = StandaloneProgram(runtime, costs, quota,
+                             timer_irqs=tick_clock.TIMER_IRQS_PER_BOUNDARY)
 
     key = DECLARED_ROOTS[0]
     fn = _load_recovered(key)
@@ -718,8 +728,9 @@ def main(argv=None) -> int:
                          "boot-image register file; stops at the first "
                          "unpromoted edge with a structured witness")
     ap.add_argument("--scale", type=int, default=2)
-    ap.add_argument("--fps", type=int, default=24,
-                    help="boundaries presented per second (default 24)")
+    ap.add_argument("--fps", type=int, default=None,
+                    help="boundaries presented per second (default: the game's "
+                         "own tick rate, lemmings/tick_clock.PRESENT_HZ)")
     ap.add_argument("--audio", default="adlib", choices=("adlib", "off"),
                     help="observer-only OPL3 + PC-speaker audio (default on)")
     ap.add_argument("--fullscreen", action="store_true",
