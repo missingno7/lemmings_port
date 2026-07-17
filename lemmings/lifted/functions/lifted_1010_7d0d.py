@@ -146,9 +146,9 @@ def lifted_1010_7d0d(cpu, bb=0):
             bb = 11
         elif bb == 11:
             # 1010:7D54  bf4500       mov r16,imm16
-            s.di = 0x0045
+            s.di = 0x45
             # 1010:7D57  b90400       mov r16,imm16
-            s.cx = 0x0004
+            s.cx = 0x4
             cpu.instruction_count += 2
             bb = 12
         elif bb == 12:
@@ -157,7 +157,7 @@ def lifted_1010_7d0d(cpu, bb=0):
             # 1010:7D5B  57           push r16
             cpu.push(s.di)
             # 1010:7D5C  b91000       mov r16,imm16
-            s.cx = 0x0010
+            s.cx = 0x10
             cpu.instruction_count += 3
             bb = 13
         elif bb == 13:
@@ -166,7 +166,7 @@ def lifted_1010_7d0d(cpu, bb=0):
             # 1010:7D60  57           push r16
             cpu.push(s.di)
             # 1010:7D61  b94600       mov r16,imm16
-            s.cx = 0x0046
+            s.cx = 0x46
             # 1010:7D64  32db         xor
             _a = cpu.get_reg8(3)
             _b = cpu.get_reg8(3)

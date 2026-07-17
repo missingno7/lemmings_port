@@ -62,7 +62,7 @@ def lifted_1010_7cbc(cpu, bb=0):
             cpu.set_logic_flags(_r, 8)
             cpu.set_reg8(0, _r & 0xFF)
             # 1010:7CD8  b92300       mov r16,imm16
-            s.cx = 0x0023
+            s.cx = 0x23
             cpu.instruction_count += 8
             bb = 1
         elif bb == 1:
@@ -104,13 +104,13 @@ def lifted_1010_7cbc(cpu, bb=0):
             _r = _a ^ _b
             s.bp = (_r & 0xFFFF) & 0xFFFF
             # 1010:7CEE  b83000       mov r16,imm16
-            s.ax = 0x0030
+            s.ax = 0x30
             # 1010:7CF1  bb4e01       mov r16,imm16
-            s.bx = 0x014E
+            s.bx = 0x14E
             # 1010:7CF4  ba3002       mov r16,imm16
-            s.dx = 0x0230
+            s.dx = 0x230
             # 1010:7CF7  b91004       mov r16,imm16
-            s.cx = 0x0410
+            s.cx = 0x410
             # 1010:7CFA  33f6         xor
             _a = s.si
             _b = s.si
@@ -223,7 +223,7 @@ def lifted_1010_7cbc(cpu, bb=0):
             cpu.set_add_flags(_a, _b, _r, 16)
             s.si = (_r & 0xFFFF) & 0xFFFF
             # 1010:7E62  b85002       mov r16,imm16
-            s.ax = 0x0250
+            s.ax = 0x250
             # 1010:7E65  33ed         xor
             _a = s.bp
             _b = s.bp
@@ -231,11 +231,11 @@ def lifted_1010_7cbc(cpu, bb=0):
             cpu.set_logic_flags(_r, 16)
             s.bp = (_r & 0xFFFF) & 0xFFFF
             # 1010:7E67  ba3000       mov r16,imm16
-            s.dx = 0x0030
+            s.dx = 0x30
             # 1010:7E6A  b91004       mov r16,imm16
-            s.cx = 0x0410
+            s.cx = 0x410
             # 1010:7E6D  bb4e01       mov r16,imm16
-            s.bx = 0x014E
+            s.bx = 0x14E
             # 1010:7E70  9a22881010   call far
             cpu.instruction_count += 16
             call_installed_hook_like_far_call(cpu, (0x1010, 0x8822), LINKS["1010:8822"], 0x1010, 0x7E75)

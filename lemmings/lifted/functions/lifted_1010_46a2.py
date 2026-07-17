@@ -44,7 +44,7 @@ def lifted_1010_46a2(cpu, bb=0):
             bb = 1
         elif bb == 1:
             # 1010:46A5  b000         mov r8,imm8
-            cpu.set_reg8(0, 0x00)
+            cpu.set_reg8(0, 0x0)
             # 1010:46A7  90           xchg ax,r16
             pass  # nop
             # 1010:46A8  e81f0d       call
@@ -53,9 +53,9 @@ def lifted_1010_46a2(cpu, bb=0):
             bb = 2
         elif bb == 2:
             # 1010:46AB  b91000       mov r16,imm16
-            s.cx = 0x0010
+            s.cx = 0x10
             # 1010:46AE  ba1000       mov r16,imm16
-            s.dx = 0x0010
+            s.dx = 0x10
             # 1010:46B1  e8750c       call
             cpu.instruction_count += 3
             call_installed_hook_like_near_call(cpu, (0x1010, 0x5329), LINKS["1010:5329"], 0x46B4)
@@ -70,7 +70,7 @@ def lifted_1010_46a2(cpu, bb=0):
             bb = 5
         elif bb == 5:
             # 1010:4DEF  bf0000       mov r16,imm16
-            s.di = 0x0000
+            s.di = 0x0
             # 1010:4DF2  b9606d       mov r16,imm16
             s.cx = 0x6D60
             # 1010:4DF5  eb01         jmp short
@@ -78,9 +78,9 @@ def lifted_1010_46a2(cpu, bb=0):
             bb = 6
         elif bb == 6:
             # 1010:4DF8  bac403       mov r16,imm16
-            s.dx = 0x03C4
+            s.dx = 0x3C4
             # 1010:4DFB  b8020f       mov r16,imm16
-            s.ax = 0x0F02
+            s.ax = 0xF02
             # 1010:4DFE  36a30800     mov moffs
             mem.ww(s.ss, 0x0008, s.ax)
             # 1010:4E02  ef           out dx,ax
@@ -88,7 +88,7 @@ def lifted_1010_46a2(cpu, bb=0):
             if cpu.port_writer:
                 cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 16)
             # 1010:4E03  bace03       mov r16,imm16
-            s.dx = 0x03CE
+            s.dx = 0x3CE
             # 1010:4E06  33c0         xor
             _a = s.ax
             _b = s.ax
@@ -102,7 +102,7 @@ def lifted_1010_46a2(cpu, bb=0):
             if cpu.port_writer:
                 cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 16)
             # 1010:4E0D  b8010f       mov r16,imm16
-            s.ax = 0x0F01
+            s.ax = 0xF01
             # 1010:4E10  36a30c00     mov moffs
             mem.ww(s.ss, 0x000C, s.ax)
             # 1010:4E14  ef           out dx,ax
@@ -110,7 +110,7 @@ def lifted_1010_46a2(cpu, bb=0):
             if cpu.port_writer:
                 cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 16)
             # 1010:4E15  b80500       mov r16,imm16
-            s.ax = 0x0005
+            s.ax = 0x5
             # 1010:4E18  36a30000     mov moffs
             mem.ww(s.ss, 0x0000, s.ax)
             # 1010:4E1C  ef           out dx,ax
@@ -118,7 +118,7 @@ def lifted_1010_46a2(cpu, bb=0):
             if cpu.port_writer:
                 cpu.port_writer(cpu, (s.dx) & 0xFFFF, _val, 16)
             # 1010:4E1D  b80300       mov r16,imm16
-            s.ax = 0x0003
+            s.ax = 0x3
             # 1010:4E20  36a30200     mov moffs
             mem.ww(s.ss, 0x0002, s.ax)
             # 1010:4E24  ef           out dx,ax

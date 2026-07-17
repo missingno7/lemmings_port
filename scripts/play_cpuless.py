@@ -189,7 +189,14 @@ def _boot_runtime():
     shell.program = prog
     shell.cpu = type("c", (), {"mem": mem})()
     _restore_dos_state(shell, meta.get("dos", {}))
-    return CPUlessPlatformRuntime(mem, str(GAME_ROOT), dos=dos)
+    rt = CPUlessPlatformRuntime(mem, str(GAME_ROOT), dos=dos)
+    # VIRTUAL TIME IS MACHINE STATE: seed the standalone clock with the boot
+    # image's recorded step count, exactly as the VMless loader restores
+    # cpu.instruction_count.  The PIT phase derives from it, and the High
+    # Performance PC timer calibration (1010:15AD/1602) MEASURES it -- a clock
+    # restarted at 0 measured a reload 19488 ticks off the oracle (2026-07-17).
+    rt.clock = int(meta.get("steps") or 0)
+    return rt
 
 
 def _closure() -> int:
@@ -685,7 +692,12 @@ def _save_cpuless_snapshot(runtime, park_state) -> str:
                            program=prog, dos=runtime.dos)
     out = ROOT / "artifacts" / ("snapshot_cpuless_%s"
                                 % _time.strftime("%Y%m%d_%H%M%S"))
-    write_snapshot(shim, out, status="cpuless-live", steps=0)
+    # steps = the ABSOLUTE virtual time at the park (clock seed + the root's
+    # accumulated cost): a resumed runtime must keep the PIT phase, not
+    # restart it at 0.  park_state[4] is the park's absolute cost since the
+    # root started; runtime.clock is the boot image's step seed.
+    write_snapshot(shim, out, status="cpuless-live",
+                   steps=int(getattr(runtime, "clock", 0)) + int(_cost))
     return str(out)
 
 

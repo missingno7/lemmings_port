@@ -73,7 +73,7 @@ def lifted_1010_46b9(cpu, bb=0):
             # 1010:46CB  52           push r16
             cpu.push(s.dx)
             # 1010:46CC  b000         mov r8,imm8
-            cpu.set_reg8(0, 0x00)
+            cpu.set_reg8(0, 0x0)
             # 1010:46CE  90           xchg ax,r16
             pass  # nop
             # 1010:46CF  e8240d       call
@@ -86,7 +86,7 @@ def lifted_1010_46b9(cpu, bb=0):
             # 1010:46D3  fa           cli
             cpu.set_flag(IF, False)
             # 1010:46D4  b93c00       mov r16,imm16
-            s.cx = 0x003C
+            s.cx = 0x3C
             cpu.instruction_count += 3
             bb = 5
         elif bb == 5:
@@ -119,7 +119,7 @@ def lifted_1010_46b9(cpu, bb=0):
             bb = 5 if (s.cx != 0) else 9
         elif bb == 9:
             # 1010:46E3  b007         mov r8,imm8
-            cpu.set_reg8(0, 0x07)
+            cpu.set_reg8(0, 0x7)
             # 1010:46E5  90           xchg ax,r16
             pass  # nop
             # 1010:46E6  e80d0d       call

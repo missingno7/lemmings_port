@@ -42,7 +42,7 @@ def lifted_1010_4c7e(cpu, bb=0):
             _o = 0x4DF2
             s.si = _o
             # 1010:4C82  b90a00       mov r16,imm16
-            s.cx = 0x000A
+            s.cx = 0xA
             # 1010:4C85  bb415a       mov r16,imm16
             s.bx = 0x5A41
             # 1010:4C88  8d2e3b50     lea

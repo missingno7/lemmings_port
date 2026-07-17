@@ -105,7 +105,7 @@ def lifted_1010_03e7(cpu, bb=0):
             # 1010:044B  07           pop es
             cpu.set_sreg(0, cpu.pop())
             # 1010:044C  bf1200       mov r16,imm16
-            s.di = 0x0012
+            s.di = 0x12
             # 1010:044F  b9a042       mov r16,imm16
             s.cx = 0x42A0
             # 1010:0452  32c0         xor
@@ -123,7 +123,7 @@ def lifted_1010_03e7(cpu, bb=0):
             # 1010:0458  bfb242       mov r16,imm16
             s.di = 0x42B2
             # 1010:045B  b94206       mov r16,imm16
-            s.cx = 0x0642
+            s.cx = 0x642
             # 1010:045E  32c0         xor
             _a = cpu.get_reg8(0)
             _b = cpu.get_reg8(0)
@@ -163,11 +163,11 @@ def lifted_1010_03e7(cpu, bb=0):
             bb = 6 if cpu.condition(0x4) else 5
         elif bb == 5:
             # 1010:0475  b80400       mov r16,imm16
-            s.ax = 0x0004
+            s.ax = 0x4
             # 1010:0478  b99600       mov r16,imm16
-            s.cx = 0x0096
+            s.cx = 0x96
             # 1010:047B  ba6400       mov r16,imm16
-            s.dx = 0x0064
+            s.dx = 0x64
             # 1010:047E  cd33         int
             cpu.instruction_count += 4
             emulate_int(cpu, 0x33, 0x1010, 0x0480)
