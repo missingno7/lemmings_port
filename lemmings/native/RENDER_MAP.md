@@ -114,6 +114,29 @@ compose to capture/reimplement for the wide renderer happens at load (the 26
 wide terrain buffer exists: the level is composed straight into the ~352px
 viewport page(s), never a full-width bitmap.
 
+### The draw chain, uncovered (top-down)
+
+```
+394f / 36b6  entity-draw orchestrator: walks entity RECORDS (fields at +8, +23;
+  |          >=24 bytes each), uses tables ds:0x10EB & ds:0x17CB and global
+  |          ds:0x1FF0. one 7c67 call per entity.
+  +-> 7c67   "draw one object": forms the blit params from a descriptor in ax
+       |     (ax>>7 & 0xC0 | 0x0F ...), then one 8822 call.
+       +-> 8822  the universal blitter (signature above): ds:si -> es:di.
+```
+
+The load-time terrain/object draw to VRAM (26 blits) comes through 7c67 (20) and
+7bb8 (6). 7bb8's callers are the boot/setup path (0000/00d8/03e7/43f2/4566).
+
+**Entity record (forming):** >=24 bytes; +8 and +23 are word fields the draw
+reads (a graphics pointer / a position). Decode the full record next -- it is
+the lemming/object table the enhanced renderer overlays.
+
+**Camera still open:** screen-X passed to the blits is small (16..112), so a
+world->screen camera subtract happens ABOVE 7c67 (in 394f or its caller) before
+dx is formed. Not yet located in the code; that is the next targeted read (it
+replaces the empirical camera-X hunt).
+
 ### Next reads to firm up the map
 
 1. **8822's register signature**: which registers are src_seg/src_off/dst/w/h/
