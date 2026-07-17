@@ -65,3 +65,40 @@ widescreen much sooner and would build/validate ALL the downstream UI (camera,
 minimap overlay, HUD compositing, present pipeline) that the full renderer needs
 anyway. Worth reconsidering as milestone 1 even though the end goal is the full
 piece renderer.
+
+## Phase 1b status: camera-X (cache-stitch enabler)
+
+Milestone order (owner, this session): **cache-stitch first** — stitch the
+game's own rendered viewport into a wide canvas as the camera pans, then
+zoom/pan over it. Builds all the downstream UI the full renderer also needs.
+The linchpin is the camera-X variable (world-X of the viewport's left edge):
+needed to place captured viewports into the canvas AND to draw the camera rect
+on the minimap.
+
+Found by scrolling + scanning low RAM for monotonic-up words. Candidates:
+  0x19BE6  moved ~2.7-3.2 px/frame CONSISTENTLY across two runs, linear -- the
+           best camera-X candidate.
+  0x1C1E4 / 0x1C1EA  jumped by DOUBLING (512->1024), not linear -- probably not
+           the camera (accumulator/timer).
+NOT yet confirmed: a controlled cross-correlation test measured 0 viewport
+shift because cursor-at-0.80 did not trigger edge-scroll (the changed vars were
+background counters). Edge-scroll via set_mouse_norm is finicky: 0.99 scrolled
+in one run, 0.985 caused a 512px jump in another.
+
+NEXT STEP (start of next session): get a RELIABLE scroll, then cross-correlate
+viewport shift vs each candidate's delta to confirm camera-X in pixels. Options
+for a reliable scroll, in order of preference:
+  1. Drive the game's own scroll deterministically -- find the input the game's
+     edge-scroll reads (cursor X thresholds) from the recovered input handler,
+     or the minimap-click camera jump, so scroll is repeatable.
+  2. Use a demo recorded WITH deliberate scrolling (the current demo barely
+     scrolls -- only ~3 distinct ega_display_start values).
+Once camera-X is confirmed: stitch_proto.py already works (it built a canvas);
+feed it the real camera-X + a smooth sweep -> first wide canvas. Then wrap in a
+live viewer with zoom/vertical-pan + the minimap camera rect (Phase 3 UI).
+
+Scratch prototypes (this session, in the session scratchpad):
+  find_level.py / decode_level.py   -- locate + decode the terrain piece list
+  correlate3.py                     -- proved no wide bitmap buffer exists
+  find_camera.py / validate_camera.py -- camera-X candidates (unconfirmed)
+  stitch_proto.py                   -- the cache-stitch mechanism (works)
