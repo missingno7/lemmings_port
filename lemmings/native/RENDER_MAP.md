@@ -61,14 +61,39 @@ ports. The rendering ones:
   height. Ours synthesizes free X/Y pan + zoom over the level; read ds:0x10 for
   the game's horizontal intent + the minimap, drive our own camera for view.
 
+## Widescreen source -- what's needed per level size
+
+- **Small levels (fit ~320px): DONE.** Stitching this demo's viewports by
+  ds:0x10 produced the level DUPLICATED at a 320px pitch -- i.e. ds:0x10 spans
+  [8,328] but the level fits one viewport and never horizontally scrolls. So
+  the current viewport IS the whole level: the enhanced renderer already shows
+  it fully (zoom-out floored at height, pan for width).
+- **Wide levels (that scroll): need a composited source.** Two routes:
+  (a) CACHE-STITCH -- but our free camera decouples from the game's, so the
+      game viewport does not pan while the user pans OURS; a stitch needs the
+      GAME driven to sweep the level (feed scroll input / write ds:0x10 + redraw
+      per column) at load, OR
+  (b) PIECE-COMPOSITE -- render terrain from the piece list (decoded) + the
+      ground graphics in seg 0x19B9 (the ground-graphics decode is the gating
+      RE). Route (b) is level-width-agnostic and the cleaner "all you need"
+      answer, but it is a real RE task. Develop either against a WIDE-level demo
+      (this demo's level is small).
+
 ## Lemming draw location
 
-The moving-sprite draw (7BB8 -> 8822) is called from ~1010:01B9, which dispatch
-places INSIDE **func_1010_4566** (alt entries 0x0171..0x0180) -- the 6640-line
-gameplay tick handler. So the lemming-table walk is INLINE in the main game
-loop, not a separate small function: a big targeted read, or a finer trace at
-PEAK crowd (this demo had few lemmings visible at b700; find the max-OUT
-boundary first). The lemming record (pos/anim/dir/state) is the last model piece.
+The moving-sprite draw (7BB8 -> 8822) is called at line 703 of func_1010_4566,
+inside **block 18 (1010:018F..01CF)** -- the gameplay draw phase. Block 18 calls
+031e -> (03c1/03d7/1550/**553d**) and 4085, then 7bb8, and bumps the animation
+counter ds:0x52. So the lemming loop is nested (031e/553d or 4085), using
+register-based indexing that static greps do not surface, and this demo's small
+level has few WALKING lemmings (mostly diggers) so dynamic diffs stay sparse.
+
+**Status: the lemming record is NOT yet pinned.** It needs a focused pass with
+the right inputs: a WIDE level with a WALKING CROWD (many moving positions ->
+the array pops out of a memory diff by stride), plus reading 553d (the likely
+"draw one lemming", counterpart to 7c67 for objects). Not blocking the current
+renderer (lemmings come from the game's viewport for free); needed for
+FPS-invariant interpolation and drawing lemmings on a composited wide view.
 
 ## The orchestration layer (top of the render tree)
 
