@@ -54,6 +54,48 @@ def test_zoomed_in_camera_can_pan_within_bounds():
     assert cam.cx == pytest.approx(40, abs=1)
 
 
+# ---- the modern-game camera controls (scroll-zoom, drag, floor) ------------
+
+def test_zoom_at_keeps_the_cursor_world_point_fixed():
+    c = nr.CameraController(960, 600)          # level view region
+    cursor = (700, 180)
+    before = c.source_at(*cursor)
+    c.zoom_at(*cursor, 1.5)                     # scroll-zoom in toward cursor
+    after = c.source_at(*cursor)
+    assert after[0] == pytest.approx(before[0], abs=0.5)
+    assert after[1] == pytest.approx(before[1], abs=0.5)
+
+
+def test_zoom_out_floor_is_the_level_height():
+    c = nr.CameraController(960, 600)
+    floor = nr.min_zoom(600)                    # 600/160 = 3.75
+    for _ in range(20):
+        c.zoom_at(480, 300, 0.5)               # keep zooming out
+    assert c.camera().zoom == pytest.approx(floor, abs=1e-6)
+    # at the floor the whole level height is visible, no black bands
+    assert c.camera().zoom * nr.GAME_LEVEL_H >= 600 - 1
+
+
+def test_zoom_in_ceiling():
+    c = nr.CameraController(960, 600)
+    for _ in range(40):
+        c.zoom_at(480, 300, 1.5)
+    assert c.camera().zoom == pytest.approx(nr.MAX_ZOOM, abs=1e-6)
+
+
+def test_drag_pan_moves_content_and_clamps():
+    c = nr.CameraController(960, 600)
+    c.zoom_at(480, 300, 3.0)                    # zoom in so there is room to pan
+    x0 = c.camera().cx
+    c.pan_pixels(-200, 0)                       # drag left -> camera moves right
+    assert c.camera().cx > x0
+    # pan far right: cannot leave the source
+    for _ in range(50):
+        c.pan_pixels(-500, 0)
+    hw = (960 / c.camera().zoom) / 2
+    assert c.camera().cx <= nr.GAME_W - hw + 1
+
+
 # ---- integration: renders from a real gameplay state if the demo is present -
 
 DEMO = ROOT / "artifacts" / "demos" / "demo_lemmings_20260717_191541"

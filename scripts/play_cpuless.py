@@ -603,13 +603,44 @@ def _play(args) -> int:
     #: scancode -> boundary at which the shell releases it (see HOST_KEYS)
     held_until: dict = {}
 
+    # ENHANCED gameplay renderer (lemmings/native/render.py): a free camera --
+    # scroll-wheel zoom toward the cursor, drag-to-pan, zoom-out floored at the
+    # level height -- over the level view, keeping the game's HUD bar. Enabled
+    # only in gameplay (mode 0Dh); the menus (10h) render the plain frame. The
+    # camera is a pure host-side presentation layer -- the sim is untouched.
+    from lemmings.native import render as native_render
+    enhanced = {"ctl": None, "pan": None}      # controller + active drag anchor
+
+    def _ensure_ctl():
+        w, h = display.get_size()
+        view_h, _ = native_render.view_split(h)
+        ctl = enhanced["ctl"]
+        if ctl is None:
+            ctl = enhanced["ctl"] = native_render.CameraController(w, view_h)
+        elif (ctl.view_w, ctl.view_h) != (w, view_h):
+            ctl.resize(w, view_h)
+        return ctl
+
     def mouse_norm(pos):
-        # Map through the LETTERBOX (the rect the frame was actually drawn
-        # into), not the raw window: whenever the window aspect differs from
-        # the frame's -- any fullscreen window, and every phone screen -- the
-        # frame does not fill the window, and a window-relative mapping skews
-        # the cursor and offsets it by the bar size.  Before the first frame
-        # is drawn there is no rect yet; fall back to the window.
+        # In gameplay, map the cursor THROUGH the enhanced camera so a click
+        # lands on the game pixel under it (the level view is zoomed/panned;
+        # the HUD bar maps straight through). Elsewhere, the letterbox mapping.
+        if (runtime.dos.video_mode & 0x7F) == 0x0D and enhanced["ctl"] is not None:
+            w, h = display.get_size()
+            view_h, _ = native_render.view_split(h)
+            px = min(max(pos[0], 0), w - 1)
+            py = min(max(pos[1], 0), h - 1)
+            if py < view_h:                     # level view -> through the camera
+                sx, sy = enhanced["ctl"].source_at(px, py)   # game 320x160 space
+                u = min(1.0, max(0.0, sx / (native_render.GAME_W - 1)))
+                v = min(1.0, max(0.0, sy / (native_render.GAME_H - 1)))
+            else:                               # HUD bar -> rows 160..199
+                u = px / max(1, w - 1)
+                frac = (py - view_h) / max(1, h - view_h)
+                v = (native_render.GAME_LEVEL_H
+                     + frac * (native_render.GAME_H - native_render.GAME_LEVEL_H)) \
+                    / (native_render.GAME_H - 1)
+            return round(u, 4), round(min(1.0, v), 4)
         uv = display.window_to_frame_norm(pos)
         if uv is not None:
             return uv
@@ -650,11 +681,29 @@ def _play(args) -> int:
                     prog.queue_scancode(scancodes[ev.key])
                 elif ev.type == pygame.KEYUP and ev.key in scancodes:
                     prog.queue_scancode(scancodes[ev.key] | 0x80)
+                elif ev.type == pygame.MOUSEWHEEL:
+                    # scroll to zoom toward the cursor (gameplay only)
+                    if (runtime.dos.video_mode & 0x7F) == 0x0D:
+                        ctl = _ensure_ctl()
+                        mx, my = pygame.mouse.get_pos()
+                        ctl.zoom_at(mx, my, 1.15 ** ev.y)
                 elif ev.type == pygame.MOUSEMOTION:
-                    u, v = mouse_norm(ev.pos)
-                    runtime.dos.set_mouse_norm(u, v, mouse_btn)
+                    # MIDDLE button drags the camera; otherwise feed the game.
+                    if (enhanced["pan"] is not None
+                            and (runtime.dos.video_mode & 0x7F) == 0x0D):
+                        ax, ay = enhanced["pan"]
+                        _ensure_ctl().pan_pixels(ev.pos[0] - ax, ev.pos[1] - ay)
+                        enhanced["pan"] = ev.pos
+                    else:
+                        u, v = mouse_norm(ev.pos)
+                        runtime.dos.set_mouse_norm(u, v, mouse_btn)
                 elif ev.type in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP):
-                    bit = {1: 1, 3: 2, 2: 4}.get(ev.button, 0)
+                    if ev.button == 2:          # middle button = camera pan drag
+                        enhanced["pan"] = (ev.pos
+                                           if ev.type == pygame.MOUSEBUTTONDOWN
+                                           else None)
+                        continue
+                    bit = {1: 1, 3: 2}.get(ev.button, 0)
                     if ev.type == pygame.MOUSEBUTTONDOWN:
                         mouse_btn |= bit
                     else:
@@ -672,9 +721,18 @@ def _play(args) -> int:
             if not running:
                 break
             # graphics modes only: the text-mode decode path lives in the
-            # (guarded) VM frontend and never occurs past boot here.
-            frame = (lemmings_render.decode_frame(rt_shim)
-                     if (runtime.dos.video_mode & 0x7F) != 0x03 else None)
+            # (guarded) VM frontend and never occurs past boot here.  Gameplay
+            # (0Dh) goes through the ENHANCED renderer (free camera + zoom over
+            # the level view, keeping the HUD); menus render the plain frame.
+            mode = runtime.dos.video_mode & 0x7F
+            if mode == 0x0D:
+                w, h = display.get_size()
+                cam = _ensure_ctl().camera()
+                frame = native_render.render(rt_shim, cam, w, h)
+            elif mode != 0x03:
+                frame = lemmings_render.decode_frame(rt_shim)
+            else:
+                frame = None
             if frame is not None:
                 display.draw_game(frame)
                 display.flip()
