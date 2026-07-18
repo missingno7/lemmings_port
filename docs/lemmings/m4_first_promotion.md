@@ -173,3 +173,9 @@ boot sp; prove the index bounded and the tier unlocks 37 functions per
 abi_blockers), (2) verify 1F19, (3) THEN the array schema with a verified
 owner.  M3b and M4 converge on the same blocker -- one piece of work, two
 milestones served.
+
+**1F19's computed-ss sites, characterized:** four identical `mov r8, ss:[bx]`
+byte reads (ips 0x23A6, 0x24B1, 0x2A2C, 0x2C96; mod=0 rm=7, no disp).  The
+index-range proof reduces to a def-use walk on bx at four sites -- if bx is
+provably loaded from a bounded table/global below the stack floor at each,
+the tier unlocks.  That walk is the next dos_re capability, cleanly scoped.
