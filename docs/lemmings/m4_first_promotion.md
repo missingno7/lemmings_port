@@ -139,3 +139,17 @@ region: promoting them needs FarPointer/handle modelling (section 5), which
 stays deferred.  The indexed-structure slice retargets to a fixed-`ds`
 cluster instead; ds:[bx] owner verification status recorded above the next
 selection.
+
+## Slice 2 selection data (bx probe, full demo, 9967 control = 1,301 calls)
+
+| candidate | calls | bx evidence |
+|---|---:|---|
+| 1010:7218 | 0 | out -- gates would be vacuous |
+| 1010:389F | 1 | out -- bx internally derived AND effectively unexercised |
+| **1010:6170** | **435** | **bx in 0x003C..0x004C, 9 distinct = stride 2** |
+
+The sprite drawer's ds:[bx] sites walk a 9-word table at ds:[0x3C..0x4D] in
+the FIXED data segment -- measured stride, bounded range, demo-hot, verified
+owner.  This is the slice-2 candidate region, pending the closure check
+against static touchers and the other indexed clusters before a schema is
+declared.
