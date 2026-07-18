@@ -1673,3 +1673,33 @@ frame and data share the segment indistinguishably).
 defects the differential rejected first: the shadow-stack overlay was
 hiding genuine semantic ss writes, and the initial rule omitted the CALL
 disqualifier.
+
+## M3b slice 8: far-call composition + the static wall
+
+**Far calls compose like near calls.**  In the ABI form the only machine
+difference -- the 4-byte CS:IP frame -- does not exist, so the same
+CoreContract composes, keyed by the static (segment, offset) target.  The
+corpus has just 2 distinct far targets across 15 blocked callers.
+
+**A real bug the differential caught (slice 7 regression): ss-as-data is
+TRANSITIVE.**  1010:4DF8 takes ss as a semantic segment; 1010:368E composes
+it but has stack traffic of its own, so its ss is stripped as
+machine-private -- and the emitted call named a local that body never
+binds.  The census decides ss per-function; the NEED flows through the call
+graph, like df_livein/flags_livein/needs_plat.  Refused by name
+(`callee-needs-ss-segment`); the real fix is transitive ss propagation.
+
+**A quieter hazard:** `--apply` did not prune, so a core whose function had
+just been REFUSED survived on disk (114 files vs a 113-entry manifest).  A
+stale core can be imported by a sibling and silently shadow the refusal.
+The output directory is now pruned to the emitted set.
+
+**The static wall (`dos_re/tools/abi_gate.py`).**  10 counters that must all
+be zero, plus a classified exception report (abi_promote records per-function
+refusal reasons in the manifest).  Current state over 113 cores: **all
+counters zero**; exceptions = leaf-only:call 52, stack-addressed-memory 50,
+touches-return-address 15, alt-entry 11, call_far 11, observer 9,
+flags-word-stack 7, game-vectored-int 5, call_ind 3, iret 3, ss-value 1,
+callee-needs-ss-segment 1.
+
+113/113 cores IDENTICAL to fresh mechanical closures (64 seeded states).
