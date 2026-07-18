@@ -63,7 +63,35 @@ assumptions.
 
 ## PROMOTED — all five gates green (dos_re 40e5798)
 
-| gate | result |
+> **THIS RESULT NO LONGER REPRODUCES.  Read this section as a record of what
+> was observed on 2026-07-17, not as a current claim.**
+>
+> `scripts/m4_verify.py` diverges at **boundary 0** in BOTH `import` and
+> `detached` mode, registers and flags identical, three memory ranges
+> differing: `0x244D9` (= `ds:0xA949`, the promoted byte, 1 byte),
+> `0x28FB8` (= `ds:0xF428`, 3 bytes) and `0x28FC6` (= `ds:0xF436`, 6 bytes).
+>
+> It is not a regression from later work: it reproduces identically at dos_re
+> `5ee1d88`, `450aa2a`, and `40e5798` -- the very commit this section cites --
+> from committed, unmodified `lemmings/m4/*` and `lemmings/recovered*`.
+>
+> The machinery is not what failed.  After a run the native state holds
+> `{'value': 2}` attached at segment `0x19B9`, so the promoted core executes
+> and the accessor is used; the historical byte is simply not regenerated
+> before the digest is taken.  That is the same class as the
+> export-pre-digest / poison-post-digest bug listed in the debugging record
+> below, which points at the acceptance-hook ordering in
+> `scripts/acceptance_cpuless.py` / `lemmings/m4/bridge_g_a949.py` rather
+> than at `emit_codec`.  The two derived ranges are consistent with a
+> historical reader consuming poison (`0xA5`) and writing derived values
+> downstream.
+>
+> The lesson is bigger than the bug: this gate was asserted green in this
+> document, in a memory file, and in a PR body, and was red the next time
+> anyone ran it -- because nothing in CI ever ran it.  A gate that only ever
+> lives in prose decays silently.  Re-run before citing.
+
+| gate | result (as observed 2026-07-17; see the warning above) |
 |---|---|
 | codec law | generated test: round trip byte-identical, values detached |
 | one-step | 964/964 boundaries byte-exact, export per boundary |
