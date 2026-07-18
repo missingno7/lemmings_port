@@ -153,3 +153,12 @@ the FIXED data segment -- measured stride, bounded range, demo-hot, verified
 owner.  This is the slice-2 candidate region, pending the closure check
 against static touchers and the other indexed clusters before a schema is
 declared.
+
+**Closure verdict: REJECTED as slice 2.**  ds:[0x3C..0x4D] is statically
+touched by ~21 OTHER functions (0000, 00D8, 1F19, 30A6, 3E6F, 43F2, 4566,
+...) -- these are shared game globals that 6170 happens to index through bx,
+not a private table.  A 22-function closure is not a second slice.  The
+census killed the candidate before a schema was written -- fourth pre-code
+redirect this session.  Slice 2 selection continues from the remaining
+indexed clusters (ds:[si] subranges, ds:[di]) with closure computed FIRST,
+range second.
