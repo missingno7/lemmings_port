@@ -1735,3 +1735,11 @@ and proven both directions.  Only a fully green run publishes a cache.
 The cost is CONCENTRATED -- the top 7 are ~273s of 295s.  So the useful
 lever is those functions (loop-heavy bodies and the two 20M-iteration
 spin-waits), not the corpus size.
+
+**Measured effect of the whole change:** a full slice loop with nothing
+changed went from **4m49 to 2.0s** (census 0.7s + emit 0.3s + wall 0.7s +
+differential 0.2s, 113/113 from cache).  That is not verification being
+skipped -- it is the tool RECOGNISING that nothing feeding the proof
+changed; touching the emitter, the contract analysis, or any core's source
+re-runs the affected work in full.  The cache is gitignored (regeneratable,
+like every other artifact).
