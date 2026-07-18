@@ -210,8 +210,56 @@ abi_blockers), (2) verify 1F19, (3) THEN the array schema with a verified
 owner.  M3b and M4 converge on the same blocker -- one piece of work, two
 milestones served.
 
+**(Step (1) above is superseded -- see the CORRECTION at the end of this
+section.  `0x342` is above the 0x200 globals floor, so "all below boot sp"
+was the wrong test, and 1F19 belongs to the ss-as-data-segment capability,
+not to an index-range proof in this tier.)**
+
 **1F19's computed-ss sites, characterized:** four identical `mov r8, ss:[bx]`
-byte reads (ips 0x23A6, 0x24B1, 0x2A2C, 0x2C96; mod=0 rm=7, no disp).  The
-index-range proof reduces to a def-use walk on bx at four sites -- if bx is
-provably loaded from a bounded table/global below the stack floor at each,
-the tier unlocks.  That walk is the next dos_re capability, cleanly scoped.
+byte reads (ips 0x23A6, 0x24B1, 0x2A2C, 0x2C96; mod=0 rm=7, no disp).
+
+> **CORRECTION (2026-07-18): "a def-use walk on bx is the whole proof" was
+> wrong, and the plan above is retargeted accordingly.**  Reading the actual
+> instruction stream falsifies it.  Three of the four sites share one shape:
+>
+> ```
+> shr bx,1 ; shr bx,1          bx >>= 2
+> push ax  ; push dx
+> mov ax,bx ; mov dx,0x1A0
+> mul dx                        dx:ax = (bx>>2) * 416
+> pop dx   ; pop bx             bx = the saved AX
+> add bx,ax ; add bx,0x12       bx = ax + (bx>>2)*416 + 18
+> mov al, ss:[bx]               <<< the site
+> and al,0x0F                   nibble-packed
+> ```
+>
+> (0x2A2C is the same family with an extra `sub bx,0x340` and a `cbw`-extended
+> byte index.)  So bx is not loaded from a bounded table: it is a computed
+> **2-D index with a 416-byte row stride** into nibble-packed data.
+>
+> Two consequences, and the second is the important one:
+>
+> 1. **No intraprocedural walk can decide it.**  The bound depends on `ax` and
+>    on the incoming `bx`, both caller-supplied.  Deciding it needs
+>    interprocedural argument ranges, not a local def-use walk.
+> 2. **`ss_globals_only` is structurally the WRONG TIER for 1F19, so no
+>    index-range proof of any strength unlocks it there.**  That tier accepts
+>    only offsets below the port's globals floor of `0x200` (512).  The row
+>    stride alone is `0x1A0` (416), so the second row already lands at 832 --
+>    past the floor -- and the `+ax` term is unbounded locally.  The evidence
+>    was in this document all along: the recorded ss:[bx] cluster reaches
+>    `0x342` (834), which is *above* the floor, not "all below boot sp".
+>    Below boot sp and below the globals floor are different claims, and the
+>    line above conflated them.
+>
+> 1F19 is **ss-as-DATA-SEGMENT with a large region**, which is the
+> `abi-ss-stack-split` WIP branch's subject ("ss-carries-data + two-run sp
+> stack/data discriminator"), not this tier.  The 37-function unlock figure
+> from `abi_blockers` counts the refusal class, and should not be assumed to
+> transfer to whatever narrower capability actually lands.
+>
+> What is still worth building from the original idea: a bounded index-range
+> analysis is real work with a real customer -- the implicit-string-access
+> Blocker (`movs/stos/lods/cmps/scas`, 814 instructions across 99 functions)
+> needs exactly the same si/di range reasoning.  Build it for that, where the
+> tier fits, rather than for 1F19, where it does not.
