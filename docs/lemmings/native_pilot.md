@@ -1578,3 +1578,34 @@ call edge, not just the leaf.
 Next (slice 4): platform effects (port-io 26 / INT 26) -- thread plat/_base
 through the ABI core; then stack-addressed-memory and ss-value as typed
 views (the shapes that still read the stack AS memory).
+
+## M3b slice 4: PLATFORM PORT I/O in ABI cores
+
+Platform effects reach the recovered ABI graph: a de-stacked core can do
+port I/O directly, threading the platform interface and the absolute
+virtual clock through its OWN semantic signature.
+
+- `emit_abi._abi_needs_plat`: a core needs plat if it does port I/O or
+  composes a needs_plat callee.  `_emit_portio` emits `plat.inp/outp` at
+  the same absolute virtual time (`_base + _cost + offset-in-block`) the
+  mechanical emitter uses.  The core signature becomes `_abi_core(mem,
+  plat, *, _base=0, ...)`; a composed call threads `plat` and the call-site
+  virtual time to a needs_plat callee (and omits them for a leaf callee --
+  mixed composition in one body, verified live in core_1010_14a0).
+- The public entry exposes `(mem, plat)` and hides `_base` (the clock
+  starts at 0 for the graph's caller).
+- Verifier (`abi_diff.PlatStub`): a deterministic `inp` keyed by (port,
+  width, cost) -- identical on both sides only when the virtual clock
+  agrees, so a cost/`_base` drift changes the value read and fails loudly;
+  every port call is logged and the sequences compared.
+- Lemmings: **59 -> 85 cores** (26 now thread plat).  Refusal census:
+  stack-addressed-memory 56, leaf-only:call 52, INT 27, ret-addr-touch 15,
+  far-call 13, alt-entry 11, observer 9, flags-word-stack 7, iret 3,
+  call_ind 2, ss-value 1.
+- VERIFIED: **85/85 IDENTICAL to fresh mechanical closures** over 64 seeded
+  states each -- observed returns, exit flags, virtual-time cost, semantic
+  memory writes, AND the port-call sequence.
+
+Next: platform INT tier (27 -- DOS/BIOS services via plat.intr; the
+game-vectored subset needs the recovered-handler dispatch), then
+stack-addressed-memory (56) as a typed stack view.
