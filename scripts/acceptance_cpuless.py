@@ -79,6 +79,41 @@ def _poison_mask(manifest: dict) -> bytearray:
     return mask
 
 
+#: Offsets in the STACK SEGMENT that hold real program DATA and must never
+#: be masked.  This game addresses globals through `ss:` overrides (the
+#: small-model SS == DS idiom -- `mov ss:[0x0006], ax`), and those offsets
+#: coincide with known globals (ds:0x00 / ds:0x02 are the render scroll).
+#: The dead-stack mask asserts it never reaches them.
+STACK_DATA_FLOOR = 0x0200
+
+
+def _dead_stack_mask(base_mask, ss: int, sp: int, window: int) -> bytearray:
+    """Mask the DEAD region of the machine stack: bytes BELOW sp.
+
+    A de-stacked ABI core deliberately does not write push/pop residue, but
+    the oracle's memory image contains it, so a byte-exact comparison would
+    diverge the moment such a core runs.  Bytes below sp are architecturally
+    dead -- any interrupt may clobber them -- so masking exactly that region
+    compares the program's STATE while ignoring the calling convention's
+    footprint.
+
+    The window is BOUNDED and asserted, not open-ended: masking everything
+    below sp would swallow the ss:[0x00..] globals this game really uses.
+    ``window`` must be small enough that ``sp - window`` stays above
+    STACK_DATA_FLOOR, or this raises rather than quietly hiding data."""
+    lo_off = sp - window
+    if lo_off < STACK_DATA_FLOOR:
+        raise SystemExit(
+            f"dead-stack window {window:#x} reaches offset {lo_off:#x}, below "
+            f"the stack-segment data floor {STACK_DATA_FLOOR:#x} -- it would "
+            f"mask real globals.  Lower --dead-stack-window.")
+    mask = bytearray(base_mask)
+    base = (ss << 4) & 0xFFFFF
+    for i in range(base + lo_off, base + sp):
+        mask[i & 0xFFFFF] = 0
+    return mask
+
+
 def _masked(mem_bytes, mask):
     return bytes(a & m for a, m in zip(mem_bytes, mask))
 
@@ -144,6 +179,17 @@ def main(argv=None) -> int:
     ap.add_argument("--demo", default=None,
                     help="demo dir or glob under artifacts/demos "
                          f"(default {DEFAULT_DEMO})")
+    ap.add_argument("--dead-stack-window", type=lambda v: int(v, 0), default=0,
+                    help="mask this many bytes BELOW sp in the stack segment "
+                         "at every boundary (0 = off, the default).  Required "
+                         "only when DE-STACKED ABI cores are substituted: "
+                         "they deliberately write no push/pop residue, while "
+                         "the oracle's image has it.  Bytes below sp are "
+                         "architecturally dead, so this compares program "
+                         "STATE while ignoring the calling convention's "
+                         "footprint.  Bounded and asserted -- it refuses to "
+                         f"reach the ss:[0x00..] globals (floor "
+                         f"{STACK_DATA_FLOOR:#x}).")
     args = ap.parse_args(argv)
 
     DEMO = resolve_demo(args.demo)
@@ -229,8 +275,18 @@ def main(argv=None) -> int:
 
         r_regs, r_fl = _oracle_state(ref)
         c_regs, c_fl = _cand_state(prog)
-        d_ref = _digest(r_regs, r_fl, ref.cpu.mem.data, mask)
-        d_cand = _digest(c_regs, c_fl, runtime.mem.data, mask)
+        # The dead-stack mask is rebuilt per boundary from the ORACLE's
+        # (ss, sp).  Using one side's sp is safe because the register file
+        # is compared independently -- a differing sp is caught there, not
+        # hidden here.
+        b_mask = mask
+        if args.dead_stack_window:
+            _ss = r_regs[REGS.index("ss")]
+            _sp = r_regs[REGS.index("sp")]
+            b_mask = _dead_stack_mask(mask, _ss, _sp,
+                                      args.dead_stack_window)
+        d_ref = _digest(r_regs, r_fl, ref.cpu.mem.data, b_mask)
+        d_cand = _digest(c_regs, c_fl, runtime.mem.data, b_mask)
         r_dev = _dev_state(ref.dos)
         c_dev = _dev_state(runtime.dos)
         if d_ref == d_cand and r_dev == c_dev:
