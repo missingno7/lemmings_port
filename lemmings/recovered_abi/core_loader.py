@@ -3,31 +3,28 @@
 Substitutes the de-stacked ABI cores for their mechanical modules so
 the game actually RUNS on them.  Until this is installed the cores
 are proven only in isolation.  DO NOT hand-edit; regenerate.
+
+The stitch itself lives in dos_re.lift.standalone.install_overrides:
+shadow + name-scoped identity-checked retro-patch + dispatch-memo
+clear, with installation order made irrelevant.  Rolling a private
+copy of that seam is how both other ports acquired the same two bugs.
 """
 
 import importlib
-import sys
 
-STEMS = ("1010_03c1", "1010_03d7", "1010_04f9", "1010_060c", "1010_0ec2", "1010_0f08", "1010_0fa0", "1010_0fb2", "1010_0ff8", "1010_1194", "1010_1218", "1010_1228", "1010_123f", "1010_1293", "1010_13a8", "1010_1462", "1010_14a0", "1010_14e0", "1010_1523", "1010_1550", "1010_1562", "1010_1582", "1010_1602", "1010_1644", "1010_16a9", "1010_17b4", "1010_17be", "1010_18b2", "1010_1c82", "1010_1c8a", "1010_1cb9", "1010_1d2e", "1010_1e1c", "1010_1e64", "1010_1ed1", "1010_30a6", "1010_36ad", "1010_378a", "1010_389f", "1010_3944", "1010_3cde", "1010_4085", "1010_410f", "1010_4334", "1010_4359", "1010_4386", "1010_43ce", "1010_482f", "1010_488c", "1010_4b5c", "1010_4b68", "1010_4bbe", "1010_4bc2", "1010_4be7", "1010_4bf5", "1010_4c07", "1010_4c17", "1010_4c20", "1010_4c32", "1010_4c36", "1010_4d1a", "1010_4def", "1010_4df8", "1010_4ff8", "1010_5028", "1010_5042", "1010_51a2", "1010_5329", "1010_534b", "1010_5377", "1010_5425", "1010_5569", "1010_563e", "1010_566c", "1010_5685", "1010_5696", "1010_569b", "1010_56e2", "1010_570c", "1010_5827", "1010_587f", "1010_59bb", "1010_5ac1", "1010_5bb0", "1010_5c06", "1010_5cc1", "1010_5d94", "1010_5dc6", "1010_5eba", "1010_6141", "1010_715f", "1010_7218", "1010_780d", "1010_7900", "1010_7a25", "1010_7a39", "1010_7d8d", "1010_7db7", "1010_8343", "1010_8808", "1010_9967", "2911_0339", "2911_0349", "2911_03aa", "2911_03ca", "2911_043a", "2911_0457", "2911_0559",)
+from dos_re.lift.standalone import install_overrides
+
+KEYS = ("1010:03C1", "1010:03D7", "1010:04F9", "1010:060C", "1010:0EC2", "1010:0F08", "1010:0FA0", "1010:0FB2", "1010:0FF8", "1010:1007", "1010:1194", "1010:1218", "1010:1228", "1010:123F", "1010:1293", "1010:13A8", "1010:1462", "1010:14A0", "1010:14E0", "1010:1523", "1010:1550", "1010:1562", "1010:1582", "1010:1644", "1010:16A9", "1010:17B4", "1010:17BE", "1010:18B2", "1010:1C82", "1010:1C8A", "1010:1CB9", "1010:1D2E", "1010:1E1C", "1010:1E64", "1010:1ED1", "1010:30A6", "1010:36AD", "1010:378A", "1010:389F", "1010:3944", "1010:3CDE", "1010:4085", "1010:410F", "1010:4334", "1010:4359", "1010:4386", "1010:43CE", "1010:482F", "1010:488C", "1010:4B5C", "1010:4B68", "1010:4BBE", "1010:4BC2", "1010:4BE7", "1010:4BF5", "1010:4C07", "1010:4C17", "1010:4C20", "1010:4C32", "1010:4C36", "1010:4D1A", "1010:4DC2", "1010:4DEF", "1010:4DF8", "1010:4FF8", "1010:5028", "1010:5042", "1010:51A2", "1010:5329", "1010:534B", "1010:5377", "1010:5425", "1010:5569", "1010:563E", "1010:566C", "1010:5685", "1010:5696", "1010:569B", "1010:56E2", "1010:570C", "1010:5827", "1010:587F", "1010:59BB", "1010:5AC1", "1010:5BB0", "1010:5C06", "1010:5CC1", "1010:5D94", "1010:5DC6", "1010:5DF8", "1010:5EBA", "1010:5F0F", "1010:5FAC", "1010:606B", "1010:6141", "1010:6170", "1010:64D9", "1010:65D8", "1010:66D7", "1010:6817", "1010:6957", "1010:6A97", "1010:6BDB", "1010:6CFC", "1010:6F7B", "1010:6FE2", "1010:715F", "1010:7218", "1010:75EF", "1010:7602", "1010:762A", "1010:7708", "1010:780D", "1010:789E", "1010:7900", "1010:796F", "1010:7A25", "1010:7A39", "1010:7A5A", "1010:7D8D", "1010:7DB7", "1010:7EB2", "1010:8238", "1010:8243", "1010:8249", "1010:824F", "1010:8343", "1010:8808", "1010:9967", "2911:0339", "2911:0349", "2911:03AA", "2911:03CA", "2911:043A", "2911:0457", "2911:0559",)
+#: mechanical-shaped stems, for callers that count core entries
+STEMS = tuple(k.replace(":", "_").lower() for k in KEYS)
 
 
-def install_cores(stems=STEMS):
-    """Substitute every de-stacked core. Returns (n, patched)."""
-    cores = {}
-    for s in stems:
-        cores[s] = importlib.import_module("lemmings.recovered_abi.core_" + s)
-    for s, mod in cores.items():
-        sys.modules["lemmings.recovered.func_" + s] = mod
-    spaces = []
-    for name, m in list(sys.modules.items()):
-        if m is not None and name.startswith("lemmings.recovered."):
-            spaces.append((None, m.__dict__))
-    patched = 0
-    for owner, ns in spaces:
-        for s, mod in cores.items():
-            f = "func_" + s
-            repl = getattr(mod, f, None)
-            if repl is not None and f in ns and ns[f] is not repl:
-                ns[f] = repl
-                patched += 1
-    return len(cores), patched
+def install_cores(keys=KEYS):
+    """Substitute every de-stacked core. Returns (n, installed)."""
+    overrides = {}
+    for k in keys:
+        stem = k.replace(":", "_").lower()
+        mod = importlib.import_module("lemmings.recovered_abi.core_" + stem)
+        overrides[k] = getattr(mod, "func_" + stem)
+    installed = install_overrides("lemmings.recovered", overrides)
+    return len(overrides), len(installed)

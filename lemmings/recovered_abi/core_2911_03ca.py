@@ -11,6 +11,12 @@ core; dos_re.lift.abi_diff compares the two forms exactly.
 from lemmings.recovered_abi.core_2911_0559 import _abi_core as _core_2911_0559
 
 _PARITY = tuple((1 - bin(v).count('1') % 2) == 1 for v in range(256))
+#: spin-detector cap.  Production keeps it high to catch a genuine
+#: unbounded wait; the seeded differential lowers it (both sides
+#: identically), because 'both hit the cap' is the same evidence
+#: at a fraction of the cost -- a 20M-iteration spin-wait ran the
+#: 143-core corpus past 15 minutes at only 4 states.
+_ITER_CAP = 20000000
 
 #: generated contract metadata -- roles, not API (see emit_abi).
 _CONTRACT = {
@@ -42,7 +48,7 @@ def _abi_core(mem, plat, arg_0=0, arg_1=0, arg_2=0, arg_3=0, arg_4=0, arg_5=0, *
     _iters = 0
     while True:
         _iters += 1
-        if _iters > 20000000:
+        if _iters > _ITER_CAP:
             raise RuntimeError('CPUless dispatch spin in 2911:03CA (block %d, cost %d): loop exceeded 20000000 iterations -- an unbounded wait (interrupt-updated flag, or a wrong port after a state divergence)' % (bb, _cost))
         if bb == 0:  # 2911:03CA
             _a = mem.rb(ds, ((bx) & 0xFFFF))

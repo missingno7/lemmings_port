@@ -254,3 +254,60 @@ while the machine stack still becomes Python locals.
 Verification is unchanged and already sufficient: the seeded differential
 compares semantic memory writes, so a global misclassified as stack (or the
 reverse) diverges immediately.
+
+---
+
+## Slice 9 LANDED — the honest count is 137, not 143
+
+Verified against dos_re `643b050`, from regenerated artifacts, with the
+verifier frozen after five review rounds.
+
+| verdict | count |
+| --- | ---: |
+| **VERIFIED** | **137** |
+| INCONCLUSIVE | 6 |
+| MISMATCH | 0 |
+| INTERNAL_ERROR | 0 |
+
+* wall counters all zero; dos_re suite 872 passed
+* **964/964 boundaries byte-exact** with 136 verified cores installed
+  (79 entered, 68,869 calls — the anti-vacuity gate is satisfied by real
+  execution, not by the run merely completing)
+* **contract-poison proof passed at 964 boundaries**: every census-dropped
+  output poisoned, gate still oracle-clean
+* the differential exits 2 (INCONCLUSIVE) and publishes NO cache, because six
+  cores are not established as equivalent
+
+### Why 137 and not 143
+
+`1010:1602` (56/64 states) and `1010:1B42` (26/64) pass on a MAJORITY of
+states.  The existential aggregation this corpus was verified under all
+morning called that "verified".  Universal aggregation does not: positive
+evidence for one input does not resolve the inputs that established nothing.
+One of the two was consequently excluded from integration, so the correction
+changed what actually RUNS, not merely what is reported.
+
+### The six inconclusive cores are an architectural signal
+
+1010:1602, 1B42, 57D1, 5B11, 5CDD, 5D66 are interrupt-driven wait loops.  A
+static seeded-state differential CANNOT prove code whose progress depends on
+an external event, so raising the cap or accepting bounded spinning would
+manufacture evidence rather than gather it.  1B42 (26/64) and 5B11 (13/64)
+are PARTIAL spin-waits — they enter the loop only on some inputs — so an
+event schedule would recover them as positive transition evidence rather than
+requiring them to be carved out.
+
+This is the memoryless goal arriving early: interrupt-updated bytes should
+become explicit events and state transitions, not invisible mutations of a
+flat image.  Candidate mechanisms are recorded in the M4 design record.
+
+### What slice 9 does NOT close
+
+M3b remains open on: runtime tests for `--budget-s` termination and
+cross-process `--iter-cap` delivery (both need a liftable IR fixture);
+permanent generated representations for the exception classes (leaf-only:call
+50, touches-return-address 25, alt-entry-in-function 11, leaf-only:call_far
+11, computed-ss-address 9, observer-in-function 9, flags-word-stack 7,
+game-vectored-int 4, leaf-only:call_ind 3, iret-contract 3,
+callee-needs-ss-segment 3, ss-value-as-data 2, unbalanced-stack 1); the
+adapter-removal gate; and the pytest-free runner's missing pytest surface.
