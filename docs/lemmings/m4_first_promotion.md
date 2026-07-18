@@ -162,3 +162,14 @@ census killed the candidate before a schema was written -- fourth pre-code
 redirect this session.  Slice 2 selection continues from the remaining
 indexed clusters (ds:[si] subranges, ds:[di]) with closure computed FIRST,
 range second.
+
+## Slice 2 critical path (resolved by two queries)
+
+The known array (lemming records, ds:0x00B0, stride 45) is the right indexed
+target, but its updater 1010:1F19 is refused `computed-ss-address` and 8822
+cascades behind it.  So the path is: (1) M3b work -- an index-range proof for
+computed ss addresses (the ss:[bx] cluster hits offsets 0x0..0x342, all below
+boot sp; prove the index bounded and the tier unlocks 37 functions per
+abi_blockers), (2) verify 1F19, (3) THEN the array schema with a verified
+owner.  M3b and M4 converge on the same blocker -- one piece of work, two
+milestones served.
