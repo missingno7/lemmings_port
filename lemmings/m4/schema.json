@@ -1,0 +1,41 @@
+{
+ "input_digest": "a9c822af232f74a3",
+ "regions": [
+  {
+   "name": "g_a949",
+   "segment": "ds",
+   "base": 43337,
+   "extent": 1,
+   "ownership": "native",
+   "comparison": "exact",
+   "rule": "",
+   "reason": "",
+   "canonical_owner": "",
+   "observed_at": "tick-boundary",
+   "evidence": {
+    "sites": [
+     "1010:9968",
+     "1010:99E2",
+     "1010:9A06",
+     "1010:9A0F"
+    ],
+    "closure": [
+     "1010:9967"
+    ],
+    "note": "EA census artifacts/m4/ea_census.json; selection record docs/lemmings/m4_first_promotion.md"
+   },
+   "fields": [
+    {
+     "name": "value",
+     "offset": 0,
+     "width": 1,
+     "little_endian": true,
+     "signed_uses": 0,
+     "unsigned_uses": 4,
+     "native_signed": null,
+     "normalize": ""
+    }
+   ]
+  }
+ ]
+}

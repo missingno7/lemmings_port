@@ -1475,3 +1475,271 @@ loud with the function + block instead of freezing).
 Next: broaden the closure demos (other levels/inputs) through
 acceptance_cpuless; then M4 (DOS-layout-less) -- replace the 1MB byte-image
 with native data structures.
+
+## M3b -- ABI-recovered CPUless (Stage 2b), slice 1: contracts PROVEN
+
+The next milestone after M3 (owner spec; canon in dos_re docs/dos_re_2.0.md
+Stage 2b + M3b): remove the historical CPU CALLING CONVENTION from public
+recovered contracts while the memory image stays authoritative.
+
+Slice 1 (branch `abi-recovered`) = contract INFERENCE + end-to-end PROOF:
+
+- `dos_re.lift.contracts` infers, per function over the recovery IR +
+  composed call graph: semantic register parameters, caller-OBSERVED
+  returns (interprocedural exit-liveness narrowing, decreasing fixpoint),
+  stack-arg evidence, pointer-pair evidence, machine-private classification
+  (sp/ss, cs-as-constant).  Observer-aware: boundary heads digest the full
+  register file at parks, so park sites read/write everything and
+  head/alt-entry functions widen (mirroring check_promotable); dispatch
+  arrivals and dyn/vector targets stay conservative.
+- Census (`dos_re/tools/contract_census.py` -> artifacts/abi/
+  contract_census.json): 281/281 contract-promotable, 0 refusals; 204
+  returns narrowed; 328 register outputs leave the public contracts; 122
+  functions with pointer-pair evidence; 0 framed (register conventions
+  throughout -- the stack-arg machinery is for compiled corpora).
+- `dos_re.lift.emit_abi` + `dos_re/tools/abi_promote.py` generate
+  `lemmings/recovered_abi/`: per function a PUBLIC ABI-recovered entry
+  (semantic params; cs bound statically; ss:sp as one typed `stack` view
+  until slice 2 de-stacks the cores) + a CONTRACT-PROOF SHADOW preserving
+  the mechanical ABI with every census-dropped output XOR-perturbed.
+- PROOF (`scripts/verify_abi_contracts.py`): the shadow loader substitutes
+  all 121 poisoned shadows (sys.modules alias + retro-patch of ~95 stale
+  module-level bindings), then the M3 clean-room acceptance gate replays
+  the canonical demo.  Oracle-clean with poison active ==> nothing in the
+  program or the boundary digests observes any dropped output: the
+  narrowed contracts hold end to end.
+
+Next (slice 2): re-emit the algorithmic cores against the recovered
+contracts -- semantic signatures, push/pop as locals, recovered-to-
+recovered calls without return-address mechanics -- keeping the mechanical
+graph as the generated differential reference.
+
+## M3b slice 2: DE-STACKED cores -- the leaf tier is memoryless-ready
+
+The first real memory-dependency reduction (the M4 prerequisite): for the
+destackable leaf tier, the machine stack leaves both the CONTRACT and the
+MEMORY IMAGE.
+
+- `emit_abi.check_destackable` proves a function's stack use is purely
+  local (leaf-only, no ss-addressed memory incl. moffs/string overrides,
+  no ss-value-as-data `push ss` idiom, no sp-as-data/frames, balanced
+  virtual-stack depth on every path, no ret-addr touch, no parks/arrivals).
+- `emit_abi.emit_abi_core` then emits the TRUE ABI core: semantic
+  signature (no sp/ss, cs bound statically), push/pop as a Python virtual
+  stack, observed-only returns + a compat channel (exit flags, virtual
+  time) bit-identical to the mechanical emitter (same shared translator).
+- Lemmings: **42 de-stacked cores emitted**; kept-mechanical census =
+  the slice-3 work list: call composition 96 (near 81 / far 13 / ind 2),
+  platform port-io 74, INT 26, alt-entry 11, observer 9, ret-addr-touch 8,
+  stack-addressed-memory 6, flags-word-stack 5, iret 2, ss-value-as-data 1.
+- VERIFIED (`dos_re/tools/abi_core_verify.py`, seeded differential
+  `dos_re.lift.abi_diff`): **42/42 cores IDENTICAL to a fresh-emitted
+  mechanical reference over 64 deterministic states each** -- observed
+  returns, exit flags, virtual-time cost, and every semantic memory write;
+  2 spin-wait functions raise the iteration cap identically on both sides.
+  Harness lessons baked in: same-emitter-generation references (the
+  shipped corpus predates the cs-constant-local), and a shadow-stack
+  overlay on the mechanical side so seeded pointers cannot manufacture
+  stack aliasing the real program never exhibits (its stack region is
+  dedicated -- the same no-alias precondition the virtual stack assumes).
+
+Next (slice 3): call composition on recovered contracts (ABI cores calling
+ABI cores, no return-address mechanics), then platform effects (port-io /
+INT tiers) and the ss-value/stack-addressed shapes as typed views.
+
+## M3b slice 3: NEAR-CALL COMPOSITION -- ABI cores calling ABI cores
+
+The recovered graph's interior starts to dissolve: a de-stacked core now
+calls another de-stacked core DIRECTLY (its `_abi_core`), with NO
+return-address mechanics -- the machine call convention leaves the
+call edge, not just the leaf.
+
+- `emit_abi.check_composable` extends the destack gate: a NEAR call to a
+  target with a known `CoreContract` is delta-0 (balanced), everything else
+  still refuses.  `_emit_composed_call` invokes the callee core, unpacks its
+  observed returns, merges its exit flags through the compat mask, and
+  accumulates its virtual-time cost -- the SAME two-tuple the mechanical
+  composition consumes, so cost/flags stay bit-identical; no sp, no ret-addr
+  bytes.  Flag-liveness runs with the composed callees' exit flags (the
+  `call G; jnz` idiom analysed exactly as mechanical).
+- `abi_promote --cores` promotes BOTTOM-UP to a fixpoint (mirrors
+  cpuless_promote): a function emits once every near-callee is already an
+  ABI core; a callee that never becomes a core leaves its callers refused
+  (reported, never silently degraded).
+- Lemmings: **42 -> 59 cores** (17 true compositions importing callee
+  cores).  The refusal census redistributed as calls stopped masking deeper
+  reasons: stack-addressed-memory 55 (was 6), leaf-only:call 64, INT 26,
+  port-io 26, far-call 13, alt-entry 11, observer 9, ret-addr-touch 8,
+  flags-word-stack 5, call_ind 2, iret 2, ss-value 1.
+- VERIFIED: **59/59 cores IDENTICAL to a fresh-emitted mechanical CLOSURE**
+  (abi_core_verify now emits the whole near-call subgraph fresh, same
+  emitter generation, under a temp package) over 64 seeded states each.
+
+Next (slice 4): platform effects (port-io 26 / INT 26) -- thread plat/_base
+through the ABI core; then stack-addressed-memory and ss-value as typed
+views (the shapes that still read the stack AS memory).
+
+## M3b slice 4: PLATFORM PORT I/O in ABI cores
+
+Platform effects reach the recovered ABI graph: a de-stacked core can do
+port I/O directly, threading the platform interface and the absolute
+virtual clock through its OWN semantic signature.
+
+- `emit_abi._abi_needs_plat`: a core needs plat if it does port I/O or
+  composes a needs_plat callee.  `_emit_portio` emits `plat.inp/outp` at
+  the same absolute virtual time (`_base + _cost + offset-in-block`) the
+  mechanical emitter uses.  The core signature becomes `_abi_core(mem,
+  plat, *, _base=0, ...)`; a composed call threads `plat` and the call-site
+  virtual time to a needs_plat callee (and omits them for a leaf callee --
+  mixed composition in one body, verified live in core_1010_14a0).
+- The public entry exposes `(mem, plat)` and hides `_base` (the clock
+  starts at 0 for the graph's caller).
+- Verifier (`abi_diff.PlatStub`): a deterministic `inp` keyed by (port,
+  width, cost) -- identical on both sides only when the virtual clock
+  agrees, so a cost/`_base` drift changes the value read and fails loudly;
+  every port call is logged and the sequences compared.
+- Lemmings: **59 -> 85 cores** (26 now thread plat).  Refusal census:
+  stack-addressed-memory 56, leaf-only:call 52, INT 27, ret-addr-touch 15,
+  far-call 13, alt-entry 11, observer 9, flags-word-stack 7, iret 3,
+  call_ind 2, ss-value 1.
+- VERIFIED: **85/85 IDENTICAL to fresh mechanical closures** over 64 seeded
+  states each -- observed returns, exit flags, virtual-time cost, semantic
+  memory writes, AND the port-call sequence.
+
+Next: platform INT tier (27 -- DOS/BIOS services via plat.intr; the
+game-vectored subset needs the recovered-handler dispatch), then
+stack-addressed-memory (56) as a typed stack view.
+
+## M3b slice 6a: the representation tightening (stack + contract surface)
+
+Two debts the M4 phase would otherwise have inherited, removed:
+
+- **The virtual stack is gone.** `check_composable` already proved a UNIQUE
+  virtual-stack depth per ip, so push/pop resolve statically to numbered
+  slot locals (`_slot_0 = bx & 0xFFFF` ... `bx = _slot_0`).  No stack
+  object survives in a generated body.
+- **The contract surface is register-free.** Anonymous positional
+  parameters, positional tuple results; historical roles preserved as
+  DOCUMENTATION on the public entry, not as API.  Register-named locals
+  remain inside bodies (pure alpha-rename; classified as emission detail).
+
+Greppable wall counters over the 101 cores, all zero: register-named public
+params 0, register-keyed results 0, stack objects 0, mem-via-ss 0.
+101/101 still IDENTICAL to fresh mechanical closures (64 seeded states).
+
+**A latent gate gap surfaced and was fixed:** INT was never added to the
+depth walk's successor set when the INT tier landed, so the walk stopped at
+the first interrupt and the rest of each body went un-depthed -- which also
+meant the stack-balance check silently skipped everything after an INT (no
+function actually had a post-INT imbalance, but the check was weaker than
+it claimed).  Depth coverage is now complete corpus-wide.
+
+**Flag-liveness measurement (informs slice 6b).**  The cores contain 6437
+flag-assignment lines, but `analyze.dead_flag_sites` proves only **355 of
+3961 instruction sites (~9%)** are flag-dead -- because it is
+SEAM-CONSERVATIVE (flags are observable at every call, INT, and exit) and
+these composed cores are seam-dense.  So most flag computation is NOT
+removable without weakening seam soundness, and the apparent "flag noise"
+is mostly load-bearing.  Deferred as low-yield relative to touching the
+shared translator; revisit if a cheaper-to-prove liveness appears.
+
+## M3b slices 6c-7: contract roles, and ss-as-data-segment
+
+**6c -- generated contract metadata.**  Each core emits a `_CONTRACT` block
+(metadata, not API) giving every anonymous parameter its proven role:
+`segment`, `pointer` (address-only, tagged with the segment parameter it
+addresses through), `value`, or `mixed` (both address and value -- NOT
+claimed as a pointer).  Corpus roles: 307 value, 119 segment, 56 mixed, 16
+near-pointer.  FarPointer was investigated and REJECTED for this corpus:
+only 13 cores have an unambiguous (segment, offset) pair, and cases like
+1010:14A0 share ONE ds across TWO offsets -- a segment binding with near
+pointers, which is what M4's ArrayRegion wants; wrapping each would
+duplicate the segment and destroy the relationship.  The classifier is
+conservative (it demands address-only use, and hand assembly does
+arithmetic on pointer registers), so it is a HINT LAYER for M4's
+address-expression pass, not a complete pointer recovery.
+
+**7 -- ss as a data segment.**  The stack-addressed-memory tier was not the
+bp-frame pattern at all: 49 of 56 use an explicit `ss:` override on a fixed
+direct address with zero push/pop -- the small-model SS == DS idiom (and
+those offsets coincide with globals already known at ds:0x00/0x02).  Such
+an `ss` is a segment selector, not the stack carrier, so it is now an
+ordinary semantic segment input.  Disqualifiers, refusal-first: a bp-based
+EA that only DEFAULTS to SS (the frame idiom), any push/pop, and any CALL
+(the mechanical composition writes the return address through ss:sp, so
+frame and data share the segment indistinguishably).
+
+101 -> 110 cores, 110/110 IDENTICAL to fresh mechanical closures.  Two
+defects the differential rejected first: the shadow-stack overlay was
+hiding genuine semantic ss writes, and the initial rule omitted the CALL
+disqualifier.
+
+## M3b slice 8: far-call composition + the static wall
+
+**Far calls compose like near calls.**  In the ABI form the only machine
+difference -- the 4-byte CS:IP frame -- does not exist, so the same
+CoreContract composes, keyed by the static (segment, offset) target.  The
+corpus has just 2 distinct far targets across 15 blocked callers.
+
+**A real bug the differential caught (slice 7 regression): ss-as-data is
+TRANSITIVE.**  1010:4DF8 takes ss as a semantic segment; 1010:368E composes
+it but has stack traffic of its own, so its ss is stripped as
+machine-private -- and the emitted call named a local that body never
+binds.  The census decides ss per-function; the NEED flows through the call
+graph, like df_livein/flags_livein/needs_plat.  Refused by name
+(`callee-needs-ss-segment`); the real fix is transitive ss propagation.
+
+**A quieter hazard:** `--apply` did not prune, so a core whose function had
+just been REFUSED survived on disk (114 files vs a 113-entry manifest).  A
+stale core can be imported by a sibling and silently shadow the refusal.
+The output directory is now pruned to the emitted set.
+
+**The static wall (`dos_re/tools/abi_gate.py`).**  10 counters that must all
+be zero, plus a classified exception report (abi_promote records per-function
+refusal reasons in the manifest).  Current state over 113 cores: **all
+counters zero**; exceptions = leaf-only:call 52, stack-addressed-memory 50,
+touches-return-address 15, alt-entry 11, call_far 11, observer 9,
+flags-word-stack 7, game-vectored-int 5, call_ind 3, iret 3, ss-value 1,
+callee-needs-ss-segment 1.
+
+113/113 cores IDENTICAL to fresh mechanical closures (64 seeded states).
+
+## Process: one command per slice, and incremental verification
+
+The M3b slice loop is `census -> emit -> wall -> differential`, and running
+it by hand cost real mistakes: a census not regenerated after editing
+contracts.py, cores emitted without pruning (which left a REFUSED
+function's module on disk).  `scripts/abi_build.py` runs all four in the
+required order with this port's paths bound:
+
+    python scripts/abi_build.py            # the whole loop, incremental
+    python scripts/abi_build.py --no-verify  # structural check only (seconds)
+    python scripts/abi_build.py --full       # ignore the cache, verify all
+    python scripts/abi_build.py --only 1010:4B68
+
+The cheap STATIC WALL runs before the expensive differential, so a
+structurally-visible defect fails in seconds instead of after a 5-minute
+run.
+
+**Verification is incremental** (`--cache artifacts/abi/verified.json`): a
+core is re-verified only when its generated source, IR record, contract,
+the state count, or the TOOLCHAIN changed.  Invalidation is content-based
+and proven both directions.  Only a fully green run publishes a cache.
+
+**Where the time actually goes** (`--slow-ms`, corpus run = 295s):
+
+    1010:1B42  103.0s      2911:03AA  47.7s     2911:0457  43.1s
+    1010:5CDD   32.7s      1010:5B11  22.2s     1010:5D66  16.3s
+    1010:59BB    8.5s
+
+The cost is CONCENTRATED -- the top 7 are ~273s of 295s.  So the useful
+lever is those functions (loop-heavy bodies and the two 20M-iteration
+spin-waits), not the corpus size.
+
+**Measured effect of the whole change:** a full slice loop with nothing
+changed went from **4m49 to 2.0s** (census 0.7s + emit 0.3s + wall 0.7s +
+differential 0.2s, 113/113 from cache).  That is not verification being
+skipped -- it is the tool RECOGNISING that nothing feeding the proof
+changed; touching the emitter, the contract analysis, or any core's source
+re-runs the affected work in full.  The cache is gitignored (regeneratable,
+like every other artifact).
