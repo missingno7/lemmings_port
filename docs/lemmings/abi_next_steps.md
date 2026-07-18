@@ -181,3 +181,76 @@ in the same change.**
   alt-entry-in-function 11, leaf-only:call_far 11, observer-in-function 9,
   flags-word-stack 7, game-vectored-int 5, leaf-only:call_ind 3,
   iret-contract 3, ss-value-as-data 1, callee-needs-ss-segment 1.
+
+---
+
+## Slice 9 target, chosen by UNLOCK rather than by count
+
+`tools/abi_blockers.py` (new) separates two things the wall's exception list
+conflates:
+
+* **ROOT** — the function's own shape is unsupported.  Real work.
+* **CASCADE** — refused only because a callee is refused.  Free once the
+  blocker clears.
+
+67 of the 168 refusals are cascades and need no work of their own:
+
+    leaf-only:call 52, leaf-only:call_far 11, leaf-only:call_ind 3,
+    callee-needs-ss-segment 1
+
+Ranking the ROOT tiers by how much corpus each actually buys:
+
+| root tier | own | +cascades unlocked |
+| --- | ---: | ---: |
+| stack-addressed-memory | 50 | **78** |
+| alt-entry-in-function | 11 | 31 |
+| touches-return-address | 15 | 24 |
+| game-vectored-int | 5 | 13 |
+| observer-in-function | 9 | 13 |
+| flags-word-stack | 7 | 12 |
+| iret-contract | 3 | 7 |
+| ss-value-as-data | 1 | 5 |
+
+Sorting by raw count would have picked `leaf-only:call` (52) — which is not a
+shape at all.  `stack-addressed-memory` takes the corpus 113 -> ~191 of 281.
+
+### What those 50 actually are (measured, not assumed)
+
+Classifying each by the EMITTER'S OWN predicate (`_ea_seg_of`) rather than a
+reimplementation — a first attempt that reimplemented the rule disagreed with
+the gate on 43 of 50:
+
+| first ss-addressing instruction | n |
+| --- | ---: |
+| moffs / string op with an explicit `ss:` override | 43 |
+| `ss:`-overridden `[bx]` / `[si]` (computed) | 7 |
+
+**None are `[bp+const]` frame slots.**  The 43 are the small-model SS==DS
+idiom: `mov ax, ss:[0x0006]` is a GLOBAL access, not stack addressing.  All
+490 such accesses target offsets **0x00–0x10** — the nine known globals — while
+the boot stack is at ss:0x4AF4 growing down.  `STACK_DATA_FLOOR = 0x200` in
+`scripts/acceptance_cpuless.py` already encodes exactly this split, and
+`tests/test_dead_stack_mask.py` asserts ss:[0x00,0x02,0x06,0x10] are real data.
+
+### Proposed slice 9
+
+Slice 7 promotes `ss` to a semantic segment parameter only when a function has
+NO push/pop traffic (`ss_is_data_segment`).  These 43 have both — stack traffic
+AND ss-globals — so they refuse.  But the two uses are DISJOINT: the de-stacked
+core writes no stack memory at all, so the only surviving `ss` accesses are
+constant offsets provably below the floor.
+
+Promote when all three hold, refusing loudly otherwise:
+
+1. every `ss:`-override EA has a CONSTANT offset (the 7 computed ones stay
+   refused, under a new name — `stack-addressed-memory` is a misnomer for the
+   43 and should not cover them);
+2. every such offset is below `SS_GLOBALS_FLOOR`;
+3. the function is otherwise destackable.
+
+`ss` then enters the contract as a data-segment parameter exactly as in slice 7,
+while the machine stack still becomes Python locals.
+
+Verification is unchanged and already sufficient: the seeded differential
+compares semantic memory writes, so a global misclassified as stack (or the
+reverse) diverges immediately.
