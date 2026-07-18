@@ -63,35 +63,43 @@ assumptions.
 
 ## PROMOTED — all five gates green (dos_re 40e5798)
 
-> **THIS RESULT NO LONGER REPRODUCES.  Read this section as a record of what
-> was observed on 2026-07-17, not as a current claim.**
+> **The gate read RED for a day (2026-07-18) and the cause was the harness,
+> not M4.  Kept here because the diagnosis is the useful part.**
 >
-> `scripts/m4_verify.py` diverges at **boundary 0** in BOTH `import` and
-> `detached` mode, registers and flags identical, three memory ranges
-> differing: `0x244D9` (= `ds:0xA949`, the promoted byte, 1 byte),
-> `0x28FB8` (= `ds:0xF428`, 3 bytes) and `0x28FC6` (= `ds:0xF436`, 6 bytes).
+> `m4_verify.py` substitutes 136 **de-stacked** ABI cores and then compared
+> byte-for-byte against the oracle **without `--dead-stack-window`**.  Those
+> cores deliberately write no push/pop residue while the oracle's image still
+> has it, so the run diverged on architecturally-dead bytes just below sp:
+> `0x28FB8` and `0x28FC6`, against a stack top near `0x28FD2`.
+> `verify_abi_cores.py` had always defaulted the window (`0x800`);
+> `m4_verify.py`, written later, never did.  With the window, the gate
+> passes.  The schema, codec, native state, lazy attach, poison and site
+> promotion were correct throughout.
 >
-> It is not a regression from later work: it reproduces identically at dos_re
-> `5ee1d88`, `450aa2a`, and `40e5798` -- the very commit this section cites --
-> from committed, unmodified `lemmings/m4/*` and `lemmings/recovered*`.
+> Three things worth keeping:
 >
-> The machinery is not what failed.  After a run the native state holds
-> `{'value': 2}` attached at segment `0x19B9`, so the promoted core executes
-> and the accessor is used; the historical byte is simply not regenerated
-> before the digest is taken.  That is the same class as the
-> export-pre-digest / poison-post-digest bug listed in the debugging record
-> below, which points at the acceptance-hook ordering in
-> `scripts/acceptance_cpuless.py` / `lemmings/m4/bridge_g_a949.py` rather
-> than at `emit_codec`.  The two derived ranges are consistent with a
-> historical reader consuming poison (`0xA5`) and writing derived values
-> downstream.
+> 1. **Reproducibility is not correctness.**  The failure reproduced at three
+>    dos_re pointers, which felt like strong evidence the code was broken.
+>    All three shared the same wrong invocation.
+> 2. **The obligation travels with the technique.**  Anything that
+>    substitutes de-stacked cores inherits the dead-stack masking obligation,
+>    whichever script it lives in.
+> 3. **Gates CI cannot run decay silently.**  This one needs game assets, so
+>    nothing re-ran it, and a green claim sat in this document, a memory file
+>    and a PR body while it was red.  Where the gate cannot run in CI, test
+>    the wiring that can --
+>    `tests/test_core_substituting_gates_mask_dead_stack.py` now asserts that
+>    every core-substituting gate declares AND injects the window, and that
+>    the gates agree on its value.
 >
-> The lesson is bigger than the bug: this gate was asserted green in this
-> document, in a memory file, and in a PR body, and was red the next time
-> anyone ran it -- because nothing in CI ever ran it.  A gate that only ever
-> lives in prose decays silently.  Re-run before citing.
+> The ownership closure was re-checked empirically at the same time: a
+> segment-aware watch on offset `0xA949` shows the only toucher at `ds` =
+> `0x19b9` is the promoted core.  `func_1010_1c87` and `func_1010_8822` touch
+> that offset at segments `0x5df6` / `0x2e78` -- same offset, unrelated
+> memory.  An offset-only watch would have "found" a violation that is not
+> there.
 
-| gate | result (as observed 2026-07-17; see the warning above) |
+| gate | result (re-verified 2026-07-18 with the dead-stack window) |
 |---|---|
 | codec law | generated test: round trip byte-identical, values detached |
 | one-step | 964/964 boundaries byte-exact, export per boundary |

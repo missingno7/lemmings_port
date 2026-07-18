@@ -38,6 +38,17 @@ def _install_promoted():
                       {"1010:9967": m4mod.func_1010_9967})
 
 
+#: This script substitutes DE-STACKED ABI cores, exactly as
+#: verify_abi_cores.py does, so it inherits the same comparison obligation:
+#: those cores deliberately write no push/pop residue while the oracle's
+#: image still has it.  Without this window the run diverges on
+#: architecturally-dead bytes below sp -- which is what made this gate look
+#: red while the M4 machinery was doing its job perfectly.  Keep it equal to
+#: verify_abi_cores.DEFAULT_WINDOW; the mask is bounded and asserted not to
+#: reach the ss:[0x00..] globals.
+DEFAULT_WINDOW = "0x800"
+
+
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     mode = "import"
@@ -45,6 +56,8 @@ def main(argv=None) -> int:
         argv.remove("--detached")
         mode = "detached"
     os.environ["M4_MODE"] = mode
+    if not any(a.startswith("--dead-stack-window") for a in argv):
+        argv += ["--dead-stack-window", DEFAULT_WINDOW]
 
     n, _ = install_cores()
     _install_promoted()
