@@ -1642,3 +1642,34 @@ these composed cores are seam-dense.  So most flag computation is NOT
 removable without weakening seam soundness, and the apparent "flag noise"
 is mostly load-bearing.  Deferred as low-yield relative to touching the
 shared translator; revisit if a cheaper-to-prove liveness appears.
+
+## M3b slices 6c-7: contract roles, and ss-as-data-segment
+
+**6c -- generated contract metadata.**  Each core emits a `_CONTRACT` block
+(metadata, not API) giving every anonymous parameter its proven role:
+`segment`, `pointer` (address-only, tagged with the segment parameter it
+addresses through), `value`, or `mixed` (both address and value -- NOT
+claimed as a pointer).  Corpus roles: 307 value, 119 segment, 56 mixed, 16
+near-pointer.  FarPointer was investigated and REJECTED for this corpus:
+only 13 cores have an unambiguous (segment, offset) pair, and cases like
+1010:14A0 share ONE ds across TWO offsets -- a segment binding with near
+pointers, which is what M4's ArrayRegion wants; wrapping each would
+duplicate the segment and destroy the relationship.  The classifier is
+conservative (it demands address-only use, and hand assembly does
+arithmetic on pointer registers), so it is a HINT LAYER for M4's
+address-expression pass, not a complete pointer recovery.
+
+**7 -- ss as a data segment.**  The stack-addressed-memory tier was not the
+bp-frame pattern at all: 49 of 56 use an explicit `ss:` override on a fixed
+direct address with zero push/pop -- the small-model SS == DS idiom (and
+those offsets coincide with globals already known at ds:0x00/0x02).  Such
+an `ss` is a segment selector, not the stack carrier, so it is now an
+ordinary semantic segment input.  Disqualifiers, refusal-first: a bp-based
+EA that only DEFAULTS to SS (the frame idiom), any push/pop, and any CALL
+(the mechanical composition writes the return address through ss:sp, so
+frame and data share the segment indistinguishably).
+
+101 -> 110 cores, 110/110 IDENTICAL to fresh mechanical closures.  Two
+defects the differential rejected first: the shadow-stack overlay was
+hiding genuine semantic ss writes, and the initial rule omitted the CALL
+disqualifier.

@@ -11,6 +11,17 @@ core; dos_re.lift.abi_diff compares the two forms exactly.
 
 _PARITY = tuple((1 - bin(v).count('1') % 2) == 1 for v in range(256))
 
+#: generated contract metadata -- roles, not API (see emit_abi).
+_CONTRACT = {
+    'key': '1010:5DC6',
+    'params': (
+        {'name': 'arg_0', 'role': 'segment', 'historical': 'ds'},
+        {'name': 'arg_1', 'role': 'value', 'historical': 'dx'},
+        {'name': 'arg_2', 'role': 'pointer', 'historical': 'si', 'in_segment': 'arg_0'},
+    ),
+    'returns': ({'name': 'ret_0', 'historical': 'ax'}, {'name': 'ret_1', 'historical': 'bx'}, {'name': 'ret_2', 'historical': 'cx'}, {'name': 'ret_3', 'historical': 'di'}, {'name': 'ret_4', 'historical': 'dx'}, {'name': 'ret_5', 'historical': 'es'}),
+}
+
 
 def _abi_core(mem, arg_0=0, arg_1=0, arg_2=0):
     ds = arg_0

@@ -12,6 +12,20 @@ from lemmings.recovered_abi.core_2911_0559 import _abi_core as _core_2911_0559
 
 _PARITY = tuple((1 - bin(v).count('1') % 2) == 1 for v in range(256))
 
+#: generated contract metadata -- roles, not API (see emit_abi).
+_CONTRACT = {
+    'key': '2911:0339',
+    'params': (
+        {'name': 'arg_0', 'role': 'value', 'historical': 'ax'},
+        {'name': 'arg_1', 'role': 'value', 'historical': 'bx'},
+        {'name': 'arg_2', 'role': 'pointer', 'historical': 'di', 'in_segment': 'arg_3'},
+        {'name': 'arg_3', 'role': 'segment', 'historical': 'ds'},
+        {'name': 'arg_4', 'role': 'value', 'historical': 'dx'},
+        {'name': 'arg_5', 'role': 'mixed', 'historical': 'si'},
+    ),
+    'returns': ({'name': 'ret_0', 'historical': 'ax'}, {'name': 'ret_1', 'historical': 'bx'}, {'name': 'ret_2', 'historical': 'dx'}, {'name': 'ret_3', 'historical': 'si'}),
+}
+
 
 def _abi_core(mem, plat, arg_0=0, arg_1=0, arg_2=0, arg_3=0, arg_4=0, arg_5=0, *, _base=0, _df=0):
     ax = arg_0
