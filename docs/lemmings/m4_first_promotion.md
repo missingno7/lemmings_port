@@ -105,8 +105,10 @@ assumptions.
 | one-step | 964/964 boundaries byte-exact, export per boundary |
 | continuation | same run; `attach_import` REFUSES a second import, so one
   native state provably served all 964 boundaries |
-| access closure | static lint (closure still `{1010:9967}`) + historical
-  byte poisoned all run with zero divergence — no dynamic reader exists |
+| access closure | **EMPIRICAL ONLY — see the closure note below.** The
+  static lint reports closure `{1010:9967}`, but that number was blind to
+  implicit-address instructions; the load-bearing evidence is the historical
+  byte poisoned all run with zero divergence across 964 boundaries |
 | detached artifact | native state starts BLANK; the image never supplies
   the value; 964/964 byte-exact — **the boot image byte at ds:[0xA949] is
   dead** |
@@ -114,6 +116,38 @@ assumptions.
 `ds:[0xA949]` no longer lives in the flat memory image at runtime.  The
 native value is the authority; the historical byte exists only as poison and
 as regenerated comparison output at boundaries.
+
+### Closure note (2026-07-18): the static sole-owner claim was overstated
+
+The access-closure gate cited a static closure of `{1010:9967}`.  That number
+came from `Census.closure()`, which is built only from addresses the census
+can express -- and it could not express implicit-address string instructions
+at all.  With those now named and attributed by segment, the real verdict is:
+
+```
+ds:[0xA949]  DEFINITE touchers: {1010:9967}
+             POSSIBLE touchers: 84 functions
+```
+
+84 functions contain a **ds-side** string op (`lodsb`/`lodsw`/`movs`/`cmps`),
+whose offset walks under si and cannot be attributed by this pass.  None of
+them is *shown* to touch `0xA949`; none can be *ruled out* either.  So static
+sole-ownership is **not proven**, and the honest basis for this promotion is
+the empirical one: the byte was poisoned for the whole run and 964/964
+boundaries stayed byte-exact.  A hidden reader would have consumed `0xA5` and
+diverged.
+
+That is real evidence, and it is demo-scoped evidence.  Worth being precise
+about which kind of claim each gate supports, because "the closure is
+`{9967}`" reads like a proof and was not one.
+
+**What would make it a proof.**  Not a general si range analysis -- the
+cheaper lever is segment provenance, which already exists (`seg_loads_of`,
+section 9).  Most of those 84 are renderers and blitters that reload `ds` to
+a sprite or level-data segment before the `lods`; if `ds` at the site is
+provably not the globals segment, the function is excluded without reasoning
+about si at all.  Only the residue after that filter needs range work.  The
+same filter serves the 75 es-side functions against `es`-addressed regions.
 
 Debugging record, for honesty: three failures en route, all in the
 acceptance-harness wiring (boot-segment guess, poison-before-digest
