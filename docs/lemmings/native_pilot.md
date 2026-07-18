@@ -1546,3 +1546,35 @@ MEMORY IMAGE.
 Next (slice 3): call composition on recovered contracts (ABI cores calling
 ABI cores, no return-address mechanics), then platform effects (port-io /
 INT tiers) and the ss-value/stack-addressed shapes as typed views.
+
+## M3b slice 3: NEAR-CALL COMPOSITION -- ABI cores calling ABI cores
+
+The recovered graph's interior starts to dissolve: a de-stacked core now
+calls another de-stacked core DIRECTLY (its `_abi_core`), with NO
+return-address mechanics -- the machine call convention leaves the
+call edge, not just the leaf.
+
+- `emit_abi.check_composable` extends the destack gate: a NEAR call to a
+  target with a known `CoreContract` is delta-0 (balanced), everything else
+  still refuses.  `_emit_composed_call` invokes the callee core, unpacks its
+  observed returns, merges its exit flags through the compat mask, and
+  accumulates its virtual-time cost -- the SAME two-tuple the mechanical
+  composition consumes, so cost/flags stay bit-identical; no sp, no ret-addr
+  bytes.  Flag-liveness runs with the composed callees' exit flags (the
+  `call G; jnz` idiom analysed exactly as mechanical).
+- `abi_promote --cores` promotes BOTTOM-UP to a fixpoint (mirrors
+  cpuless_promote): a function emits once every near-callee is already an
+  ABI core; a callee that never becomes a core leaves its callers refused
+  (reported, never silently degraded).
+- Lemmings: **42 -> 59 cores** (17 true compositions importing callee
+  cores).  The refusal census redistributed as calls stopped masking deeper
+  reasons: stack-addressed-memory 55 (was 6), leaf-only:call 64, INT 26,
+  port-io 26, far-call 13, alt-entry 11, observer 9, ret-addr-touch 8,
+  flags-word-stack 5, call_ind 2, iret 2, ss-value 1.
+- VERIFIED: **59/59 cores IDENTICAL to a fresh-emitted mechanical CLOSURE**
+  (abi_core_verify now emits the whole near-call subgraph fresh, same
+  emitter generation, under a temp package) over 64 seeded states each.
+
+Next (slice 4): platform effects (port-io 26 / INT 26) -- thread plat/_base
+through the ABI core; then stack-addressed-memory and ss-value as typed
+views (the shapes that still read the stack AS memory).
