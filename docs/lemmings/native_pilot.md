@@ -1703,3 +1703,35 @@ flags-word-stack 7, game-vectored-int 5, call_ind 3, iret 3, ss-value 1,
 callee-needs-ss-segment 1.
 
 113/113 cores IDENTICAL to fresh mechanical closures (64 seeded states).
+
+## Process: one command per slice, and incremental verification
+
+The M3b slice loop is `census -> emit -> wall -> differential`, and running
+it by hand cost real mistakes: a census not regenerated after editing
+contracts.py, cores emitted without pruning (which left a REFUSED
+function's module on disk).  `scripts/abi_build.py` runs all four in the
+required order with this port's paths bound:
+
+    python scripts/abi_build.py            # the whole loop, incremental
+    python scripts/abi_build.py --no-verify  # structural check only (seconds)
+    python scripts/abi_build.py --full       # ignore the cache, verify all
+    python scripts/abi_build.py --only 1010:4B68
+
+The cheap STATIC WALL runs before the expensive differential, so a
+structurally-visible defect fails in seconds instead of after a 5-minute
+run.
+
+**Verification is incremental** (`--cache artifacts/abi/verified.json`): a
+core is re-verified only when its generated source, IR record, contract,
+the state count, or the TOOLCHAIN changed.  Invalidation is content-based
+and proven both directions.  Only a fully green run publishes a cache.
+
+**Where the time actually goes** (`--slow-ms`, corpus run = 295s):
+
+    1010:1B42  103.0s      2911:03AA  47.7s     2911:0457  43.1s
+    1010:5CDD   32.7s      1010:5B11  22.2s     1010:5D66  16.3s
+    1010:59BB    8.5s
+
+The cost is CONCENTRATED -- the top 7 are ~273s of 295s.  So the useful
+lever is those functions (loop-heavy bodies and the two 20M-iteration
+spin-waits), not the corpus size.
