@@ -116,9 +116,12 @@ Python.
 * **Regression visibility.**  Commit a census/manifest baseline so each
   slice shows a reviewable delta — more important now that several agents
   push to this branch.
-* **Coordination.**  `abi-recovered` is shared; another agent pushed 10
+* **Coordination.**  `abi-recovered` was shared; another agent pushed 10
   commits mid-session.  It fast-forwarded only because the files were
   disjoint.  `contracts.py` / `emit_abi.py` overlap is plausible.
+  (As of 2026-07-18 `abi-recovered` is MERGED AND DELETED in both repos --
+  work continues on `main`.  The coordination hazard is unchanged, it just
+  applies to `main` now.)
 
 ---
 

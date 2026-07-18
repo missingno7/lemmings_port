@@ -1482,7 +1482,7 @@ The next milestone after M3 (owner spec; canon in dos_re docs/dos_re_2.0.md
 Stage 2b + M3b): remove the historical CPU CALLING CONVENTION from public
 recovered contracts while the memory image stays authoritative.
 
-Slice 1 (branch `abi-recovered`) = contract INFERENCE + end-to-end PROOF:
+Slice 1 (was branch `abi-recovered`, merged to `main` 2026-07-18) = contract INFERENCE + end-to-end PROOF:
 
 - `dos_re.lift.contracts` infers, per function over the recovery IR +
   composed call graph: semantic register parameters, caller-OBSERVED
