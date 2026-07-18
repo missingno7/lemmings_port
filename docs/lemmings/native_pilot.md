@@ -1609,3 +1609,36 @@ virtual clock through its OWN semantic signature.
 Next: platform INT tier (27 -- DOS/BIOS services via plat.intr; the
 game-vectored subset needs the recovered-handler dispatch), then
 stack-addressed-memory (56) as a typed stack view.
+
+## M3b slice 6a: the representation tightening (stack + contract surface)
+
+Two debts the M4 phase would otherwise have inherited, removed:
+
+- **The virtual stack is gone.** `check_composable` already proved a UNIQUE
+  virtual-stack depth per ip, so push/pop resolve statically to numbered
+  slot locals (`_slot_0 = bx & 0xFFFF` ... `bx = _slot_0`).  No stack
+  object survives in a generated body.
+- **The contract surface is register-free.** Anonymous positional
+  parameters, positional tuple results; historical roles preserved as
+  DOCUMENTATION on the public entry, not as API.  Register-named locals
+  remain inside bodies (pure alpha-rename; classified as emission detail).
+
+Greppable wall counters over the 101 cores, all zero: register-named public
+params 0, register-keyed results 0, stack objects 0, mem-via-ss 0.
+101/101 still IDENTICAL to fresh mechanical closures (64 seeded states).
+
+**A latent gate gap surfaced and was fixed:** INT was never added to the
+depth walk's successor set when the INT tier landed, so the walk stopped at
+the first interrupt and the rest of each body went un-depthed -- which also
+meant the stack-balance check silently skipped everything after an INT (no
+function actually had a post-INT imbalance, but the check was weaker than
+it claimed).  Depth coverage is now complete corpus-wide.
+
+**Flag-liveness measurement (informs slice 6b).**  The cores contain 6437
+flag-assignment lines, but `analyze.dead_flag_sites` proves only **355 of
+3961 instruction sites (~9%)** are flag-dead -- because it is
+SEAM-CONSERVATIVE (flags are observable at every call, INT, and exit) and
+these composed cores are seam-dense.  So most flag computation is NOT
+removable without weakening seam soundness, and the apparent "flag noise"
+is mostly load-bearing.  Deferred as low-yield relative to touching the
+shared translator; revisit if a cheaper-to-prove liveness appears.

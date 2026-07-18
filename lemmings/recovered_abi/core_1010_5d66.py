@@ -12,13 +12,20 @@ core; dos_re.lift.abi_diff compares the two forms exactly.
 _PARITY = tuple((1 - bin(v).count('1') % 2) == 1 for v in range(256))
 
 
-def _abi_core(mem, *, _df=0, ax=0, bx=0, cx=0, di=0, ds=0, dx=0, es=0, si=0):
+def _abi_core(mem, arg_0=0, arg_1=0, arg_2=0, arg_3=0, arg_4=0, arg_5=0, arg_6=0, arg_7=0, *, _df=0):
+    ax = arg_0
+    bx = arg_1
+    cx = arg_2
+    di = arg_3
+    ds = arg_4
+    dx = arg_5
+    es = arg_6
+    si = arg_7
     _cost = 0
     cf = pf = af = zf = sf = of = df = intf = False
     df = _df != 0    # caller DF (hidden compat input)
     _fmask = 0
     cs = 0x1010
-    _vs = []
     bb = 0
     _iters = 0
     while True:
@@ -39,20 +46,20 @@ def _abi_core(mem, *, _df=0, ax=0, bx=0, cx=0, di=0, ds=0, dx=0, es=0, si=0):
             bb = 1
             continue
         if bb == 1:  # 1010:5D68
-            _vs.append(dx & 0xFFFF)
-            _vs.append(bx & 0xFFFF)
-            _vs.append(si & 0xFFFF)
+            _slot_0 = dx & 0xFFFF
+            _slot_1 = bx & 0xFFFF
+            _slot_2 = si & 0xFFFF
             _cost += 3
             bb = 2
             continue
         if bb == 2:  # 1010:5D6B
-            _vs.append(bx & 0xFFFF)
-            _vs.append(cx & 0xFFFF)
+            _slot_3 = bx & 0xFFFF
+            _slot_4 = cx & 0xFFFF
             _cost += 2
             bb = 3
             continue
         if bb == 3:  # 1010:5D6D
-            _vs.append(cx & 0xFFFF)
+            _slot_5 = cx & 0xFFFF
             _d = -1 if df else 1
             ax = (ax & 0xFF00) | ((mem.rb(ds, si)) & 0xFF)
             si = (si + _d) & 0xFFFF
@@ -134,7 +141,7 @@ def _abi_core(mem, *, _df=0, ax=0, bx=0, cx=0, di=0, ds=0, dx=0, es=0, si=0):
             _d = -2 if df else 2
             mem.ww(es, di, ax)
             di = (di + _d) & 0xFFFF
-            cx = _vs.pop()
+            cx = _slot_5
             _cost += 3
             cx = (cx - 1) & 0xFFFF
             if cx != 0:
@@ -143,8 +150,8 @@ def _abi_core(mem, *, _df=0, ax=0, bx=0, cx=0, di=0, ds=0, dx=0, es=0, si=0):
             bb = 7
             continue
         if bb == 7:  # 1010:5D83
-            cx = _vs.pop()
-            bx = _vs.pop()
+            cx = _slot_4
+            bx = _slot_3
             _a = (bx & 0xFF)
             _t = _a - 1
             zf = (_t & 0xFF) == 0
@@ -161,9 +168,9 @@ def _abi_core(mem, *, _df=0, ax=0, bx=0, cx=0, di=0, ds=0, dx=0, es=0, si=0):
             bb = 8
             continue
         if bb == 8:  # 1010:5D89
-            si = _vs.pop()
-            bx = _vs.pop()
-            dx = _vs.pop()
+            si = _slot_2
+            bx = _slot_1
+            dx = _slot_0
             _a = ((dx >> 8) & 0xFF)
             _t = _a + 1
             zf = (_t & 0xFF) == 0
@@ -193,11 +200,13 @@ def _abi_core(mem, *, _df=0, ax=0, bx=0, cx=0, di=0, ds=0, dx=0, es=0, si=0):
             break
         raise AssertionError('unreachable dispatch')
     _flags = ((0x1 if cf else 0) | (0x4 if pf else 0) | (0x10 if af else 0) | (0x40 if zf else 0) | (0x80 if sf else 0) | (0x800 if of else 0) | (0x400 if df else 0) | (0x200 if intf else 0)) & _fmask
-    return {'ax': ax & 0xFFFF, 'bx': bx & 0xFFFF, 'di': di & 0xFFFF, 'dx': dx & 0xFFFF, 'si': si & 0xFFFF}, {'flags': _flags, 'fmask': _fmask, 'cost': _cost}
+    return (ax & 0xFFFF, bx & 0xFFFF, di & 0xFFFF, dx & 0xFFFF, si & 0xFFFF), {'flags': _flags, 'fmask': _fmask, 'cost': _cost}
 
 
-def abi_1010_5d66(mem, *, _df=0, ax=0, bx=0, cx=0, di=0, ds=0, dx=0, es=0, si=0):
+def abi_1010_5d66(mem, arg_0=0, arg_1=0, arg_2=0, arg_3=0, arg_4=0, arg_5=0, arg_6=0, arg_7=0, *, _df=0):
     """Public ABI-recovered entry [1010:5D66]: semantic contract only.
-    Returns (ax, bx, di, dx, si)."""
-    _o, _c = _abi_core(mem, _df=_df, ax=ax, bx=bx, cx=cx, di=di, ds=ds, dx=dx, es=es, si=si)
-    return (_o['ax'], _o['bx'], _o['di'], _o['dx'], _o['si'])
+    Parameters are positional and anonymous; returns 5 values.
+    Historical roles, in order: ax, bx, cx, di, ds, dx, es, si
+    -> ax, bx, di, dx, si."""
+    _o, _c = _abi_core(mem, arg_0, arg_1, arg_2, arg_3, arg_4, arg_5, arg_6, arg_7, _df=_df)
+    return _o

@@ -15,13 +15,17 @@ from lemmings.recovered_abi.core_1010_5c06 import _abi_core as _core_1010_5c06
 _PARITY = tuple((1 - bin(v).count('1') % 2) == 1 for v in range(256))
 
 
-def _abi_core(mem, *, _df=0, ax=0, bx=0, di=0, ds=0, si=0):
+def _abi_core(mem, arg_0=0, arg_1=0, arg_2=0, arg_3=0, arg_4=0, *, _df=0):
+    ax = arg_0
+    bx = arg_1
+    di = arg_2
+    ds = arg_3
+    si = arg_4
     _cost = 0
     cf = pf = af = zf = sf = of = df = intf = False
     df = _df != 0    # caller DF (hidden compat input)
     _fmask = 0
     cs = 0x1010
-    _vs = []
     bb = 0
     _iters = 0
     while True:
@@ -29,7 +33,7 @@ def _abi_core(mem, *, _df=0, ax=0, bx=0, di=0, ds=0, si=0):
         if _iters > 20000000:
             raise RuntimeError('CPUless dispatch spin in 1010:59BB (block %d, cost %d): loop exceeded 20000000 iterations -- an unbounded wait (interrupt-updated flag, or a wrong port after a state divergence)' % (bb, _cost))
         if bb == 0:  # 1010:59BB
-            _vs.append(ds & 0xFFFF)
+            _slot_0 = ds & 0xFFFF
             es = mem.rw(ds, 0x1FE6)
             ds = mem.rw(ds, 0x1FE4)
             _a = si
@@ -54,15 +58,15 @@ def _abi_core(mem, *, _df=0, ax=0, bx=0, di=0, ds=0, si=0):
             bb = 1
             continue
         if bb == 1:  # 1010:59CB
-            _vs.append(cx & 0xFFFF)
+            _slot_1 = cx & 0xFFFF
             dx = 0x20A
-            _o, _c = _core_1010_5b11(mem, ax=ax, bx=bx, cx=cx, di=di, ds=ds, dx=dx, es=es, si=si)
-            ax = _o['ax']
-            bx = _o['bx']
-            di = _o['di']
-            dx = _o['dx']
-            es = _o['es']
-            si = _o['si']
+            _o, _c = _core_1010_5b11(mem, ax, bx, cx, di, ds, dx, es, si)
+            ax = _o[0]
+            bx = _o[1]
+            di = _o[2]
+            dx = _o[3]
+            es = _o[4]
+            si = _o[5]
             _gm = _c['fmask']
             if _gm:
                 _gf = _c['flags']
@@ -76,7 +80,7 @@ def _abi_core(mem, *, _df=0, ax=0, bx=0, di=0, ds=0, si=0):
                 if _gm & 0x400: df = (_gf & 0x400) != 0
                 _fmask |= _gm
             _cost += _c['cost']
-            cx = _vs.pop()
+            cx = _slot_1
             _a = si
             _b = 0x28
             _t = _a + _b
@@ -101,14 +105,14 @@ def _abi_core(mem, *, _df=0, ax=0, bx=0, di=0, ds=0, si=0):
             bb = 3
             continue
         if bb == 3:  # 1010:59DB
-            _vs.append(cx & 0xFFFF)
+            _slot_1 = cx & 0xFFFF
             dx = 0x30E
-            _o, _c = _core_1010_5bb0(mem, _df=(1 if df else 0), ax=ax, bx=bx, cx=cx, di=di, ds=ds, dx=dx, es=es, si=si)
-            ax = _o['ax']
-            bx = _o['bx']
-            di = _o['di']
-            es = _o['es']
-            si = _o['si']
+            _o, _c = _core_1010_5bb0(mem, ax, bx, cx, di, ds, dx, es, si, _df=(1 if df else 0))
+            ax = _o[0]
+            bx = _o[1]
+            di = _o[2]
+            es = _o[3]
+            si = _o[4]
             _gm = _c['fmask']
             if _gm:
                 _gf = _c['flags']
@@ -122,7 +126,7 @@ def _abi_core(mem, *, _df=0, ax=0, bx=0, di=0, ds=0, si=0):
                 if _gm & 0x400: df = (_gf & 0x400) != 0
                 _fmask |= _gm
             _cost += _c['cost']
-            cx = _vs.pop()
+            cx = _slot_1
             _a = si
             _b = 0x54
             _t = _a + _b
@@ -147,14 +151,14 @@ def _abi_core(mem, *, _df=0, ax=0, bx=0, di=0, ds=0, si=0):
             bb = 5
             continue
         if bb == 5:  # 1010:59EB
-            _vs.append(cx & 0xFFFF)
+            _slot_1 = cx & 0xFFFF
             dx = 0x20C
-            _o, _c = _core_1010_5bb0(mem, _df=(1 if df else 0), ax=ax, bx=bx, cx=cx, di=di, ds=ds, dx=dx, es=es, si=si)
-            ax = _o['ax']
-            bx = _o['bx']
-            di = _o['di']
-            es = _o['es']
-            si = _o['si']
+            _o, _c = _core_1010_5bb0(mem, ax, bx, cx, di, ds, dx, es, si, _df=(1 if df else 0))
+            ax = _o[0]
+            bx = _o[1]
+            di = _o[2]
+            es = _o[3]
+            si = _o[4]
             _gm = _c['fmask']
             if _gm:
                 _gf = _c['flags']
@@ -168,7 +172,7 @@ def _abi_core(mem, *, _df=0, ax=0, bx=0, di=0, ds=0, si=0):
                 if _gm & 0x400: df = (_gf & 0x400) != 0
                 _fmask |= _gm
             _cost += _c['cost']
-            cx = _vs.pop()
+            cx = _slot_1
             _a = si
             _b = 0x30
             _t = _a + _b
@@ -193,15 +197,15 @@ def _abi_core(mem, *, _df=0, ax=0, bx=0, di=0, ds=0, si=0):
             bb = 7
             continue
         if bb == 7:  # 1010:59FB
-            _vs.append(cx & 0xFFFF)
+            _slot_1 = cx & 0xFFFF
             dx = 0x20A
-            _o, _c = _core_1010_5b11(mem, ax=ax, bx=bx, cx=cx, di=di, ds=ds, dx=dx, es=es, si=si)
-            ax = _o['ax']
-            bx = _o['bx']
-            di = _o['di']
-            dx = _o['dx']
-            es = _o['es']
-            si = _o['si']
+            _o, _c = _core_1010_5b11(mem, ax, bx, cx, di, ds, dx, es, si)
+            ax = _o[0]
+            bx = _o[1]
+            di = _o[2]
+            dx = _o[3]
+            es = _o[4]
+            si = _o[5]
             _gm = _c['fmask']
             if _gm:
                 _gf = _c['flags']
@@ -215,7 +219,7 @@ def _abi_core(mem, *, _df=0, ax=0, bx=0, di=0, ds=0, si=0):
                 if _gm & 0x400: df = (_gf & 0x400) != 0
                 _fmask |= _gm
             _cost += _c['cost']
-            cx = _vs.pop()
+            cx = _slot_1
             _a = si
             _b = 0x28
             _t = _a + _b
@@ -240,14 +244,14 @@ def _abi_core(mem, *, _df=0, ax=0, bx=0, di=0, ds=0, si=0):
             bb = 9
             continue
         if bb == 9:  # 1010:5A0B
-            _vs.append(cx & 0xFFFF)
+            _slot_1 = cx & 0xFFFF
             dx = 0x20C
-            _o, _c = _core_1010_5bb0(mem, _df=(1 if df else 0), ax=ax, bx=bx, cx=cx, di=di, ds=ds, dx=dx, es=es, si=si)
-            ax = _o['ax']
-            bx = _o['bx']
-            di = _o['di']
-            es = _o['es']
-            si = _o['si']
+            _o, _c = _core_1010_5bb0(mem, ax, bx, cx, di, ds, dx, es, si, _df=(1 if df else 0))
+            ax = _o[0]
+            bx = _o[1]
+            di = _o[2]
+            es = _o[3]
+            si = _o[4]
             _gm = _c['fmask']
             if _gm:
                 _gf = _c['flags']
@@ -261,7 +265,7 @@ def _abi_core(mem, *, _df=0, ax=0, bx=0, di=0, ds=0, si=0):
                 if _gm & 0x400: df = (_gf & 0x400) != 0
                 _fmask |= _gm
             _cost += _c['cost']
-            cx = _vs.pop()
+            cx = _slot_1
             _a = si
             _b = 0x30
             _t = _a + _b
@@ -286,14 +290,14 @@ def _abi_core(mem, *, _df=0, ax=0, bx=0, di=0, ds=0, si=0):
             bb = 11
             continue
         if bb == 11:  # 1010:5A1B
-            _vs.append(cx & 0xFFFF)
+            _slot_1 = cx & 0xFFFF
             dx = 0x30D
-            _o, _c = _core_1010_5bb0(mem, _df=(1 if df else 0), ax=ax, bx=bx, cx=cx, di=di, ds=ds, dx=dx, es=es, si=si)
-            ax = _o['ax']
-            bx = _o['bx']
-            di = _o['di']
-            es = _o['es']
-            si = _o['si']
+            _o, _c = _core_1010_5bb0(mem, ax, bx, cx, di, ds, dx, es, si, _df=(1 if df else 0))
+            ax = _o[0]
+            bx = _o[1]
+            di = _o[2]
+            es = _o[3]
+            si = _o[4]
             _gm = _c['fmask']
             if _gm:
                 _gf = _c['flags']
@@ -307,7 +311,7 @@ def _abi_core(mem, *, _df=0, ax=0, bx=0, di=0, ds=0, si=0):
                 if _gm & 0x400: df = (_gf & 0x400) != 0
                 _fmask |= _gm
             _cost += _c['cost']
-            cx = _vs.pop()
+            cx = _slot_1
             _a = si
             _b = 0x4E
             _t = _a + _b
@@ -332,14 +336,14 @@ def _abi_core(mem, *, _df=0, ax=0, bx=0, di=0, ds=0, si=0):
             bb = 13
             continue
         if bb == 13:  # 1010:5A2B
-            _vs.append(cx & 0xFFFF)
+            _slot_1 = cx & 0xFFFF
             dx = 0x30A
-            _o, _c = _core_1010_5bb0(mem, _df=(1 if df else 0), ax=ax, bx=bx, cx=cx, di=di, ds=ds, dx=dx, es=es, si=si)
-            ax = _o['ax']
-            bx = _o['bx']
-            di = _o['di']
-            es = _o['es']
-            si = _o['si']
+            _o, _c = _core_1010_5bb0(mem, ax, bx, cx, di, ds, dx, es, si, _df=(1 if df else 0))
+            ax = _o[0]
+            bx = _o[1]
+            di = _o[2]
+            es = _o[3]
+            si = _o[4]
             _gm = _c['fmask']
             if _gm:
                 _gf = _c['flags']
@@ -353,7 +357,7 @@ def _abi_core(mem, *, _df=0, ax=0, bx=0, di=0, ds=0, si=0):
                 if _gm & 0x400: df = (_gf & 0x400) != 0
                 _fmask |= _gm
             _cost += _c['cost']
-            cx = _vs.pop()
+            cx = _slot_1
             _a = si
             _b = 0x3C
             _t = _a + _b
@@ -378,14 +382,14 @@ def _abi_core(mem, *, _df=0, ax=0, bx=0, di=0, ds=0, si=0):
             bb = 15
             continue
         if bb == 15:  # 1010:5A3B
-            _vs.append(cx & 0xFFFF)
+            _slot_1 = cx & 0xFFFF
             dx = 0x30D
-            _o, _c = _core_1010_5bb0(mem, _df=(1 if df else 0), ax=ax, bx=bx, cx=cx, di=di, ds=ds, dx=dx, es=es, si=si)
-            ax = _o['ax']
-            bx = _o['bx']
-            di = _o['di']
-            es = _o['es']
-            si = _o['si']
+            _o, _c = _core_1010_5bb0(mem, ax, bx, cx, di, ds, dx, es, si, _df=(1 if df else 0))
+            ax = _o[0]
+            bx = _o[1]
+            di = _o[2]
+            es = _o[3]
+            si = _o[4]
             _gm = _c['fmask']
             if _gm:
                 _gf = _c['flags']
@@ -399,7 +403,7 @@ def _abi_core(mem, *, _df=0, ax=0, bx=0, di=0, ds=0, si=0):
                 if _gm & 0x400: df = (_gf & 0x400) != 0
                 _fmask |= _gm
             _cost += _c['cost']
-            cx = _vs.pop()
+            cx = _slot_1
             _a = si
             _b = 0x4E
             _t = _a + _b
@@ -424,15 +428,15 @@ def _abi_core(mem, *, _df=0, ax=0, bx=0, di=0, ds=0, si=0):
             bb = 17
             continue
         if bb == 17:  # 1010:5A4B
-            _vs.append(cx & 0xFFFF)
+            _slot_1 = cx & 0xFFFF
             dx = 0x20A
-            _o, _c = _core_1010_5b11(mem, ax=ax, bx=bx, cx=cx, di=di, ds=ds, dx=dx, es=es, si=si)
-            ax = _o['ax']
-            bx = _o['bx']
-            di = _o['di']
-            dx = _o['dx']
-            es = _o['es']
-            si = _o['si']
+            _o, _c = _core_1010_5b11(mem, ax, bx, cx, di, ds, dx, es, si)
+            ax = _o[0]
+            bx = _o[1]
+            di = _o[2]
+            dx = _o[3]
+            es = _o[4]
+            si = _o[5]
             _gm = _c['fmask']
             if _gm:
                 _gf = _c['flags']
@@ -446,7 +450,7 @@ def _abi_core(mem, *, _df=0, ax=0, bx=0, di=0, ds=0, si=0):
                 if _gm & 0x400: df = (_gf & 0x400) != 0
                 _fmask |= _gm
             _cost += _c['cost']
-            cx = _vs.pop()
+            cx = _slot_1
             _a = si
             _b = 0x28
             _t = _a + _b
@@ -471,14 +475,14 @@ def _abi_core(mem, *, _df=0, ax=0, bx=0, di=0, ds=0, si=0):
             bb = 19
             continue
         if bb == 19:  # 1010:5A5B
-            _vs.append(cx & 0xFFFF)
+            _slot_1 = cx & 0xFFFF
             dx = 0x310
-            _o, _c = _core_1010_5bb0(mem, _df=(1 if df else 0), ax=ax, bx=bx, cx=cx, di=di, ds=ds, dx=dx, es=es, si=si)
-            ax = _o['ax']
-            bx = _o['bx']
-            di = _o['di']
-            es = _o['es']
-            si = _o['si']
+            _o, _c = _core_1010_5bb0(mem, ax, bx, cx, di, ds, dx, es, si, _df=(1 if df else 0))
+            ax = _o[0]
+            bx = _o[1]
+            di = _o[2]
+            es = _o[3]
+            si = _o[4]
             _gm = _c['fmask']
             if _gm:
                 _gf = _c['flags']
@@ -492,7 +496,7 @@ def _abi_core(mem, *, _df=0, ax=0, bx=0, di=0, ds=0, si=0):
                 if _gm & 0x400: df = (_gf & 0x400) != 0
                 _fmask |= _gm
             _cost += _c['cost']
-            cx = _vs.pop()
+            cx = _slot_1
             _a = si
             _b = 0x60
             _t = _a + _b
@@ -517,15 +521,15 @@ def _abi_core(mem, *, _df=0, ax=0, bx=0, di=0, ds=0, si=0):
             bb = 21
             continue
         if bb == 21:  # 1010:5A6B
-            _vs.append(cx & 0xFFFF)
+            _slot_1 = cx & 0xFFFF
             dx = 0x20A
-            _o, _c = _core_1010_5b11(mem, ax=ax, bx=bx, cx=cx, di=di, ds=ds, dx=dx, es=es, si=si)
-            ax = _o['ax']
-            bx = _o['bx']
-            di = _o['di']
-            dx = _o['dx']
-            es = _o['es']
-            si = _o['si']
+            _o, _c = _core_1010_5b11(mem, ax, bx, cx, di, ds, dx, es, si)
+            ax = _o[0]
+            bx = _o[1]
+            di = _o[2]
+            dx = _o[3]
+            es = _o[4]
+            si = _o[5]
             _gm = _c['fmask']
             if _gm:
                 _gf = _c['flags']
@@ -539,7 +543,7 @@ def _abi_core(mem, *, _df=0, ax=0, bx=0, di=0, ds=0, si=0):
                 if _gm & 0x400: df = (_gf & 0x400) != 0
                 _fmask |= _gm
             _cost += _c['cost']
-            cx = _vs.pop()
+            cx = _slot_1
             _a = si
             _b = 0x28
             _t = _a + _b
@@ -564,14 +568,14 @@ def _abi_core(mem, *, _df=0, ax=0, bx=0, di=0, ds=0, si=0):
             bb = 23
             continue
         if bb == 23:  # 1010:5A7B
-            _vs.append(cx & 0xFFFF)
+            _slot_1 = cx & 0xFFFF
             dx = 0x20D
-            _o, _c = _core_1010_5bb0(mem, _df=(1 if df else 0), ax=ax, bx=bx, cx=cx, di=di, ds=ds, dx=dx, es=es, si=si)
-            ax = _o['ax']
-            bx = _o['bx']
-            di = _o['di']
-            es = _o['es']
-            si = _o['si']
+            _o, _c = _core_1010_5bb0(mem, ax, bx, cx, di, ds, dx, es, si, _df=(1 if df else 0))
+            ax = _o[0]
+            bx = _o[1]
+            di = _o[2]
+            es = _o[3]
+            si = _o[4]
             _gm = _c['fmask']
             if _gm:
                 _gf = _c['flags']
@@ -585,7 +589,7 @@ def _abi_core(mem, *, _df=0, ax=0, bx=0, di=0, ds=0, si=0):
                 if _gm & 0x400: df = (_gf & 0x400) != 0
                 _fmask |= _gm
             _cost += _c['cost']
-            cx = _vs.pop()
+            cx = _slot_1
             _a = si
             _b = 0x34
             _t = _a + _b
@@ -610,14 +614,14 @@ def _abi_core(mem, *, _df=0, ax=0, bx=0, di=0, ds=0, si=0):
             bb = 25
             continue
         if bb == 25:  # 1010:5A8B
-            _vs.append(cx & 0xFFFF)
+            _slot_1 = cx & 0xFFFF
             dx = 0x40E
-            _o, _c = _core_1010_5bb0(mem, _df=(1 if df else 0), ax=ax, bx=bx, cx=cx, di=di, ds=ds, dx=dx, es=es, si=si)
-            ax = _o['ax']
-            bx = _o['bx']
-            di = _o['di']
-            es = _o['es']
-            si = _o['si']
+            _o, _c = _core_1010_5bb0(mem, ax, bx, cx, di, ds, dx, es, si, _df=(1 if df else 0))
+            ax = _o[0]
+            bx = _o[1]
+            di = _o[2]
+            es = _o[3]
+            si = _o[4]
             _gm = _c['fmask']
             if _gm:
                 _gf = _c['flags']
@@ -631,7 +635,7 @@ def _abi_core(mem, *, _df=0, ax=0, bx=0, di=0, ds=0, si=0):
                 if _gm & 0x400: df = (_gf & 0x400) != 0
                 _fmask |= _gm
             _cost += _c['cost']
-            cx = _vs.pop()
+            cx = _slot_1
             _a = si
             _b = 0x70
             _t = _a + _b
@@ -656,15 +660,15 @@ def _abi_core(mem, *, _df=0, ax=0, bx=0, di=0, ds=0, si=0):
             bb = 27
             continue
         if bb == 27:  # 1010:5A9B
-            _vs.append(cx & 0xFFFF)
+            _slot_1 = cx & 0xFFFF
             dx = 0x20A
-            _o, _c = _core_1010_5b11(mem, ax=ax, bx=bx, cx=cx, di=di, ds=ds, dx=dx, es=es, si=si)
-            ax = _o['ax']
-            bx = _o['bx']
-            di = _o['di']
-            dx = _o['dx']
-            es = _o['es']
-            si = _o['si']
+            _o, _c = _core_1010_5b11(mem, ax, bx, cx, di, ds, dx, es, si)
+            ax = _o[0]
+            bx = _o[1]
+            di = _o[2]
+            dx = _o[3]
+            es = _o[4]
+            si = _o[5]
             _gm = _c['fmask']
             if _gm:
                 _gf = _c['flags']
@@ -678,7 +682,7 @@ def _abi_core(mem, *, _df=0, ax=0, bx=0, di=0, ds=0, si=0):
                 if _gm & 0x400: df = (_gf & 0x400) != 0
                 _fmask |= _gm
             _cost += _c['cost']
-            cx = _vs.pop()
+            cx = _slot_1
             _a = si
             _b = 0x28
             _t = _a + _b
@@ -703,15 +707,15 @@ def _abi_core(mem, *, _df=0, ax=0, bx=0, di=0, ds=0, si=0):
             bb = 29
             continue
         if bb == 29:  # 1010:5AAB
-            _vs.append(cx & 0xFFFF)
+            _slot_1 = cx & 0xFFFF
             dx = 0x20A
-            _o, _c = _core_1010_5b11(mem, ax=ax, bx=bx, cx=cx, di=di, ds=ds, dx=dx, es=es, si=si)
-            ax = _o['ax']
-            bx = _o['bx']
-            di = _o['di']
-            dx = _o['dx']
-            es = _o['es']
-            si = _o['si']
+            _o, _c = _core_1010_5b11(mem, ax, bx, cx, di, ds, dx, es, si)
+            ax = _o[0]
+            bx = _o[1]
+            di = _o[2]
+            dx = _o[3]
+            es = _o[4]
+            si = _o[5]
             _gm = _c['fmask']
             if _gm:
                 _gf = _c['flags']
@@ -725,7 +729,7 @@ def _abi_core(mem, *, _df=0, ax=0, bx=0, di=0, ds=0, si=0):
                 if _gm & 0x400: df = (_gf & 0x400) != 0
                 _fmask |= _gm
             _cost += _c['cost']
-            cx = _vs.pop()
+            cx = _slot_1
             _a = si
             _b = 0x28
             _t = _a + _b
@@ -745,11 +749,11 @@ def _abi_core(mem, *, _df=0, ax=0, bx=0, di=0, ds=0, si=0):
             bb = 30
             continue
         if bb == 30:  # 1010:5AB8
-            _o, _c = _core_1010_5c06(mem, ax=ax, bx=bx, cx=cx, di=di, ds=ds, dx=dx, es=es, si=si)
-            bx = _o['bx']
-            di = _o['di']
-            dx = _o['dx']
-            si = _o['si']
+            _o, _c = _core_1010_5c06(mem, ax, bx, cx, di, ds, dx, es, si)
+            bx = _o[0]
+            di = _o[1]
+            dx = _o[2]
+            si = _o[3]
             _gm = _c['fmask']
             if _gm:
                 _gf = _c['flags']
@@ -773,17 +777,19 @@ def _abi_core(mem, *, _df=0, ax=0, bx=0, di=0, ds=0, si=0):
             cf = _t > 0xFFFF
             of = (~((_a) ^ (_b)) & ((_a) ^ _t) & 0x8000) != 0
             si = (_t) & 0xFFFF
-            ds = _vs.pop()
+            ds = _slot_0
             _cost += 4
             _fmask |= 0x10 | 0x1 | 0x800 | 0x4 | 0x80 | 0x40
             break
         raise AssertionError('unreachable dispatch')
     _flags = ((0x1 if cf else 0) | (0x4 if pf else 0) | (0x10 if af else 0) | (0x40 if zf else 0) | (0x80 if sf else 0) | (0x800 if of else 0) | (0x400 if df else 0) | (0x200 if intf else 0)) & _fmask
-    return {'bx': bx & 0xFFFF, 'di': di & 0xFFFF, 'ds': ds & 0xFFFF, 'dx': dx & 0xFFFF}, {'flags': _flags, 'fmask': _fmask, 'cost': _cost}
+    return (bx & 0xFFFF, di & 0xFFFF, ds & 0xFFFF, dx & 0xFFFF), {'flags': _flags, 'fmask': _fmask, 'cost': _cost}
 
 
-def abi_1010_59bb(mem, *, _df=0, ax=0, bx=0, di=0, ds=0, si=0):
+def abi_1010_59bb(mem, arg_0=0, arg_1=0, arg_2=0, arg_3=0, arg_4=0, *, _df=0):
     """Public ABI-recovered entry [1010:59BB]: semantic contract only.
-    Returns (bx, di, ds, dx)."""
-    _o, _c = _abi_core(mem, _df=_df, ax=ax, bx=bx, di=di, ds=ds, si=si)
-    return (_o['bx'], _o['di'], _o['ds'], _o['dx'])
+    Parameters are positional and anonymous; returns 4 values.
+    Historical roles, in order: ax, bx, di, ds, si
+    -> bx, di, ds, dx."""
+    _o, _c = _abi_core(mem, arg_0, arg_1, arg_2, arg_3, arg_4, _df=_df)
+    return _o

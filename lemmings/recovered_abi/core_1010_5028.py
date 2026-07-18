@@ -12,12 +12,13 @@ core; dos_re.lift.abi_diff compares the two forms exactly.
 _PARITY = tuple((1 - bin(v).count('1') % 2) == 1 for v in range(256))
 
 
-def _abi_core(mem, *, ax=0, ds=0):
+def _abi_core(mem, arg_0=0, arg_1=0):
+    ax = arg_0
+    ds = arg_1
     _cost = 0
     cf = pf = af = zf = sf = of = df = intf = False
     _fmask = 0
     cs = 0x1010
-    _vs = []
     bb = 0
     _iters = 0
     while True:
@@ -26,7 +27,7 @@ def _abi_core(mem, *, ax=0, ds=0):
             raise RuntimeError('CPUless dispatch spin in 1010:5028 (block %d, cost %d): loop exceeded 20000000 iterations -- an unbounded wait (interrupt-updated flag, or a wrong port after a state divergence)' % (bb, _cost))
         if bb == 0:  # 1010:5028
             intf = False
-            _vs.append(ds & 0xFFFF)
+            _slot_0 = ds & 0xFFFF
             _a = ax
             _b = ax
             _t = _a ^ _b
@@ -38,18 +39,20 @@ def _abi_core(mem, *, ax=0, ds=0):
             ds = ax
             mem.ww(ds, 0x20, (0x4C47) & 0xFFFF)
             mem.ww(ds, 0x22, (cs) & 0xFFFF)
-            ds = _vs.pop()
+            ds = _slot_0
             intf = True
             _cost += 9
             _fmask |= 0x1 | 0x200 | 0x800 | 0x4 | 0x80 | 0x40
             break
         raise AssertionError('unreachable dispatch')
     _flags = ((0x1 if cf else 0) | (0x4 if pf else 0) | (0x10 if af else 0) | (0x40 if zf else 0) | (0x80 if sf else 0) | (0x800 if of else 0) | (0x400 if df else 0) | (0x200 if intf else 0)) & _fmask
-    return {'ax': ax & 0xFFFF, 'ds': ds & 0xFFFF}, {'flags': _flags, 'fmask': _fmask, 'cost': _cost}
+    return (ax & 0xFFFF, ds & 0xFFFF), {'flags': _flags, 'fmask': _fmask, 'cost': _cost}
 
 
-def abi_1010_5028(mem, *, ax=0, ds=0):
+def abi_1010_5028(mem, arg_0=0, arg_1=0):
     """Public ABI-recovered entry [1010:5028]: semantic contract only.
-    Returns (ax, ds)."""
-    _o, _c = _abi_core(mem, ax=ax, ds=ds)
-    return (_o['ax'], _o['ds'])
+    Parameters are positional and anonymous; returns 2 values.
+    Historical roles, in order: ax, ds
+    -> ax, ds."""
+    _o, _c = _abi_core(mem, arg_0, arg_1)
+    return _o

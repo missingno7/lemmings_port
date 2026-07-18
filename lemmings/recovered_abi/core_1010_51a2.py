@@ -12,12 +12,14 @@ core; dos_re.lift.abi_diff compares the two forms exactly.
 _PARITY = tuple((1 - bin(v).count('1') % 2) == 1 for v in range(256))
 
 
-def _abi_core(mem, *, ax=0, ds=0, dx=0):
+def _abi_core(mem, arg_0=0, arg_1=0, arg_2=0):
+    ax = arg_0
+    ds = arg_1
+    dx = arg_2
     _cost = 0
     cf = pf = af = zf = sf = of = df = intf = False
     _fmask = 0
     cs = 0x1010
-    _vs = []
     bb = 0
     _iters = 0
     while True:
@@ -126,7 +128,7 @@ def _abi_core(mem, *, ax=0, ds=0, dx=0):
             pf = _PARITY[_t & 0xFF]
             cf = of = False
             ax = (ax & 0xFF00) | ((_t) & 0xFF)
-            _vs.append(si & 0xFFFF)
+            _slot_0 = si & 0xFFFF
             _cost += 4
             _fmask |= 0x1 | 0x800 | 0x4 | 0x80 | 0x40
             bb = 7
@@ -159,7 +161,7 @@ def _abi_core(mem, *, ax=0, ds=0, dx=0):
             bb = 8
             continue
         if bb == 8:  # 1010:51DC
-            si = _vs.pop()
+            si = _slot_0
             _a = (ax & 0xFF)
             _b = 0xF
             _t = _a & _b
@@ -1015,11 +1017,13 @@ def _abi_core(mem, *, ax=0, ds=0, dx=0):
             break
         raise AssertionError('unreachable dispatch')
     _flags = ((0x1 if cf else 0) | (0x4 if pf else 0) | (0x10 if af else 0) | (0x40 if zf else 0) | (0x80 if sf else 0) | (0x800 if of else 0) | (0x400 if df else 0) | (0x200 if intf else 0)) & _fmask
-    return {'ax': ax & 0xFFFF, 'cx': cx & 0xFFFF, 'di': di & 0xFFFF, 'dx': dx & 0xFFFF}, {'flags': _flags, 'fmask': _fmask, 'cost': _cost}
+    return (ax & 0xFFFF, cx & 0xFFFF, di & 0xFFFF, dx & 0xFFFF), {'flags': _flags, 'fmask': _fmask, 'cost': _cost}
 
 
-def abi_1010_51a2(mem, *, ax=0, ds=0, dx=0):
+def abi_1010_51a2(mem, arg_0=0, arg_1=0, arg_2=0):
     """Public ABI-recovered entry [1010:51A2]: semantic contract only.
-    Returns (ax, cx, di, dx)."""
-    _o, _c = _abi_core(mem, ax=ax, ds=ds, dx=dx)
-    return (_o['ax'], _o['cx'], _o['di'], _o['dx'])
+    Parameters are positional and anonymous; returns 4 values.
+    Historical roles, in order: ax, ds, dx
+    -> ax, cx, di, dx."""
+    _o, _c = _abi_core(mem, arg_0, arg_1, arg_2)
+    return _o

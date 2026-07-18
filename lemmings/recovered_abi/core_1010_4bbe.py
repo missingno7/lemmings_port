@@ -12,12 +12,15 @@ core; dos_re.lift.abi_diff compares the two forms exactly.
 _PARITY = tuple((1 - bin(v).count('1') % 2) == 1 for v in range(256))
 
 
-def _abi_core(mem, *, ax=0, bx=0, ds=0, si=0):
+def _abi_core(mem, arg_0=0, arg_1=0, arg_2=0, arg_3=0):
+    ax = arg_0
+    bx = arg_1
+    ds = arg_2
+    si = arg_3
     _cost = 0
     cf = pf = af = zf = sf = of = df = intf = False
     _fmask = 0
     cs = 0x1010
-    _vs = []
     bb = 7
     _iters = 0
     while True:
@@ -190,11 +193,13 @@ def _abi_core(mem, *, ax=0, bx=0, ds=0, si=0):
             continue
         raise AssertionError('unreachable dispatch')
     _flags = ((0x1 if cf else 0) | (0x4 if pf else 0) | (0x10 if af else 0) | (0x40 if zf else 0) | (0x80 if sf else 0) | (0x800 if of else 0) | (0x400 if df else 0) | (0x200 if intf else 0)) & _fmask
-    return {'ax': ax & 0xFFFF, 'bx': bx & 0xFFFF}, {'flags': _flags, 'fmask': _fmask, 'cost': _cost}
+    return (ax & 0xFFFF, bx & 0xFFFF), {'flags': _flags, 'fmask': _fmask, 'cost': _cost}
 
 
-def abi_1010_4bbe(mem, *, ax=0, bx=0, ds=0, si=0):
+def abi_1010_4bbe(mem, arg_0=0, arg_1=0, arg_2=0, arg_3=0):
     """Public ABI-recovered entry [1010:4BBE]: semantic contract only.
-    Returns (ax, bx)."""
-    _o, _c = _abi_core(mem, ax=ax, bx=bx, ds=ds, si=si)
-    return (_o['ax'], _o['bx'])
+    Parameters are positional and anonymous; returns 2 values.
+    Historical roles, in order: ax, bx, ds, si
+    -> ax, bx."""
+    _o, _c = _abi_core(mem, arg_0, arg_1, arg_2, arg_3)
+    return _o

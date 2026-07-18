@@ -12,7 +12,14 @@ core; dos_re.lift.abi_diff compares the two forms exactly.
 _PARITY = tuple((1 - bin(v).count('1') % 2) == 1 for v in range(256))
 
 
-def _abi_core(mem, plat, *, _base=0, _flags_in=2, bp=0, bx=0, cx=0, di=0, ds=0, es=0, si=0):
+def _abi_core(mem, plat, arg_0=0, arg_1=0, arg_2=0, arg_3=0, arg_4=0, arg_5=0, arg_6=0, *, _base=0, _flags_in=2):
+    bp = arg_0
+    bx = arg_1
+    cx = arg_2
+    di = arg_3
+    ds = arg_4
+    es = arg_5
+    si = arg_6
     _cost = 0
     cf = pf = af = zf = sf = of = df = intf = False
     af = (_flags_in & 0x10) != 0
@@ -25,7 +32,6 @@ def _abi_core(mem, plat, *, _base=0, _flags_in=2, bp=0, bx=0, cx=0, di=0, ds=0, 
     zf = (_flags_in & 0x40) != 0
     _fmask = 0
     cs = 0x1010
-    _vs = []
     bb = 0
     _iters = 0
     while True:
@@ -34,10 +40,10 @@ def _abi_core(mem, plat, *, _base=0, _flags_in=2, bp=0, bx=0, cx=0, di=0, ds=0, 
             raise RuntimeError('CPUless dispatch spin in 1010:1644 (block %d, cost %d): loop exceeded 20000000 iterations -- an unbounded wait (interrupt-updated flag, or a wrong port after a state divergence)' % (bb, _cost))
         if bb == 0:  # 1010:1644
             intf = False
-            _vs.append(ds & 0xFFFF)
+            _slot_0 = ds & 0xFFFF
             ax = 0x2508
-            _vs.append(cs & 0xFFFF)
-            ds = _vs.pop()
+            _slot_1 = cs & 0xFFFF
+            ds = _slot_1
             dx = 0x17C7
             _ib = {'ax': ax, 'bx': bx, 'cx': cx, 'dx': dx, 'si': si, 'di': di, 'bp': bp, 'ds': ds, 'es': es, '_flags': ((0x1 if cf else 0) | (0x4 if pf else 0) | (0x10 if af else 0) | (0x40 if zf else 0) | (0x80 if sf else 0) | (0x800 if of else 0) | (0x400 if df else 0) | (0x200 if intf else 0))}
             _ir = plat.intr(0x21, _ib, _base + _cost + 6)
@@ -60,8 +66,8 @@ def _abi_core(mem, plat, *, _base=0, _flags_in=2, bp=0, bx=0, cx=0, di=0, ds=0, 
             intf = (_if & 0x200) != 0
             df = (_if & 0x400) != 0
             _fmask |= 0xED5
-            ds = _vs.pop()
-            _vs.append(ds & 0xFFFF)
+            ds = _slot_0
+            _slot_0 = ds & 0xFFFF
             ax = 0x1852
             ds = ax
             ax = 0x2560
@@ -87,7 +93,7 @@ def _abi_core(mem, plat, *, _base=0, _flags_in=2, bp=0, bx=0, cx=0, di=0, ds=0, 
             intf = (_if & 0x200) != 0
             df = (_if & 0x400) != 0
             _fmask |= 0xED5
-            ds = _vs.pop()
+            ds = _slot_0
             dx = mem.rw(ds, 0x1FDA)
             _a = (dx & 0xFF)
             _b = 0x6
@@ -185,11 +191,13 @@ def _abi_core(mem, plat, *, _base=0, _flags_in=2, bp=0, bx=0, cx=0, di=0, ds=0, 
             break
         raise AssertionError('unreachable dispatch')
     _flags = ((0x1 if cf else 0) | (0x4 if pf else 0) | (0x10 if af else 0) | (0x40 if zf else 0) | (0x80 if sf else 0) | (0x800 if of else 0) | (0x400 if df else 0) | (0x200 if intf else 0)) & _fmask
-    return {'ax': ax & 0xFFFF, 'bp': bp & 0xFFFF, 'bx': bx & 0xFFFF, 'cx': cx & 0xFFFF, 'di': di & 0xFFFF, 'ds': ds & 0xFFFF, 'dx': dx & 0xFFFF, 'es': es & 0xFFFF, 'si': si & 0xFFFF}, {'flags': _flags, 'fmask': _fmask, 'cost': _cost}
+    return (ax & 0xFFFF, bp & 0xFFFF, bx & 0xFFFF, cx & 0xFFFF, di & 0xFFFF, ds & 0xFFFF, dx & 0xFFFF, es & 0xFFFF, si & 0xFFFF), {'flags': _flags, 'fmask': _fmask, 'cost': _cost}
 
 
-def abi_1010_1644(mem, plat, *, _flags_in=2, bp=0, bx=0, cx=0, di=0, ds=0, es=0, si=0):
+def abi_1010_1644(mem, plat, arg_0=0, arg_1=0, arg_2=0, arg_3=0, arg_4=0, arg_5=0, arg_6=0, *, _flags_in=2):
     """Public ABI-recovered entry [1010:1644]: semantic contract only.
-    Returns (ax, bp, bx, cx, di, ds, dx, es, si)."""
-    _o, _c = _abi_core(mem, plat, _flags_in=_flags_in, bp=bp, bx=bx, cx=cx, di=di, ds=ds, es=es, si=si)
-    return (_o['ax'], _o['bp'], _o['bx'], _o['cx'], _o['di'], _o['ds'], _o['dx'], _o['es'], _o['si'])
+    Parameters are positional and anonymous; returns 9 values.
+    Historical roles, in order: bp, bx, cx, di, ds, es, si
+    -> ax, bp, bx, cx, di, ds, dx, es, si."""
+    _o, _c = _abi_core(mem, plat, arg_0, arg_1, arg_2, arg_3, arg_4, arg_5, arg_6, _flags_in=_flags_in)
+    return _o

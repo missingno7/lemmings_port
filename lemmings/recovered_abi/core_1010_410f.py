@@ -12,13 +12,14 @@ core; dos_re.lift.abi_diff compares the two forms exactly.
 _PARITY = tuple((1 - bin(v).count('1') % 2) == 1 for v in range(256))
 
 
-def _abi_core(mem, *, _df=0, ax=0, ds=0):
+def _abi_core(mem, arg_0=0, arg_1=0, *, _df=0):
+    ax = arg_0
+    ds = arg_1
     _cost = 0
     cf = pf = af = zf = sf = of = df = intf = False
     df = _df != 0    # caller DF (hidden compat input)
     _fmask = 0
     cs = 0x1010
-    _vs = []
     bb = 0
     _iters = 0
     while True:
@@ -26,8 +27,8 @@ def _abi_core(mem, *, _df=0, ax=0, ds=0):
         if _iters > 20000000:
             raise RuntimeError('CPUless dispatch spin in 1010:410F (block %d, cost %d): loop exceeded 20000000 iterations -- an unbounded wait (interrupt-updated flag, or a wrong port after a state divergence)' % (bb, _cost))
         if bb == 0:  # 1010:410F
-            _vs.append(ds & 0xFFFF)
-            es = _vs.pop()
+            _slot_0 = ds & 0xFFFF
+            es = _slot_0
             _a = ax
             _b = ax
             _t = _a ^ _b
@@ -140,11 +141,13 @@ def _abi_core(mem, *, _df=0, ax=0, ds=0):
             break
         raise AssertionError('unreachable dispatch')
     _flags = ((0x1 if cf else 0) | (0x4 if pf else 0) | (0x10 if af else 0) | (0x40 if zf else 0) | (0x80 if sf else 0) | (0x800 if of else 0) | (0x400 if df else 0) | (0x200 if intf else 0)) & _fmask
-    return {'ax': ax & 0xFFFF, 'bx': bx & 0xFFFF, 'cx': cx & 0xFFFF, 'di': di & 0xFFFF, 'es': es & 0xFFFF}, {'flags': _flags, 'fmask': _fmask, 'cost': _cost}
+    return (ax & 0xFFFF, bx & 0xFFFF, cx & 0xFFFF, di & 0xFFFF, es & 0xFFFF), {'flags': _flags, 'fmask': _fmask, 'cost': _cost}
 
 
-def abi_1010_410f(mem, *, _df=0, ax=0, ds=0):
+def abi_1010_410f(mem, arg_0=0, arg_1=0, *, _df=0):
     """Public ABI-recovered entry [1010:410F]: semantic contract only.
-    Returns (ax, bx, cx, di, es)."""
-    _o, _c = _abi_core(mem, _df=_df, ax=ax, ds=ds)
-    return (_o['ax'], _o['bx'], _o['cx'], _o['di'], _o['es'])
+    Parameters are positional and anonymous; returns 5 values.
+    Historical roles, in order: ax, ds
+    -> ax, bx, cx, di, es."""
+    _o, _c = _abi_core(mem, arg_0, arg_1, _df=_df)
+    return _o

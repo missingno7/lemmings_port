@@ -12,12 +12,13 @@ core; dos_re.lift.abi_diff compares the two forms exactly.
 _PARITY = tuple((1 - bin(v).count('1') % 2) == 1 for v in range(256))
 
 
-def _abi_core(mem, plat, *, _base=0, cx=0, es=0):
+def _abi_core(mem, plat, arg_0=0, arg_1=0, *, _base=0):
+    cx = arg_0
+    es = arg_1
     _cost = 0
     cf = pf = af = zf = sf = of = df = intf = False
     _fmask = 0
     cs = 0x1010
-    _vs = []
     bb = 0
     _iters = 0
     while True:
@@ -26,7 +27,7 @@ def _abi_core(mem, plat, *, _base=0, cx=0, es=0):
             raise RuntimeError('CPUless dispatch spin in 1010:587F (block %d, cost %d): loop exceeded 20000000 iterations -- an unbounded wait (interrupt-updated flag, or a wrong port after a state divergence)' % (bb, _cost))
         if bb == 0:  # 1010:587F
             intf = False
-            _vs.append(cx & 0xFFFF)
+            _slot_0 = cx & 0xFFFF
             cx = (es) & 0xFFFF
             ax = 0x244E
             es = ax
@@ -67,18 +68,20 @@ def _abi_core(mem, plat, *, _base=0, cx=0, es=0):
             ax = (ax & 0xFF00) | ((0x4) & 0xFF)
             plat.outp(dx, ax, 2, _base + _cost + 33)
             es = cx
-            cx = _vs.pop()
+            cx = _slot_0
             intf = True
             _cost += 38
             _fmask |= 0x1 | 0x200 | 0x800 | 0x4 | 0x80 | 0x40
             break
         raise AssertionError('unreachable dispatch')
     _flags = ((0x1 if cf else 0) | (0x4 if pf else 0) | (0x10 if af else 0) | (0x40 if zf else 0) | (0x80 if sf else 0) | (0x800 if of else 0) | (0x400 if df else 0) | (0x200 if intf else 0)) & _fmask
-    return {'ax': ax & 0xFFFF, 'cx': cx & 0xFFFF, 'dx': dx & 0xFFFF, 'es': es & 0xFFFF}, {'flags': _flags, 'fmask': _fmask, 'cost': _cost}
+    return (ax & 0xFFFF, cx & 0xFFFF, dx & 0xFFFF, es & 0xFFFF), {'flags': _flags, 'fmask': _fmask, 'cost': _cost}
 
 
-def abi_1010_587f(mem, plat, *, cx=0, es=0):
+def abi_1010_587f(mem, plat, arg_0=0, arg_1=0):
     """Public ABI-recovered entry [1010:587F]: semantic contract only.
-    Returns (ax, cx, dx, es)."""
-    _o, _c = _abi_core(mem, plat, cx=cx, es=es)
-    return (_o['ax'], _o['cx'], _o['dx'], _o['es'])
+    Parameters are positional and anonymous; returns 4 values.
+    Historical roles, in order: cx, es
+    -> ax, cx, dx, es."""
+    _o, _c = _abi_core(mem, plat, arg_0, arg_1)
+    return _o

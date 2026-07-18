@@ -12,13 +12,14 @@ core; dos_re.lift.abi_diff compares the two forms exactly.
 _PARITY = tuple((1 - bin(v).count('1') % 2) == 1 for v in range(256))
 
 
-def _abi_core(mem, plat, *, _base=0, _df=0, cx=0, ds=0):
+def _abi_core(mem, plat, arg_0=0, arg_1=0, *, _base=0, _df=0):
+    cx = arg_0
+    ds = arg_1
     _cost = 0
     cf = pf = af = zf = sf = of = df = intf = False
     df = _df != 0    # caller DF (hidden compat input)
     _fmask = 0
     cs = 0x1010
-    _vs = []
     bb = 0
     _iters = 0
     while True:
@@ -145,7 +146,7 @@ def _abi_core(mem, plat, *, _base=0, _df=0, cx=0, ds=0):
                     _fmask |= 0x800
                 dx = (_t) & 0xFFFF
             si = mem.rw(ds, 0x12)
-            _vs.append(dx & 0xFFFF)
+            _slot_0 = dx & 0xFFFF
             ax = si
             si = 0x2C
             _b = si
@@ -154,7 +155,7 @@ def _abi_core(mem, plat, *, _base=0, _df=0, cx=0, ds=0):
             dx = (_t >> 16) & 0xFFFF
             cf = of = dx != 0
             si = ax
-            dx = _vs.pop()
+            dx = _slot_0
             _a = si
             _b = dx
             _t = _a + _b
@@ -177,8 +178,8 @@ def _abi_core(mem, plat, *, _base=0, _df=0, cx=0, ds=0):
             si = _t & 0xFFFF
             mem.ww(ds, 0xC, (si) & 0xFFFF)
             di = mem.rw(ds, 0x8)
-            _vs.append(es & 0xFFFF)
-            ds = _vs.pop()
+            _slot_0 = es & 0xFFFF
+            ds = _slot_0
             cx = 0x10
             _cost += 21
             _fmask |= 0x10 | 0x1 | 0x800 | 0x4 | 0x80 | 0x40
@@ -223,11 +224,13 @@ def _abi_core(mem, plat, *, _base=0, _df=0, cx=0, ds=0):
             break
         raise AssertionError('unreachable dispatch')
     _flags = ((0x1 if cf else 0) | (0x4 if pf else 0) | (0x10 if af else 0) | (0x40 if zf else 0) | (0x80 if sf else 0) | (0x800 if of else 0) | (0x400 if df else 0) | (0x200 if intf else 0)) & _fmask
-    return {'cx': cx & 0xFFFF, 'ds': ds & 0xFFFF}, {'flags': _flags, 'fmask': _fmask, 'cost': _cost}
+    return (cx & 0xFFFF, ds & 0xFFFF), {'flags': _flags, 'fmask': _fmask, 'cost': _cost}
 
 
-def abi_1010_715f(mem, plat, *, _df=0, cx=0, ds=0):
+def abi_1010_715f(mem, plat, arg_0=0, arg_1=0, *, _df=0):
     """Public ABI-recovered entry [1010:715F]: semantic contract only.
-    Returns (cx, ds)."""
-    _o, _c = _abi_core(mem, plat, _df=_df, cx=cx, ds=ds)
-    return (_o['cx'], _o['ds'])
+    Parameters are positional and anonymous; returns 2 values.
+    Historical roles, in order: cx, ds
+    -> cx, ds."""
+    _o, _c = _abi_core(mem, plat, arg_0, arg_1, _df=_df)
+    return _o

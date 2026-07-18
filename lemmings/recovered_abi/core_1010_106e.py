@@ -15,7 +15,15 @@ from lemmings.recovered_abi.core_1010_1550 import _abi_core as _core_1010_1550
 _PARITY = tuple((1 - bin(v).count('1') % 2) == 1 for v in range(256))
 
 
-def _abi_core(mem, plat, *, _base=0, _flags_in=2, bp=0, bx=0, cx=0, di=0, ds=0, dx=0, es=0, si=0):
+def _abi_core(mem, plat, arg_0=0, arg_1=0, arg_2=0, arg_3=0, arg_4=0, arg_5=0, arg_6=0, arg_7=0, *, _base=0, _flags_in=2):
+    bp = arg_0
+    bx = arg_1
+    cx = arg_2
+    di = arg_3
+    ds = arg_4
+    dx = arg_5
+    es = arg_6
+    si = arg_7
     _cost = 0
     cf = pf = af = zf = sf = of = df = intf = False
     af = (_flags_in & 0x10) != 0
@@ -28,7 +36,6 @@ def _abi_core(mem, plat, *, _base=0, _flags_in=2, bp=0, bx=0, cx=0, di=0, ds=0, 
     zf = (_flags_in & 0x40) != 0
     _fmask = 0
     cs = 0x1010
-    _vs = []
     bb = 0
     _iters = 0
     while True:
@@ -160,16 +167,16 @@ def _abi_core(mem, plat, *, _base=0, _flags_in=2, bp=0, bx=0, cx=0, di=0, ds=0, 
             continue
         if bb == 9:  # 1010:10A3
             bx = 0x2260 & 0xFFFF
-            _o, _c = _core_1010_1218(mem, plat, _base=_base + _cost + 1, _flags_in=((_flags_in & ~_fmask) | (((0x1 if cf else 0) | (0x4 if pf else 0) | (0x10 if af else 0) | (0x40 if zf else 0) | (0x80 if sf else 0) | (0x800 if of else 0) | (0x400 if df else 0) | (0x200 if intf else 0)) & _fmask)), ax=ax, bp=bp, bx=bx, cx=cx, di=di, ds=ds, dx=dx, es=es, si=si)
-            ax = _o['ax']
-            bp = _o['bp']
-            bx = _o['bx']
-            cx = _o['cx']
-            di = _o['di']
-            ds = _o['ds']
-            dx = _o['dx']
-            es = _o['es']
-            si = _o['si']
+            _o, _c = _core_1010_1218(mem, plat, ax, bp, bx, cx, di, ds, dx, es, si, _base=_base + _cost + 2, _flags_in=((_flags_in & ~_fmask) | (((0x1 if cf else 0) | (0x4 if pf else 0) | (0x10 if af else 0) | (0x40 if zf else 0) | (0x80 if sf else 0) | (0x800 if of else 0) | (0x400 if df else 0) | (0x200 if intf else 0)) & _fmask)))
+            ax = _o[0]
+            bp = _o[1]
+            bx = _o[2]
+            cx = _o[3]
+            di = _o[4]
+            ds = _o[5]
+            dx = _o[6]
+            es = _o[7]
+            si = _o[8]
             _gm = _c['fmask']
             if _gm:
                 _gf = _c['flags']
@@ -201,16 +208,16 @@ def _abi_core(mem, plat, *, _base=0, _flags_in=2, bp=0, bx=0, cx=0, di=0, ds=0, 
             continue
         if bb == 10:  # 1010:10B2
             bx = 0x22E1
-            _o, _c = _core_1010_1218(mem, plat, _base=_base + _cost + 1, _flags_in=((_flags_in & ~_fmask) | (((0x1 if cf else 0) | (0x4 if pf else 0) | (0x10 if af else 0) | (0x40 if zf else 0) | (0x80 if sf else 0) | (0x800 if of else 0) | (0x400 if df else 0) | (0x200 if intf else 0)) & _fmask)), ax=ax, bp=bp, bx=bx, cx=cx, di=di, ds=ds, dx=dx, es=es, si=si)
-            ax = _o['ax']
-            bp = _o['bp']
-            bx = _o['bx']
-            cx = _o['cx']
-            di = _o['di']
-            ds = _o['ds']
-            dx = _o['dx']
-            es = _o['es']
-            si = _o['si']
+            _o, _c = _core_1010_1218(mem, plat, ax, bp, bx, cx, di, ds, dx, es, si, _base=_base + _cost + 2, _flags_in=((_flags_in & ~_fmask) | (((0x1 if cf else 0) | (0x4 if pf else 0) | (0x10 if af else 0) | (0x40 if zf else 0) | (0x80 if sf else 0) | (0x800 if of else 0) | (0x400 if df else 0) | (0x200 if intf else 0)) & _fmask)))
+            ax = _o[0]
+            bp = _o[1]
+            bx = _o[2]
+            cx = _o[3]
+            di = _o[4]
+            ds = _o[5]
+            dx = _o[6]
+            es = _o[7]
+            si = _o[8]
             _gm = _c['fmask']
             if _gm:
                 _gf = _c['flags']
@@ -444,16 +451,16 @@ def _abi_core(mem, plat, *, _base=0, _flags_in=2, bp=0, bx=0, cx=0, di=0, ds=0, 
             df = (_if & 0x400) != 0
             _fmask |= 0xED5
             bx = 0x2384
-            _o, _c = _core_1010_1218(mem, plat, _base=_base + _cost + 6, _flags_in=((_flags_in & ~_fmask) | (((0x1 if cf else 0) | (0x4 if pf else 0) | (0x10 if af else 0) | (0x40 if zf else 0) | (0x80 if sf else 0) | (0x800 if of else 0) | (0x400 if df else 0) | (0x200 if intf else 0)) & _fmask)), ax=ax, bp=bp, bx=bx, cx=cx, di=di, ds=ds, dx=dx, es=es, si=si)
-            ax = _o['ax']
-            bp = _o['bp']
-            bx = _o['bx']
-            cx = _o['cx']
-            di = _o['di']
-            ds = _o['ds']
-            dx = _o['dx']
-            es = _o['es']
-            si = _o['si']
+            _o, _c = _core_1010_1218(mem, plat, ax, bp, bx, cx, di, ds, dx, es, si, _base=_base + _cost + 7, _flags_in=((_flags_in & ~_fmask) | (((0x1 if cf else 0) | (0x4 if pf else 0) | (0x10 if af else 0) | (0x40 if zf else 0) | (0x80 if sf else 0) | (0x800 if of else 0) | (0x400 if df else 0) | (0x200 if intf else 0)) & _fmask)))
+            ax = _o[0]
+            bp = _o[1]
+            bx = _o[2]
+            cx = _o[3]
+            di = _o[4]
+            ds = _o[5]
+            dx = _o[6]
+            es = _o[7]
+            si = _o[8]
             _gm = _c['fmask']
             if _gm:
                 _gf = _c['flags']
@@ -481,9 +488,9 @@ def _abi_core(mem, plat, *, _base=0, _flags_in=2, bp=0, bx=0, cx=0, di=0, ds=0, 
             bb = 23
             continue
         if bb == 23:  # 1010:1110
-            _o, _c = _core_1010_1550(mem, plat, _base=_base + _cost, ax=ax, ds=ds)
-            ax = _o['ax']
-            dx = _o['dx']
+            _o, _c = _core_1010_1550(mem, plat, ax, ds, _base=_base + _cost + 1)
+            ax = _o[0]
+            dx = _o[1]
             _gm = _c['fmask']
             if _gm:
                 _gf = _c['flags']
@@ -497,7 +504,7 @@ def _abi_core(mem, plat, *, _base=0, _flags_in=2, bp=0, bx=0, cx=0, di=0, ds=0, 
                 if _gm & 0x400: df = (_gf & 0x400) != 0
                 _fmask |= _gm
             _cost += _c['cost']
-            _vs.append(bx & 0xFFFF)
+            _slot_0 = bx & 0xFFFF
             ax = (ax & 0x00FF) | (((0x7) & 0xFF) << 8)
             _ib = {'ax': ax, 'bx': bx, 'cx': cx, 'dx': dx, 'si': si, 'di': di, 'bp': bp, 'ds': ds, 'es': es, '_flags': ((0x1 if cf else 0) | (0x4 if pf else 0) | (0x10 if af else 0) | (0x40 if zf else 0) | (0x80 if sf else 0) | (0x800 if of else 0) | (0x400 if df else 0) | (0x200 if intf else 0))}
             _ir = plat.intr(0x21, _ib, _base + _cost + 3)
@@ -520,7 +527,7 @@ def _abi_core(mem, plat, *, _base=0, _flags_in=2, bp=0, bx=0, cx=0, di=0, ds=0, 
             intf = (_if & 0x200) != 0
             df = (_if & 0x400) != 0
             _fmask |= 0xED5
-            bx = _vs.pop()
+            bx = _slot_0
             _a = (ax & 0xFF)
             _b = (ax & 0xFF)
             _t = _a & _b
@@ -537,7 +544,7 @@ def _abi_core(mem, plat, *, _base=0, _flags_in=2, bp=0, bx=0, cx=0, di=0, ds=0, 
             bb = 24
             continue
         if bb == 24:  # 1010:111D
-            _vs.append(bx & 0xFFFF)
+            _slot_0 = bx & 0xFFFF
             ax = (ax & 0x00FF) | (((0x7) & 0xFF) << 8)
             _ib = {'ax': ax, 'bx': bx, 'cx': cx, 'dx': dx, 'si': si, 'di': di, 'bp': bp, 'ds': ds, 'es': es, '_flags': ((0x1 if cf else 0) | (0x4 if pf else 0) | (0x10 if af else 0) | (0x40 if zf else 0) | (0x80 if sf else 0) | (0x800 if of else 0) | (0x400 if df else 0) | (0x200 if intf else 0))}
             _ir = plat.intr(0x21, _ib, _base + _cost + 2)
@@ -560,7 +567,7 @@ def _abi_core(mem, plat, *, _base=0, _flags_in=2, bp=0, bx=0, cx=0, di=0, ds=0, 
             intf = (_if & 0x200) != 0
             df = (_if & 0x400) != 0
             _fmask |= 0xED5
-            bx = _vs.pop()
+            bx = _slot_0
             _a = (ax & 0xFF)
             _b = 0x48
             _t = _a - _b
@@ -887,8 +894,8 @@ def _abi_core(mem, plat, *, _base=0, _flags_in=2, bp=0, bx=0, cx=0, di=0, ds=0, 
             mem.ww(ds, ((di) & 0xFFFF), (0x2020) & 0xFFFF)
             mem.ww(ds, ((si) & 0xFFFF), (0x3E2D) & 0xFFFF)
             di = si
-            _vs.append(di & 0xFFFF)
-            _vs.append(bx & 0xFFFF)
+            _slot_0 = di & 0xFFFF
+            _slot_1 = bx & 0xFFFF
             ax = (ax & 0x00FF) | (((0xF) & 0xFF) << 8)
             _ib = {'ax': ax, 'bx': bx, 'cx': cx, 'dx': dx, 'si': si, 'di': di, 'bp': bp, 'ds': ds, 'es': es, '_flags': ((0x1 if cf else 0) | (0x4 if pf else 0) | (0x10 if af else 0) | (0x40 if zf else 0) | (0x80 if sf else 0) | (0x800 if of else 0) | (0x400 if df else 0) | (0x200 if intf else 0))}
             _ir = plat.intr(0x10, _ib, _base + _cost + 6)
@@ -935,16 +942,16 @@ def _abi_core(mem, plat, *, _base=0, _flags_in=2, bp=0, bx=0, cx=0, di=0, ds=0, 
             df = (_if & 0x400) != 0
             _fmask |= 0xED5
             bx = 0x2384 & 0xFFFF
-            _o, _c = _core_1010_1218(mem, plat, _base=_base + _cost + 11, _flags_in=((_flags_in & ~_fmask) | (((0x1 if cf else 0) | (0x4 if pf else 0) | (0x10 if af else 0) | (0x40 if zf else 0) | (0x80 if sf else 0) | (0x800 if of else 0) | (0x400 if df else 0) | (0x200 if intf else 0)) & _fmask)), ax=ax, bp=bp, bx=bx, cx=cx, di=di, ds=ds, dx=dx, es=es, si=si)
-            ax = _o['ax']
-            bp = _o['bp']
-            bx = _o['bx']
-            cx = _o['cx']
-            di = _o['di']
-            ds = _o['ds']
-            dx = _o['dx']
-            es = _o['es']
-            si = _o['si']
+            _o, _c = _core_1010_1218(mem, plat, ax, bp, bx, cx, di, ds, dx, es, si, _base=_base + _cost + 12, _flags_in=((_flags_in & ~_fmask) | (((0x1 if cf else 0) | (0x4 if pf else 0) | (0x10 if af else 0) | (0x40 if zf else 0) | (0x80 if sf else 0) | (0x800 if of else 0) | (0x400 if df else 0) | (0x200 if intf else 0)) & _fmask)))
+            ax = _o[0]
+            bp = _o[1]
+            bx = _o[2]
+            cx = _o[3]
+            di = _o[4]
+            ds = _o[5]
+            dx = _o[6]
+            es = _o[7]
+            si = _o[8]
             _gm = _c['fmask']
             if _gm:
                 _gf = _c['flags']
@@ -958,8 +965,8 @@ def _abi_core(mem, plat, *, _base=0, _flags_in=2, bp=0, bx=0, cx=0, di=0, ds=0, 
                 if _gm & 0x400: df = (_gf & 0x400) != 0
                 _fmask |= _gm
             _cost += _c['cost']
-            bx = _vs.pop()
-            di = _vs.pop()
+            bx = _slot_1
+            di = _slot_0
             _cost += 15
             break
         if bb == 49:  # 1010:11B5
@@ -1039,16 +1046,16 @@ def _abi_core(mem, plat, *, _base=0, _flags_in=2, bp=0, bx=0, cx=0, di=0, ds=0, 
             bb = 54
             continue
         if bb == 54:  # 1010:11DC
-            _o, _c = _core_1010_1194(mem, plat, _base=_base + _cost, _flags_in=((_flags_in & ~_fmask) | (((0x1 if cf else 0) | (0x4 if pf else 0) | (0x10 if af else 0) | (0x40 if zf else 0) | (0x80 if sf else 0) | (0x800 if of else 0) | (0x400 if df else 0) | (0x200 if intf else 0)) & _fmask)), ax=ax, bp=bp, bx=bx, cx=cx, di=di, ds=ds, dx=dx, es=es, si=si)
-            ax = _o['ax']
-            bp = _o['bp']
-            bx = _o['bx']
-            cx = _o['cx']
-            di = _o['di']
-            ds = _o['ds']
-            dx = _o['dx']
-            es = _o['es']
-            si = _o['si']
+            _o, _c = _core_1010_1194(mem, plat, ax, bp, bx, cx, di, ds, dx, es, si, _base=_base + _cost + 1, _flags_in=((_flags_in & ~_fmask) | (((0x1 if cf else 0) | (0x4 if pf else 0) | (0x10 if af else 0) | (0x40 if zf else 0) | (0x80 if sf else 0) | (0x800 if of else 0) | (0x400 if df else 0) | (0x200 if intf else 0)) & _fmask)))
+            ax = _o[0]
+            bp = _o[1]
+            bx = _o[2]
+            cx = _o[3]
+            di = _o[4]
+            ds = _o[5]
+            dx = _o[6]
+            es = _o[7]
+            si = _o[8]
             _gm = _c['fmask']
             if _gm:
                 _gf = _c['flags']
@@ -1086,16 +1093,16 @@ def _abi_core(mem, plat, *, _base=0, _flags_in=2, bp=0, bx=0, cx=0, di=0, ds=0, 
             continue
         if bb == 58:  # 1010:120C
             si = 0x248A & 0xFFFF
-            _o, _c = _core_1010_1194(mem, plat, _base=_base + _cost + 1, _flags_in=((_flags_in & ~_fmask) | (((0x1 if cf else 0) | (0x4 if pf else 0) | (0x10 if af else 0) | (0x40 if zf else 0) | (0x80 if sf else 0) | (0x800 if of else 0) | (0x400 if df else 0) | (0x200 if intf else 0)) & _fmask)), ax=ax, bp=bp, bx=bx, cx=cx, di=di, ds=ds, dx=dx, es=es, si=si)
-            ax = _o['ax']
-            bp = _o['bp']
-            bx = _o['bx']
-            cx = _o['cx']
-            di = _o['di']
-            ds = _o['ds']
-            dx = _o['dx']
-            es = _o['es']
-            si = _o['si']
+            _o, _c = _core_1010_1194(mem, plat, ax, bp, bx, cx, di, ds, dx, es, si, _base=_base + _cost + 2, _flags_in=((_flags_in & ~_fmask) | (((0x1 if cf else 0) | (0x4 if pf else 0) | (0x10 if af else 0) | (0x40 if zf else 0) | (0x80 if sf else 0) | (0x800 if of else 0) | (0x400 if df else 0) | (0x200 if intf else 0)) & _fmask)))
+            ax = _o[0]
+            bp = _o[1]
+            bx = _o[2]
+            cx = _o[3]
+            di = _o[4]
+            ds = _o[5]
+            dx = _o[6]
+            es = _o[7]
+            si = _o[8]
             _gm = _c['fmask']
             if _gm:
                 _gf = _c['flags']
@@ -1160,7 +1167,7 @@ def _abi_core(mem, plat, *, _base=0, _flags_in=2, bp=0, bx=0, cx=0, di=0, ds=0, 
             bb = 60
             continue
         if bb == 60:  # 1010:121F
-            _vs.append(bx & 0xFFFF)
+            _slot_0 = bx & 0xFFFF
             ax = (ax & 0x00FF) | (((0x2) & 0xFF) << 8)
             _ib = {'ax': ax, 'bx': bx, 'cx': cx, 'dx': dx, 'si': si, 'di': di, 'bp': bp, 'ds': ds, 'es': es, '_flags': ((0x1 if cf else 0) | (0x4 if pf else 0) | (0x10 if af else 0) | (0x40 if zf else 0) | (0x80 if sf else 0) | (0x800 if of else 0) | (0x400 if df else 0) | (0x200 if intf else 0))}
             _ir = plat.intr(0x21, _ib, _base + _cost + 2)
@@ -1183,7 +1190,7 @@ def _abi_core(mem, plat, *, _base=0, _flags_in=2, bp=0, bx=0, cx=0, di=0, ds=0, 
             intf = (_if & 0x200) != 0
             df = (_if & 0x400) != 0
             _fmask |= 0xED5
-            bx = _vs.pop()
+            bx = _slot_0
             _cost += 5
             bb = 59
             continue
@@ -1192,11 +1199,13 @@ def _abi_core(mem, plat, *, _base=0, _flags_in=2, bp=0, bx=0, cx=0, di=0, ds=0, 
             break
         raise AssertionError('unreachable dispatch')
     _flags = ((0x1 if cf else 0) | (0x4 if pf else 0) | (0x10 if af else 0) | (0x40 if zf else 0) | (0x80 if sf else 0) | (0x800 if of else 0) | (0x400 if df else 0) | (0x200 if intf else 0)) & _fmask
-    return {'bp': bp & 0xFFFF, 'bx': bx & 0xFFFF, 'cx': cx & 0xFFFF, 'di': di & 0xFFFF, 'ds': ds & 0xFFFF, 'dx': dx & 0xFFFF, 'es': es & 0xFFFF, 'si': si & 0xFFFF}, {'flags': _flags, 'fmask': _fmask, 'cost': _cost}
+    return (bp & 0xFFFF, bx & 0xFFFF, cx & 0xFFFF, di & 0xFFFF, ds & 0xFFFF, dx & 0xFFFF, es & 0xFFFF, si & 0xFFFF), {'flags': _flags, 'fmask': _fmask, 'cost': _cost}
 
 
-def abi_1010_106e(mem, plat, *, _flags_in=2, bp=0, bx=0, cx=0, di=0, ds=0, dx=0, es=0, si=0):
+def abi_1010_106e(mem, plat, arg_0=0, arg_1=0, arg_2=0, arg_3=0, arg_4=0, arg_5=0, arg_6=0, arg_7=0, *, _flags_in=2):
     """Public ABI-recovered entry [1010:106E]: semantic contract only.
-    Returns (bp, bx, cx, di, ds, dx, es, si)."""
-    _o, _c = _abi_core(mem, plat, _flags_in=_flags_in, bp=bp, bx=bx, cx=cx, di=di, ds=ds, dx=dx, es=es, si=si)
-    return (_o['bp'], _o['bx'], _o['cx'], _o['di'], _o['ds'], _o['dx'], _o['es'], _o['si'])
+    Parameters are positional and anonymous; returns 8 values.
+    Historical roles, in order: bp, bx, cx, di, ds, dx, es, si
+    -> bp, bx, cx, di, ds, dx, es, si."""
+    _o, _c = _abi_core(mem, plat, arg_0, arg_1, arg_2, arg_3, arg_4, arg_5, arg_6, arg_7, _flags_in=_flags_in)
+    return _o

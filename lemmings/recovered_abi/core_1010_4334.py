@@ -13,12 +13,19 @@ from lemmings.recovered_abi.core_1010_4386 import _abi_core as _core_1010_4386
 _PARITY = tuple((1 - bin(v).count('1') % 2) == 1 for v in range(256))
 
 
-def _abi_core(mem, plat, *, _base=0, ax=0, bp=0, bx=0, cx=0, di=0, ds=0, dx=0, si=0):
+def _abi_core(mem, plat, arg_0=0, arg_1=0, arg_2=0, arg_3=0, arg_4=0, arg_5=0, arg_6=0, arg_7=0, *, _base=0):
+    ax = arg_0
+    bp = arg_1
+    bx = arg_2
+    cx = arg_3
+    di = arg_4
+    ds = arg_5
+    dx = arg_6
+    si = arg_7
     _cost = 0
     cf = pf = af = zf = sf = of = df = intf = False
     _fmask = 0
     cs = 0x1010
-    _vs = []
     bb = 0
     _iters = 0
     while True:
@@ -44,13 +51,13 @@ def _abi_core(mem, plat, *, _base=0, ax=0, bp=0, bx=0, cx=0, di=0, ds=0, dx=0, s
             bb = 1
             continue
         if bb == 1:  # 1010:433E
-            _o, _c = _core_1010_4386(mem, plat, _base=_base + _cost, ax=ax, bx=bx, cx=cx, di=di, ds=ds, si=si)
-            ax = _o['ax']
-            bp = _o['bp']
-            bx = _o['bx']
-            cx = _o['cx']
-            di = _o['di']
-            si = _o['si']
+            _o, _c = _core_1010_4386(mem, plat, ax, bx, cx, di, ds, si, _base=_base + _cost + 1)
+            ax = _o[0]
+            bp = _o[1]
+            bx = _o[2]
+            cx = _o[3]
+            di = _o[4]
+            si = _o[5]
             _gm = _c['fmask']
             if _gm:
                 _gf = _c['flags']
@@ -141,11 +148,13 @@ def _abi_core(mem, plat, *, _base=0, ax=0, bp=0, bx=0, cx=0, di=0, ds=0, dx=0, s
             break
         raise AssertionError('unreachable dispatch')
     _flags = ((0x1 if cf else 0) | (0x4 if pf else 0) | (0x10 if af else 0) | (0x40 if zf else 0) | (0x80 if sf else 0) | (0x800 if of else 0) | (0x400 if df else 0) | (0x200 if intf else 0)) & _fmask
-    return {'ax': ax & 0xFFFF, 'bp': bp & 0xFFFF, 'bx': bx & 0xFFFF, 'cx': cx & 0xFFFF, 'di': di & 0xFFFF, 'dx': dx & 0xFFFF}, {'flags': _flags, 'fmask': _fmask, 'cost': _cost}
+    return (ax & 0xFFFF, bp & 0xFFFF, bx & 0xFFFF, cx & 0xFFFF, di & 0xFFFF, dx & 0xFFFF), {'flags': _flags, 'fmask': _fmask, 'cost': _cost}
 
 
-def abi_1010_4334(mem, plat, *, ax=0, bp=0, bx=0, cx=0, di=0, ds=0, dx=0, si=0):
+def abi_1010_4334(mem, plat, arg_0=0, arg_1=0, arg_2=0, arg_3=0, arg_4=0, arg_5=0, arg_6=0, arg_7=0):
     """Public ABI-recovered entry [1010:4334]: semantic contract only.
-    Returns (ax, bp, bx, cx, di, dx)."""
-    _o, _c = _abi_core(mem, plat, ax=ax, bp=bp, bx=bx, cx=cx, di=di, ds=ds, dx=dx, si=si)
-    return (_o['ax'], _o['bp'], _o['bx'], _o['cx'], _o['di'], _o['dx'])
+    Parameters are positional and anonymous; returns 6 values.
+    Historical roles, in order: ax, bp, bx, cx, di, ds, dx, si
+    -> ax, bp, bx, cx, di, dx."""
+    _o, _c = _abi_core(mem, plat, arg_0, arg_1, arg_2, arg_3, arg_4, arg_5, arg_6, arg_7)
+    return _o

@@ -13,12 +13,14 @@ from lemmings.recovered_abi.core_2911_0559 import _abi_core as _core_2911_0559
 _PARITY = tuple((1 - bin(v).count('1') % 2) == 1 for v in range(256))
 
 
-def _abi_core(mem, plat, *, _base=0, di=0, ds=0, dx=0):
+def _abi_core(mem, plat, arg_0=0, arg_1=0, arg_2=0, *, _base=0):
+    di = arg_0
+    ds = arg_1
+    dx = arg_2
     _cost = 0
     cf = pf = af = zf = sf = of = df = intf = False
     _fmask = 0
     cs = 0x2911
-    _vs = []
     bb = 0
     _iters = 0
     while True:
@@ -27,9 +29,9 @@ def _abi_core(mem, plat, *, _base=0, di=0, ds=0, dx=0):
             raise RuntimeError('CPUless dispatch spin in 2911:043A (block %d, cost %d): loop exceeded 20000000 iterations -- an unbounded wait (interrupt-updated flag, or a wrong port after a state divergence)' % (bb, _cost))
         if bb == 0:  # 2911:043A
             ax = mem.rw(ds, ((di + 8) & 0xFFFF))
-            _o, _c = _core_2911_0559(mem, plat, _base=_base + _cost + 2, ax=ax, ds=ds, dx=dx)
-            ax = _o['ax']
-            dx = _o['dx']
+            _o, _c = _core_2911_0559(mem, plat, ax, ds, dx, _base=_base + _cost + 3)
+            ax = _o[0]
+            dx = _o[1]
             _gm = _c['fmask']
             if _gm:
                 _gf = _c['flags']
@@ -48,11 +50,13 @@ def _abi_core(mem, plat, *, _base=0, di=0, ds=0, dx=0):
             break
         raise AssertionError('unreachable dispatch')
     _flags = ((0x1 if cf else 0) | (0x4 if pf else 0) | (0x10 if af else 0) | (0x40 if zf else 0) | (0x80 if sf else 0) | (0x800 if of else 0) | (0x400 if df else 0) | (0x200 if intf else 0)) & _fmask
-    return {'ax': ax & 0xFFFF, 'dx': dx & 0xFFFF}, {'flags': _flags, 'fmask': _fmask, 'cost': _cost}
+    return (ax & 0xFFFF, dx & 0xFFFF), {'flags': _flags, 'fmask': _fmask, 'cost': _cost}
 
 
-def abi_2911_043a(mem, plat, *, di=0, ds=0, dx=0):
+def abi_2911_043a(mem, plat, arg_0=0, arg_1=0, arg_2=0):
     """Public ABI-recovered entry [2911:043A]: semantic contract only.
-    Returns (ax, dx)."""
-    _o, _c = _abi_core(mem, plat, di=di, ds=ds, dx=dx)
-    return (_o['ax'], _o['dx'])
+    Parameters are positional and anonymous; returns 2 values.
+    Historical roles, in order: di, ds, dx
+    -> ax, dx."""
+    _o, _c = _abi_core(mem, plat, arg_0, arg_1, arg_2)
+    return _o
