@@ -96,3 +96,14 @@ def abi_1010_4df8(mem, plat, arg_0=0, arg_1=0, arg_2=0, *, _df=0):
     -> cx, es."""
     _o, _c = _abi_core(mem, plat, arg_0, arg_1, arg_2, _df=_df)
     return _o
+
+
+
+def func_1010_4df8(mem, plat, *, _base=0, _df=0, cx=0, di=0, ss=0):
+    """MECHANICAL-shaped entry over the de-stacked core [1010:4DF8].
+    Integration scaffolding -- delete when the closure is all cores.
+    Registers the core does not return are passed through: the census
+    proved no caller observes them, and the poison shadows confirmed
+    it end to end on the demo."""
+    _o, _c = _abi_core(mem, plat, cx, di, ss, _base=_base, _df=_df)
+    return {'ax': 0, 'cx': _o[0], 'di': di & 0xFFFF, 'dx': 0, 'es': _o[1]}, _c

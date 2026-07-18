@@ -60,6 +60,9 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--no-verify", action="store_true",
                     help="skip the differential (census + emit + wall only)")
+    ap.add_argument("--no-integrate", action="store_true",
+                    help="emit cores only -- no adapters, no core_loader.py "
+                         "(the game keeps running on mechanical code)")
     ap.add_argument("--full", action="store_true",
                     help="ignore the incremental cache; re-verify everything")
     ap.add_argument("--only", default="",
@@ -78,12 +81,19 @@ def main(argv=None) -> int:
     if rc:
         return rc
 
-    rc = _run("emit ABI cores", [
-        str(TOOLS / "abi_promote.py"), "--census", CENSUS,
-        "--import-base", IMPORT_BASE, "--abi-base", ABI_BASE,
-        "--out-dir", ABI_DIR, "--cores", "--ir", IR,
-        "--boundary-heads", HEADS, "--dispatch-entries", DISPATCH,
-        "--apply"])
+    # --integrate is ON by default: it additionally emits the mechanical-shaped
+    # adapters and core_loader.py.  Without them the cores are inert artifacts
+    # that nothing executes, which is precisely the isolation-only trap the
+    # integration proof exists to close.  Adapter refusals never cost a core;
+    # they land in the manifest's `not_integrated` class.
+    emit = [str(TOOLS / "abi_promote.py"), "--census", CENSUS,
+            "--import-base", IMPORT_BASE, "--abi-base", ABI_BASE,
+            "--out-dir", ABI_DIR, "--cores", "--ir", IR,
+            "--boundary-heads", HEADS, "--dispatch-entries", DISPATCH,
+            "--apply"]
+    if not args.no_integrate:
+        emit.append("--integrate")
+    rc = _run("emit ABI cores", emit)
     if rc:
         return rc
 

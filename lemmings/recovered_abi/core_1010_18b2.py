@@ -50,3 +50,14 @@ def abi_1010_18b2(mem, plat, arg_0=0):
     -> ax."""
     _o, _c = _abi_core(mem, plat, arg_0)
     return _o[0]
+
+
+
+def func_1010_18b2(mem, plat, *, _base=0, ax=0, ss=0):
+    """MECHANICAL-shaped entry over the de-stacked core [1010:18B2].
+    Integration scaffolding -- delete when the closure is all cores.
+    Registers the core does not return are passed through: the census
+    proved no caller observes them, and the poison shadows confirmed
+    it end to end on the demo."""
+    _o, _c = _abi_core(mem, plat, ax, _base=_base)
+    return {'ax': _o[0]}, _c

@@ -284,5 +284,12 @@
   "2911:044F": "alt-entry-in-function",
   "2911:051C": "alt-entry-in-function",
   "F000:FF53": "iret-contract"
+ },
+ "not_integrated": {
+  "1010:106E": "probe did not terminate (spins on synthetic memory)",
+  "1010:1B42": "probe did not terminate (spins on synthetic memory)",
+  "1010:5B11": "probe did not terminate (spins on synthetic memory)",
+  "1010:5CDD": "probe did not terminate (spins on synthetic memory)",
+  "1010:5D66": "probe did not terminate (spins on synthetic memory)"
  }
 }

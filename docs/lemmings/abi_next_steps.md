@@ -119,3 +119,65 @@ Python.
 * **Coordination.**  `abi-recovered` is shared; another agent pushed 10
   commits mid-session.  It fast-forwarded only because the files were
   disjoint.  `contracts.py` / `emit_abi.py` overlap is plausible.
+
+---
+
+## Slice 8 — INTEGRATION: the game runs on the de-stacked cores
+
+Before this slice every "verified" claim was **isolation-only**: the seeded
+differential compared each core against its mechanical reference over
+synthetic states, and `grep recovered_abi.core` over the runtime returned
+nothing.  Nothing executed the cores.
+
+Result: `scripts/verify_abi_cores.py` installs 108 cores via the generated
+`core_loader.py` and the canonical demo is **oracle-clean, 40/40 boundaries
+byte-exact**, with 42 cores entered over 38,711 calls.
+
+| metric | before | after |
+| --- | --- | --- |
+| cores emitted | 87 | 113 |
+| drop-in installable | 89 | 108 |
+| wall counters failing | 3 | 0 |
+| integration | none | oracle-clean |
+
+### Four defects, each now guarded
+
+1. **Adapter refusals deleted cores.**  `--integrate` treated an adapter
+   refusal as a reason to drop the CORE, silently shrinking a verified
+   113-core corpus to 87.  Cores and adapters are different artifacts:
+   unadaptable cores now land in the manifest's `not_integrated` class.
+2. **The probe could not succeed.**  `_ProbeMem` answered 0 to every read,
+   so any `while [flag] == 0` was unsatisfiable BY CONSTRUCTION -- 90 of 113
+   cores were unprobeable.  Now deterministic pseudo-random with write
+   overlay (as `abi_diff.TraceMem` already did), bounded as a backstop.
+   90 spins -> 5.
+3. **`_flags_in=_flags_in` against a signature that never declared it.**  A
+   NameError on every call, swallowed by the runner's `except BaseException`,
+   surfacing only as `park_state is None`.  Cores may be `flags_livein` when
+   the shipped entry is not; the mechanical body opens all-flags-clear, so
+   the adapter passes the all-clear encoding (`_flags_in=2`, `_df=0`).
+4. **`shipped_shape` had no memoisation**, re-importing and re-probing the
+   whole corpus once per fixpoint round.
+
+### The lesson worth keeping
+
+Defect 3 cost 8+ demo runs and a bisection that went red on both halves.  An
+AST pass (`abi_gate._unbound_names`) finds it instantly -- and finds **16**
+occurrences where the demo finds **8**, because the other 8 are never called
+by this demo.  A demo is a sample of one execution path; generated code is a
+corpus.  The regex checks only inspected `_abi_core` and left the generated
+ADAPTER unexamined: the wall had a hole exactly where the new code was.
+
+**When adding a new kind of generated artifact, extend the wall to cover it
+in the same change.**
+
+### Still open
+
+* **66 of 108 installed cores never execute** in this demo -- structurally
+  walled, but runtime-unproven.  More demos, not more assertions.
+* 5 cores still refuse the probe (genuine spins) and stay mechanical.
+* The exception tiers are unchanged and still owe a generated representation:
+  leaf-only:call 52, stack-addressed-memory 50, touches-return-address 15,
+  alt-entry-in-function 11, leaf-only:call_far 11, observer-in-function 9,
+  flags-word-stack 7, game-vectored-int 5, leaf-only:call_ind 3,
+  iret-contract 3, ss-value-as-data 1, callee-needs-ss-segment 1.

@@ -498,3 +498,14 @@ def abi_1010_5569(mem, arg_0=0, arg_1=0, arg_2=0, arg_3=0, arg_4=0, arg_5=0):
     -> ax, bp, bx, cx, di, dx, es, si."""
     _o, _c = _abi_core(mem, arg_0, arg_1, arg_2, arg_3, arg_4, arg_5)
     return _o
+
+
+
+def func_1010_5569(mem, *, ax=0, bp=0, bx=0, cs=0, cx=0, ds=0, dx=0, sp=0, ss=0):
+    """MECHANICAL-shaped entry over the de-stacked core [1010:5569].
+    Integration scaffolding -- delete when the closure is all cores.
+    Registers the core does not return are passed through: the census
+    proved no caller observes them, and the poison shadows confirmed
+    it end to end on the demo."""
+    _o, _c = _abi_core(mem, ax, bp, bx, cx, ds, dx)
+    return {'ax': _o[0], 'bp': _o[1], 'bx': _o[2], 'cx': _o[3], 'di': _o[4], 'dx': _o[5], 'es': _o[6], 'si': _o[7]}, _c
