@@ -22,7 +22,7 @@ jobs:
         run: python dos_re/tools/check_doc_links.py . --exclude dos_re
       - name: Port guardrails (layer dependencies, ASCII console output, clean-room when image present)
         run: |
-          pip install pytest pytest-xdist
+          pip install numpy pytest pytest-xdist
           python -m pytest tests -q
       - name: EXE-independence lint (static import-graph proof)
         run: python scripts/lint_vmless_independence.py
