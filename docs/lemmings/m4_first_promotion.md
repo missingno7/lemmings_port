@@ -96,3 +96,36 @@ is future work if promoted-core corpora grow.
 The scalar loop is proven.  The next slice faces indexed structure -- 481
 sites over 6 offsets -- which will force stride/element modelling the scalar
 path never exercised.
+
+---
+
+## es:[di] scoping (measured, full demo, control-validated)
+
+Adapter-wrap probe over 964 boundaries, with 1010:9967 as a known-hot
+control (1,301 calls -- the probe can see):
+
+| owner | calls | es as contract param? |
+|---|---:|---|
+| 1010:6170 (sprite drawer) | 435 | **no** |
+| 1010:7A5A | 300 | **no** |
+| 1010:6BDB | 3 | no |
+| 7218 / 6CFC / 5C06 / 66D7 / 6817 | 0 | -- |
+
+Two findings that reshape the slice:
+
+1. **None of the demo-hot owners take `es` as a parameter.**  Their `es` is
+   loaded INSIDE the function (from a global or an immediate) -- so its
+   provenance is a STATIC fact recoverable from the IR, not a caller-supplied
+   value.  The prerequisite for the es:[di] slice is therefore the §9
+   pointer-provenance extension of the EA census: record where segment
+   registers are loaded per function (mov es, r/m16; les/lds; push/pop seg)
+   with the source address or constant.  Only that split can separate VGA
+   (0xA000, deferred hardware) from promotable data structure.
+2. Five of eight owners never execute in the canonical demo, so their
+   promotion gates would be vacuous on this demo alone.
+
+A first probe under-measured this: it counted only calls CARRYING an es
+kwarg, so "never called" and "called without es" were indistinguishable --
+the vacuous-measurement pattern again, caught by re-reading the probe when
+the result looked implausible and fixed with a total count plus a known-hot
+control.  Every measurement needs a way to prove it could have registered.
