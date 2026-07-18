@@ -129,3 +129,13 @@ kwarg, so "never called" and "called without es" were indistinguishable --
 the vacuous-measurement pattern again, caught by re-reading the probe when
 the result looked implausible and fixed with a total count plus a known-hot
 control.  Every measurement needs a way to prove it could have registered.
+
+## Provenance verdict on es:[di] (seg_loads_of, new census capability)
+
+`1010:6170` and `1010:6BDB` load `es` from **cx**; `7A5A` from **dx** -- the
+sprite-bank segment, caller-supplied and re-allocated per load.  The hot
+es:[di] sites therefore address a DYNAMIC allocation, not VGA and not a fixed
+region: promoting them needs FarPointer/handle modelling (section 5), which
+stays deferred.  The indexed-structure slice retargets to a fixed-`ds`
+cluster instead; ds:[bx] owner verification status recorded above the next
+selection.
