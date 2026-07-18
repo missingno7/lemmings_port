@@ -179,6 +179,12 @@ def main(argv=None) -> int:
     ap.add_argument("--demo", default=None,
                     help="demo dir or glob under artifacts/demos "
                          f"(default {DEFAULT_DEMO})")
+    ap.add_argument("--m4-bridge", default=None,
+                    help="dotted module for an M4 promoted-region bridge "
+                         "(on_start(mem)/on_boundary(mem)).  Attaches "
+                         "detached native state on the CANDIDATE side, "
+                         "poisons the historical bytes, and exports them per "
+                         "boundary for the byte-exact comparison.")
     ap.add_argument("--dead-stack-window", type=lambda v: int(v, 0), default=0,
                     help="mask this many bytes BELOW sp in the stack segment "
                          "at every boundary (0 = off, the default).  Required "
@@ -233,6 +239,16 @@ def main(argv=None) -> int:
     runtime.dos.mouse_present = mouse
     meta = json.loads((BOOT_DIR / "state.json").read_text(encoding="utf-8"))
     boot = meta.get("cpu", {})
+    m4_bridge = None
+    if args.m4_bridge:
+        import importlib
+        m4_bridge = importlib.import_module(args.m4_bridge)
+        # attach BEFORE the program runs: authority transfers exactly once,
+        # bound to the boot data segment the runtime itself will use
+        m4_bridge.on_start(runtime.mem, boot["ds"])
+        print(f"M4 bridge active: {args.m4_bridge} "
+              f"({getattr(m4_bridge, 'MODE', 'import')} mode, "
+              f"ds={boot['ds']:#06x})")
     heads = tick_clock._heads()
     quota = tick_clock.PASSES_PER_BOUNDARY
     costs = {k: (quota if kind == "frame_gate" else 1)
@@ -285,8 +301,18 @@ def main(argv=None) -> int:
             _sp = r_regs[REGS.index("sp")]
             b_mask = _dead_stack_mask(mask, _ss, _sp,
                                       args.dead_stack_window)
+        if m4_bridge is not None:
+            # PRE-digest: regenerate the historical bytes from native state
+            # so the byte-exact comparison sees the authoritative value
+            m4_bridge.on_boundary(runtime.mem)
         d_ref = _digest(r_regs, r_fl, ref.cpu.mem.data, b_mask)
         d_cand = _digest(c_regs, c_fl, runtime.mem.data, b_mask)
+        if m4_bridge is not None:
+            # re-poison AFTER the digest: the comparison must see the
+            # exported bytes, the NEXT tick must see poison.  Export-then-
+            # poison-then-digest compared poison against the oracle's real
+            # value and failed on the promoted byte itself.
+            m4_bridge.on_after_digest(runtime.mem)
         r_dev = _dev_state(ref.dos)
         c_dev = _dev_state(runtime.dos)
         if d_ref == d_cand and r_dev == c_dev:

@@ -58,3 +58,41 @@ Rejected alternatives, for the record:
 `es:[di]` — 481 sites, 6 offsets — so the schema/codec/rewrite design is
 tested against indexed structure before it can ossify into scalar-only
 assumptions.
+
+---
+
+## PROMOTED — all five gates green (dos_re 40e5798)
+
+| gate | result |
+|---|---|
+| codec law | generated test: round trip byte-identical, values detached |
+| one-step | 964/964 boundaries byte-exact, export per boundary |
+| continuation | same run; `attach_import` REFUSES a second import, so one
+  native state provably served all 964 boundaries |
+| access closure | static lint (closure still `{1010:9967}`) + historical
+  byte poisoned all run with zero divergence — no dynamic reader exists |
+| detached artifact | native state starts BLANK; the image never supplies
+  the value; 964/964 byte-exact — **the boot image byte at ds:[0xA949] is
+  dead** |
+
+`ds:[0xA949]` no longer lives in the flat memory image at runtime.  The
+native value is the authority; the historical byte exists only as poison and
+as regenerated comparison output at boundaries.
+
+Debugging record, for honesty: three failures en route, all in the
+acceptance-harness wiring (boot-segment guess, poison-before-digest
+ordering, a lost hook from a crashed patch script), each caught loudly by
+the machinery's own guards with an address that identified the cause.  The
+schema, codec, native state and promoted core never produced a wrong byte.
+
+Note on the ledger: the PROMOTED core cannot pass the corpus differential --
+it deliberately does not write ds:[0xA949] to mem, which the mechanical
+reference does.  The ledgered corpus core stays authoritative for M3b; the
+promoted core's proof is these five gates.  A schema-aware differential mode
+is future work if promoted-core corpora grow.
+
+## Next: es:[di] (committed)
+
+The scalar loop is proven.  The next slice faces indexed structure -- 481
+sites over 6 offsets -- which will force stride/element modelling the scalar
+path never exercised.
