@@ -1,28 +1,31 @@
-# AGENTS.md — operating card (DOS_RE 2.0 Lemmings pilot)
+# AGENTS.md — operating card (dos_re 3.0 migration)
 
 Boot sequence: read [`START_HERE.md`](START_HERE.md).
-Canonical architecture: [`dos_re/docs/dos_re_2.0.md`](dos_re/docs/dos_re_2.0.md)
-— it wins over anything else you read, including this card.
+**Migration status (authoritative):**
+[`docs/lemmings/migration_2.0_to_3.0.md`](docs/lemmings/migration_2.0_to_3.0.md).
+Canonical architecture (3.0): [`dos_re/docs/README.md`](dos_re/docs/README.md)
+and `dos_re/docs/glossary.md` — they win over anything else, including this
+card. The archived 2.0 doctrine is `dos_re/docs/history/dos_re_2.0.md`
+(non-normative).
 
-**The doctrine**: do not port the game; build the machine that ports the game.
-Deterministic tooling does the transformation.  You unblock it: classify the
-blocker, record an evidence-backed recovery fact
-(`lemmings/recovery_facts/recovery_facts.json`) or add a generic capability to
-the `dos_re` framework, then REGENERATE.  Never hand-edit generated output
-(`lemmings/lifted/functions/`, `generated/`), never hand-port a routine as the
-method, never let anything fall back silently.
+**The doctrine** (survives the version change): do not port the game; build the
+machine that ports the game.  Deterministic tooling does the transformation.
+You unblock it: classify the blocker, record an evidence-backed recovery fact or
+add a generic capability to the `dos_re` framework, then REGENERATE.  Never
+hand-edit generated output, never hand-port a routine as the method, never let
+anything fall back silently.
 
-**Milestones** (dos_re_2.0.md section 6): M1 interpreted oracle → M2 strict
-VMless (**ACCEPTED** — both walls hold) → M3 CPUless → M4 DOS-layout-less →
-M5 native release → M6 semantic port.  Runners are named for the wall their
-artifacts satisfy; `play_cpuless.py` / `native/play.py` must not exist until
-their walls are enforced.
+**3.0 model, not 2.0 stages.** VMless / CPUless / ABI-recovered / native are
+*properties of candidates* in one `ImplementationCatalog`; the planner binds a
+catalog + configuration into one `ExecutionPlan`. Detachment is measured by six
+*independent* milestones (EXE-, interpreter-, CPU-model-, DOS-memory-,
+DOS-services-, dos_re-runtime-detached), not the old M1–M6 ladder.
 
-**Verification**: the recorded demo is the test (`scripts/verify_demo.py`);
-the M2 gate is `scripts/acceptance_vmless.py`; the walls are enforced by
-`scripts/lint_vmless_independence.py`, `scripts/audit_vmless_boot_image.py`,
-and `tests/`.  Ledger: `docs/lemmings/native_pilot.md` (append-only; latest
-entry wins).
+**Verification (3.0)**: scoped finite evidence — a ReplayArtifact validated
+against the oracle under a verification contract. The 2.0 boolean gates
+(`acceptance_*`, `verify_*`, `m4_verify`) and the demo differential are
+**retired** to `graveyard/harness_2.0/`. Current guardrail: `pytest tests/`
+(green: 22 passed, 8 skipped).
 
 **The human** supplies original game files in `assets/` and, when asked,
 recorded demos and playtest feedback.  Original bytes never get committed:

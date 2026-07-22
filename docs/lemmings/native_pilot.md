@@ -1,5 +1,8 @@
 # Native-recovery pilot — Lemmings as the first automatic-extraction target
 
+> **HISTORICAL (dos_re 2.0), non-normative.** This ledger records the pilot as it was done under dos_re 2.0. It uses retired stage names (VMless/CPUless/DOS-layout-less, M1–M6). The port is migrating to 3.0; the live status is [`docs/lemmings/migration_2.0_to_3.0.md`](migration_2.0_to_3.0.md).
+
+
 *Campaign ledger — APPEND-ONLY and CHRONOLOGICAL: the LATEST entry is the
 truth; earlier entries (e.g. the "native shell"/`play_native.py` naming and the
 "VM-on-the-backstop" tier) describe superseded states and were re-baselined by

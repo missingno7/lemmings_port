@@ -3,7 +3,7 @@
 This repo is the **DOS_RE 2.0 reference implementation** (the Lemmings pilot).
 The method and architecture live in the FRAMEWORK, not here:
 
-- **Canonical architecture**: [`../dos_re/docs/dos_re_2.0.md`](../dos_re/docs/dos_re_2.0.md)
+- **Canonical architecture**: [`../dos_re/docs/history/dos_re_2.0.md`](../dos_re/docs/history/dos_re_2.0.md)
 - Framework doc index (getting started, migration from 1.0, recovery IR,
   pitfalls, cookbook, performance): [`../dos_re/docs/README.md`](../dos_re/docs/README.md)
 

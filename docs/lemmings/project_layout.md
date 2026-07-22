@@ -1,5 +1,8 @@
 # Lemmings project layout — the DOS_RE 2.0 recovery stages
 
+> **HISTORICAL (dos_re 2.0), non-normative.** This ledger records the pilot as it was done under dos_re 2.0. It uses retired stage names (VMless/CPUless/DOS-layout-less, M1–M6). The port is migrating to 3.0; the live status is [`docs/lemmings/migration_2.0_to_3.0.md`](migration_2.0_to_3.0.md).
+
+
 The directory names express **architectural responsibilities / execution
 walls** (`dos_re/docs/dos_re_2.0.md`), not the current level of code
 cleanliness.  One recovered function has ONE highest authoritative

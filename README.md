@@ -1,25 +1,52 @@
-# lemmings_port — the DOS_RE 2.0 reference implementation
+# lemmings_port — a dos_re Lemmings port (migrating to dos_re 3.0)
 
-The **first full DOS_RE 2.0 pilot**: VGA Lemmings (DOS), recovered by the
-[`dos_re`](dos_re/) framework's deterministic pipeline, verified against the
-original executable as the oracle.  This repository is the canonical
-real-world reference for the 2.0 workflow — proof that the **strict VMless
-wall** can be reached (zero interpreted instructions on the recovered corpus,
-interpreter poisoned, runtime physically independent of the original EXE) —
-and the proving ground for the next detachments (CPUless, DOS-memory-model
-dissolution).
+VGA Lemmings (DOS), recovered by the [`dos_re`](dos_re/) framework's
+deterministic pipeline and verified against the original executable as the
+oracle.
 
-**Doctrine** (canonical: [`dos_re/docs/dos_re_2.0.md`](dos_re/docs/dos_re_2.0.md)):
+> ⚠️ **Migration in progress.** The framework advanced to **dos_re 3.0** (a
+> reorganization by concern rather than by recovery stage). This port is being
+> aligned on branch `align-dos-re-3.0`. The single source of truth for what
+> changed and what is done vs. pending is
+> [`docs/lemmings/migration_2.0_to_3.0.md`](docs/lemmings/migration_2.0_to_3.0.md).
+> Sections of this README below still describe the 2.0 state and are being
+> updated; treat the migration doc and the 3.0 framework docs
+> ([`dos_re/docs/README.md`](dos_re/docs/README.md)) as canonical where they
+> conflict.
+
+**Doctrine** (canonical: `dos_re/docs/` — the 3.0 docs; the archived 2.0 doctrine
+is `dos_re/docs/history/dos_re_2.0.md`):
 
 > Do not port the game.  Build the machine that ports the game.
 
 Deterministic tooling performs the transformation; AI investigates exceptional
 blockers; every solved blocker improves the reusable machinery, never patches
-one game's output by hand.
+one game's output by hand. Under 3.0 the recovered program is one identity with
+one implementation catalog and one planner; VMless / CPUless / ABI-recovered /
+native are *properties of candidates*, not global stages.
 
-## Status (M2 accepted)
+## Status
 
-Both VMless-stage walls hold and are enforced by tooling:
+**Migration to dos_re 3.0 — foundation landed, re-architecture pending.**
+Done on `align-dos-re-3.0`: submodule bumped to 3.0; the 2.0 verification
+harness and players retired to `graveyard/harness_2.0/`; the port imports and
+its test suite is green (22 passed, 8 skipped — the skips are artifact-tests,
+and `artifacts/` was intentionally wiped for 3.0 regeneration). Pending (the
+deferred re-port): a 3.0 player, replay recording, and expressing the recovered
+graph as an `ImplementationCatalog` bound by the planner. Full detail:
+[`docs/lemmings/migration_2.0_to_3.0.md`](docs/lemmings/migration_2.0_to_3.0.md).
+
+The recovered content this port carries — 281 mechanical CPUless functions
+(`lemmings/recovered/`), 144 de-stacked ABI cores (`lemmings/recovered_abi/`),
+and the first M4 memory-region promotion (`lemmings/m4/`) — is intact; what
+changed is the framework it binds to.
+
+---
+
+### Historical: the 2.0 achievement (for reference)
+
+Under 2.0 this was the first full pilot, and both VMless-stage walls were
+reached and tooling-enforced:
 
 - **VMless execution wall** — all 247 censused routines execute as generated
   host code; `interp_one` call sites in the corpus: 0; the interpreter is
@@ -32,18 +59,16 @@ Both VMless-stage walls hold and are enforced by tooling:
   build-artifact audit, a runtime file-access guard, and a clean-room test
   that runs to gameplay with the EXE physically absent.
 
-Acceptance: the recorded cold-start demo replays 932 tick boundaries to
+Acceptance (2.0): the recorded cold-start demo replayed 932 tick boundaries to
 gameplay, byte-exact against the interpreted oracle (poison ranges masked),
-with the poison armed from instruction zero
-([`scripts/acceptance_vmless.py`](scripts/acceptance_vmless.py)).
+with the poison armed from instruction zero. That gate
+(`acceptance_vmless.py`) is now retired to `graveyard/harness_2.0/`; 3.0
+verifies via replay + verification contracts.
 
-**Next milestone: M3 — CPUless**, reached the same way M2 was: by the
-AUTOMATED process, not by hand.  De-carrier passes run over the shared
-recovery IR (`dos_re/docs/recovery_ir.md`) and emit `recovered/` projections
-with no `cpu.s` registers, flags, emulated stack, or machine CALL/RET; the
-recorded demo differential stays the judge, and `play_cpuless.py` appears
-only when its wall is enforced.  The M2→M3 ownership baseline is
-[`docs/lemmings/vmless_consolidation_audit.md`](docs/lemmings/vmless_consolidation_audit.md).
+(Under 3.0 "M2/M3" are no longer the framework spine; detachment is measured
+by six *independent* milestones — EXE-, interpreter-, CPU-model-, DOS-memory-,
+DOS-services-, dos_re-runtime-detached — that need not become true together.
+See the migration doc for the vocabulary map.)
 
 ## What is what
 
@@ -64,35 +89,34 @@ resumable parks, the interpreter poison, dead-flag elision, dynamic-dispatch
 re-entries, EXE-independence (boot image build core `dos_re.bootimage`,
 runtime guards `dos_re.independence`, generic lint/audit tools).
 
-## Runners (named for the wall they satisfy)
+## Runners and verification
 
-| Runner | Wall |
-|---|---|
-| `scripts/play_vmless.py` | strict VMless + EXE-independent (needs `python scripts/build_vmless_boot_image.py` once) |
-| `scripts/play_hybrid.py` | transitional (lifted graph + declared interpreted exceptions) |
-| `scripts/play.py` | legacy hybrid viewer (superseded; kept for diagnostics) |
-| `scripts/play_cpuless.py`, `native/play.py` | RESERVED until their walls are enforced |
+The 2.0 players (`play`, `play_vmless`, `play_hybrid`) and the 2.0 verification
+harness (`acceptance_*`, `verify_*`, `m4_verify`) are **retired** to
+`graveyard/harness_2.0/` — they import dos_re modules removed in 3.0, and 3.0
+replaces standalone acceptance gates with scoped replay validation. Each
+retired file is mapped to its 3.0 replacement in
+[`graveyard/harness_2.0/README.md`](graveyard/harness_2.0/README.md).
 
-Verification: `scripts/verify_demo.py` (lockstep demo differential),
-`scripts/acceptance_vmless.py` (the M2 gate), `scripts/lint_vmless_independence.py`
-and `scripts/audit_vmless_boot_image.py` (wall guards; thin wrappers over the
-generic `dos_re/tools/` implementations).
+The 3.0 player + replay path for this port is not yet stood up (part of the
+deferred re-port). Under 3.0 the canonical recording is
+`play.py --record-replay artifacts/replays/<name>`; verification is via
+replay + verification contracts, not boolean gates.
 
 ## Using this repo
 
 You bring your own original game files into `assets/` (nothing original is
 committed; `artifacts/` and `generated/` are local-only for the same reason).
-Then:
 
 ```bash
-python scripts/build_vmless_boot_image.py   # EXE -> data-only boot image (build time)
-python scripts/play_vmless.py               # play, EXE-free
-python -m pytest tests/ dos_re/tests -q     # guardrails + framework suite
+python -m pytest tests/ -q                   # port guardrails (green on 3.0)
 ```
 
-To start a NEW game port, do not copy this repo — use the framework starter:
-[`dos_re/docs/getting_started.md`](dos_re/docs/getting_started.md).
-Migrating an old DOS_RE 1.0 project: [`dos_re/docs/migration_1.0_to_2.0.md`](dos_re/docs/migration_1.0_to_2.0.md).
+The 2.0 build/play commands are retired (see above). The 3.0 build/record/play
+path for this port is pending — tracked in the migration doc. To start a NEW
+game port under 3.0, use the framework scaffold:
+[`dos_re/docs/getting_started.md`](dos_re/docs/getting_started.md)
+(`python dos_re/tools/new_project.py`).
 
 ## History
 
